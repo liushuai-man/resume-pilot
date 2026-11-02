@@ -93,7 +93,7 @@ export const aiApi = {
     };
 
     try {
-      while (true) {
+      for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += value;

@@ -12,6 +12,7 @@ build/
 .env.local
 .env.*.local
 .env.production
+.env.test
 
 # IDE
 .idea/
@@ -32,6 +33,11 @@ yarn-error.log*
 
 # Testing
 coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
 
 # Docker
 docker/node_modules/

@@ -389,7 +389,7 @@ export const updateResume = async (req: Request, res: Response) => {
     }
 
     const existingResume = await prisma.resume.findUnique({
-      where: { id },
+      where: { id, is_deleted: false },
     });
 
     if (!existingResume) {
@@ -431,7 +431,7 @@ export const deleteResume = async (req: Request, res: Response) => {
     }
 
     const existingResume = await prisma.resume.findUnique({
-      where: { id },
+      where: { id, is_deleted: false },
     });
 
     if (!existingResume) {

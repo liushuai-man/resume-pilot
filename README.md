@@ -136,6 +136,8 @@ pnpm prisma:seed
 pnpm init:templates
 ```
 
+注意：当前仓库的 `prisma:seed` 指向缺失的 `backend/prisma/seed.ts`，该步骤暂不可执行，需先补齐实现或确认是否仍需要种子数据。
+
 如需重新生成模板缩略图：
 
 ```bash
@@ -184,6 +186,25 @@ pnpm preview
 pnpm lint
 pnpm test:pagination
 ```
+
+## Agent 开发指引
+
+- 仓库通用规则：[AGENTS.md](./AGENTS.md)。修改应用前还需读取对应的 [前端规则](./frontend/AGENTS.md) 或 [后端规则](./backend/AGENTS.md)。
+- 产品与文档权威范围见 [文档中心](./docs/README.md)；V3 目标状态与 V2 已实现行为需按该索引区分。
+- 仓库自带 [frontend-design 技能](./.codex/skills/frontend-design/SKILL.md)，适用于新 UI 或较大视觉调整。仓库外的个人技能不随项目分发，也不会因此自动启用变更记录工作流。
+
+前后端各自声明 `pnpm@10.33.2`，分别维护依赖与锁文件，没有根目录统一脚本。在对应目录执行：
+
+| 目录 | 命令 | 用途 |
+| --- | --- | --- |
+| `frontend/`、`backend/` | `pnpm install --frozen-lockfile` | 按各自锁文件安装依赖 |
+| `frontend/`、`backend/` | `pnpm lint`、`pnpm build` | 检查并构建对应应用 |
+| `frontend/` | `pnpm test:pagination`、`pnpm test:guest` | 分页/简历迁移、游客工作区测试；也需要安装后端依赖 |
+| `backend/` | 按改动选择 `package.json` 中的 `test:*` | 后端测试；真实模型评测需遵循 [评测规则](./docs/evals/README.md) |
+
+以上命令已与清单和配置静态核对，不代表已在当前环境执行通过。两端均无统一 `test` 或格式化脚本；现有 ESLint 规则集为空。CI 负责镜像构建和生产部署，没有独立测试作业，Markdown 指引也不提供机械强制执行。
+
+本地联调时注意：后端源码默认端口为 `3001`，Vite 当前将 `/api`、`/uploads` 代理到 `4000`；需按实际环境对齐 `PORT` 与代理目标。
 
 ## AI 与记忆机制
 
