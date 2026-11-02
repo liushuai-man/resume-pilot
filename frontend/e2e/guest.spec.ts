@@ -160,10 +160,24 @@ test('interview preparation stays inside the workbench and preserves the chat dr
 test('signed-in workbench renders streamed replies and restores the conversation after reload', async ({ page }) => {
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { code: 200, data: { id: 'ui-test-user', github_login: 'ui-test' } } }));
   await page.route('**/api/resume', (route) => route.fulfill({ json: { code: 200, data: [] } }));
-  const payloads: Array<{ sessionId: string; resumeId?: string }> = [];
-  await page.route('**/api/ai/chat/stream', async (route) => {
-    payloads.push(route.request().postDataJSON());
-    await route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"delta","delta":"先梳理你的经历。"}\n\ndata: {"type":"completed","content":"先梳理你的经历。"}\n\n' });
+  const payloads: Array<{ requestId: string; text: string; resumeId?: string }> = [];
+  const sessions: Array<{ id: string; title: string; resume_id: null }> = [];
+  const history = new Map<string, Array<{ id: string; role: string; content: string; status: string; requestId: string }>>();
+  await page.route('**/api/ai/workbench/sessions**', async (route) => {
+    const req = route.request(); const url = new URL(req.url());
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    if (url.pathname === '/api/ai/workbench/sessions') {
+      if (req.method() === 'GET') return ok(sessions);
+      const session = { id: crypto.randomUUID(), title: '对话', resume_id: null };
+      sessions.unshift(session); history.set(session.id, []); return ok(session);
+    }
+    const id = url.pathname.split('/')[5];
+    if (url.pathname.endsWith('/stream')) {
+      const data = req.postDataJSON(); payloads.push(data);
+      history.set(id, [{ id: 'u', role: 'user', content: data.text, status: 'done', requestId: data.requestId }, { id: 'a', role: 'assistant', content: '先梳理你的经历。', status: 'done', requestId: data.requestId }]);
+      return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"delta","delta":"先梳理你的经历。"}\n\ndata: {"type":"completed","content":"先梳理你的经历。"}\n\n' });
+    }
+    return ok({ id, resumeId: null, messages: history.get(id) || [] });
   });
   await page.goto('/');
   await expect(page).toHaveURL('/resumes');
@@ -173,8 +187,9 @@ test('signed-in workbench renders streamed replies and restores the conversation
   await expect(page.getByText('先梳理你的经历。', { exact: true })).toBeVisible();
   expect(payloads).toHaveLength(1);
   expect(payloads[0].resumeId).toBeUndefined();
-  expect(payloads[0].sessionId).toContain('ui-test-user:general:default');
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('resume-pilot:workbench-chat:ui-test-user:general:default'))).toContain('先梳理你的经历。');
+  expect(payloads[0].text).toBe('如何开始？');
+  expect(payloads[0].requestId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(await page.evaluate(() => sessionStorage.getItem('resume-pilot:workbench-chat:ui-test-user:general:default'))).toBeNull();
   await page.reload();
   await expect(page.getByText('先梳理你的经历。', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '新建对话', exact: true }).click();

@@ -26,11 +26,18 @@ export interface AIChatRequest {
   currentField?: string;
 }
 
+export interface ConversationMessage { id: string; role: 'user' | 'assistant'; content: string; status: 'done' | 'streaming' | 'failed'; requestId: string; }
+export interface Conversation { id: string; title: string; resume_id: string | null; }
 export interface AIResponse {
   content: string;
 }
 
 export const aiApi = {
+  listConversations: (resumeId?: string): Promise<ApiResponse<Conversation[]>> => request.get('/ai/workbench/sessions', { params: { resumeId } }),
+  createConversation: (resumeId?: string): Promise<ApiResponse<Conversation>> => request.post('/ai/workbench/sessions', { resumeId }),
+  getConversation: (id: string): Promise<ApiResponse<{ id: string; resumeId: string | null; messages: ConversationMessage[] }>> => request.get('/ai/workbench/sessions/' + encodeURIComponent(id)),
+  deleteConversation: (id: string): Promise<ApiResponse<null>> => request.delete('/ai/workbench/sessions/' + encodeURIComponent(id)),
+
   complete: async (
     data: AICompleteRequest
   ): Promise<ApiResponse<AIResponse>> => {
@@ -46,15 +53,16 @@ export const aiApi = {
   },
 
   chatStream: async (
-    data: AIChatRequest,
+    data: AIChatRequest | { requestId: string; text: string },
     handlers: {
       onDelta: (delta: string) => void;
       onComplete?: (content: string) => void;
     },
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    endpoint = '/ai/chat/stream'
   ): Promise<string> => {
     const baseUrl = `${import.meta.env.VITE_API_BASE_URL || ''}/api`;
-    const response = await fetch(`${baseUrl}/ai/chat/stream`, {
+    const response = await fetch(`${baseUrl}${endpoint}`, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -71,6 +79,7 @@ export const aiApi = {
 
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
+    let completed = false;
     let finalContent = '';
 
     const handleFrame = (frame: string) => {
@@ -84,6 +93,7 @@ export const aiApi = {
         handlers.onDelta(payload.delta);
       }
       if (payload.type === 'completed') {
+        completed = true;
         finalContent = payload.content || finalContent;
         handlers.onComplete?.(finalContent);
       }
@@ -101,6 +111,8 @@ export const aiApi = {
         buffer = frames.pop() || '';
         frames.forEach(handleFrame);
       }
+      if (buffer.trim()) handleFrame(buffer);
+      if (!completed) throw new Error('连接已中断，回复尚未完成，请刷新查看保存状态');
       return finalContent;
     } finally {
       reader.releaseLock();
