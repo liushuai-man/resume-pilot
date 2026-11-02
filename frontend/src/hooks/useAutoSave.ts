@@ -14,8 +14,8 @@ export function useAutoSave(resumeId: string) {
   const lastSavedDocRef = useRef<string>('');
 
   const save = useCallback(async () => {
-    if (!document || isSaving) return;
-    if (JSON.stringify(document) === lastSavedDocRef.current) return;
+    if (!document || isSaving) return false;
+    if (JSON.stringify(document) === lastSavedDocRef.current) return true;
 
     setSaving(true);
     try {
@@ -34,7 +34,7 @@ export function useAutoSave(resumeId: string) {
         });
         lastSavedDocRef.current = JSON.stringify(document);
         setLastSaved(new Date());
-        return;
+        return true;
       }
       const content = documentToContent(document);
       await resumeApi.updateResume(document.id || resumeId, {
@@ -43,8 +43,10 @@ export function useAutoSave(resumeId: string) {
       });
       lastSavedDocRef.current = JSON.stringify(document);
       setLastSaved(new Date());
+      return true;
     } catch (err) {
       console.error('自动保存失败:', err);
+      return false;
     } finally {
       setSaving(false);
     }
@@ -69,7 +71,7 @@ export function useAutoSave(resumeId: string) {
   }, [document, save]);
 
   const saveNow = useCallback(async () => {
-    await save();
+    return await save();
   }, [save]);
 
   return {

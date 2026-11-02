@@ -52,7 +52,7 @@ export default function ResumeEditorPage() {
   const showMatchOptimization = Boolean(matchJobId && matchAnalysisId) && Number.isInteger(matchRequirementIndex) && matchRequirementIndex >= 0;
   const atsIssueId = searchParams.get('atsIssue');
 
-  useAutoSave(resumeId || '');
+  const { saveNow } = useAutoSave(resumeId || '');
 
   useEffect(() => {
     if (isGuest && resumeId?.startsWith('guest-')) {
@@ -137,8 +137,13 @@ export default function ResumeEditorPage() {
     if (manualSaving || isSaving) return;
 
     if (isGuest) {
-      setLastSaved(new Date());
-      notification.info('草稿已缓存到当前浏览器，登录后才能云端保存');
+      setManualSaving(true);
+      try {
+        if (await saveNow()) notification.info('草稿已缓存到当前浏览器，登录后才能云端保存');
+        else notification.error('本机缓存失败，请重试');
+      } finally {
+        setManualSaving(false);
+      }
       return;
     }
 

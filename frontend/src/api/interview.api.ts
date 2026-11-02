@@ -103,7 +103,7 @@ export interface ActiveInterviewSession {
   context: StartInterviewResponse['context'];
 }
 
-export interface FinishInterviewResponse extends InterviewResult {}
+export type FinishInterviewResponse = InterviewResult;
 
 export type InterviewStreamOperation =
   | {

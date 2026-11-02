@@ -6,7 +6,7 @@ services:
       POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:?set LOCAL_POSTGRES_PASSWORD to the password in backend/.env DATABASE_URL}
       POSTGRES_DB: ${LOCAL_POSTGRES_DB:-resume_pilot}
     ports:
-      - "${LOCAL_POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${LOCAL_POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_local_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,9 +20,14 @@ services:
     image: redis:8-alpine
     command: redis-server --appendonly yes
     ports:
-      - "${LOCAL_REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${LOCAL_REDIS_PORT:-6379}:6379"
     volumes:
       - redis_local_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
 
 volumes:

@@ -1,0 +1,22 @@
+{
+  "name": "resume-pilot",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "engines": { "node": ">=22.13 <25" },
+  "scripts": {
+    "setup": "node scripts/project.mjs setup",
+    "dev": "node scripts/project.mjs dev",
+    "lint": "node scripts/project.mjs lint",
+    "typecheck": "node scripts/project.mjs typecheck",
+    "test": "node scripts/project.mjs test",
+    "test:coverage": "node scripts/project.mjs test:coverage",
+    "build": "node scripts/project.mjs build",
+    "check": "node scripts/project.mjs check",
+    "test:e2e": "node scripts/project.mjs test:e2e",
+    "test:hmr": "node scripts/project.mjs test:hmr",
+    "infra:up": "docker compose --env-file backend/.env -f docker-compose.local.yml up -d --wait",
+    "infra:down": "docker compose --env-file backend/.env -f docker-compose.local.yml down",
+    "test:services:up": "docker compose -f docker-compose.test.yml up -d --wait",
+    "test:services:down": "docker compose -f docker-compose.test.yml down"
+  }
+}

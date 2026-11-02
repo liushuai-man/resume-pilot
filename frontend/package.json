@@ -3,19 +3,29 @@
   "version": "2.1.0",
   "packageManager": "pnpm@10.33.2",
   "type": "module",
+  "engines": {
+    "node": ">=22.13 <25"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc -p tsconfig.e2e.json",
+    "test": "node ../scripts/test.mjs",
+    "test:watch": "node ../scripts/test.mjs --watch",
+    "test:coverage": "node ../scripts/test.mjs --experimental-test-coverage",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:hmr": "playwright test -c playwright.dev.config.ts",
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
-    "test:pagination": "../backend/node_modules/.bin/tsx --test src/components/preview/pagination.test.ts src/utils/resume-migration.test.ts",
-    "test:guest": "../backend/node_modules/.bin/tsx --test src/utils/guest-samples.test.ts src/services/guest-workspace.test.ts"
+    "test:pagination": "tsx --test src/components/preview/pagination.test.ts src/utils/resume-migration.test.ts src/components/preview/content-dedup.test.ts",
+    "test:guest": "tsx --test src/utils/guest-samples.test.ts src/services/guest-workspace.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.3.4",
     "@mantine/core": "^7.6.0",
     "@mantine/hooks": "^7.6.0",
-    "@mantine/notifications": "^7.6.0",
+    "@mantine/notifications": "^7.17.8",
     "@tiptap/core": "^2.2.4",
     "@tiptap/extension-link": "^2.2.4",
     "@tiptap/extension-placeholder": "^2.2.4",
@@ -37,6 +47,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.64.1",
     "@tailwindcss/typography": "^0.5.20",
     "@types/node": "^25.9.3",
     "@types/react": "^18.2.55",
@@ -48,6 +59,7 @@
     "eslint": "^8.56.0",
     "postcss": "^8.4.35",
     "tailwindcss": "^3.4.1",
+    "tsx": "4.23.1",
     "typescript": "^5.3.3",
     "vite": "^5.1.0"
   }

@@ -43,7 +43,7 @@ const text = (value: unknown) =>
   typeof value === 'string' ? value.trim() : '';
 const list = (value: unknown): any[] => (Array.isArray(value) ? value : []);
 const compactLength = (value: string) =>
-  value.replace(/\s|[，。；：、,.!?！？:;()（）【】\[\]]/g, '').length;
+  value.replace(/\s|[，。；：、,.!?！？:;()（）【】[\]]/g, '').length;
 
 function normalizeContent(input: unknown): any {
   let value = input;

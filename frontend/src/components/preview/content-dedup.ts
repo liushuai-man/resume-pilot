@@ -1,7 +1,7 @@
 const normalize = (value: string) => value
   .toLocaleLowerCase('zh-CN')
-  .replace(/[`*_>#\-]/g, '')
-  .replace(/[\s，。；、,.!?！？：:;（）()【】\[\]]+/g, '');
+  .replace(/[`*_>#-]/g, '')
+  .replace(/[\s，。；、,.!?！？：:;（）()【】[\]]+/g, '');
 
 export function filterDistinctAchievements(
   description: unknown,

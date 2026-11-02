@@ -41,7 +41,8 @@ export default function ResumeOptimizationHistoryPage() {
 
   const loadHistory = useCallback(async (cursor?: string) => {
     if (!id) return;
-    cursor ? setLoadingMore(true) : setLoading(true);
+    if (cursor) setLoadingMore(true);
+    else setLoading(true);
     try {
       const response = await resumeApi.getOptimizationHistory(id, {
         status: status as ResumeOptimizationHistoryItem['status'] | undefined,
