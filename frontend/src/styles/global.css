@@ -177,6 +177,9 @@ html[data-theme='dark'] .theme-toggle {
 .suggestion-chip:hover { background:rgb(var(--color-surface-muted)); color:rgb(var(--color-ink)); }
 .composer-box { border:1px solid rgb(var(--color-border-strong)); border-radius:16px; padding:14px; background:rgb(var(--color-surface)); box-shadow:0 3px 16px rgb(var(--color-shadow) / 0.035); }
 .composer-box:focus-within { border-color:rgb(var(--color-subtle)); }
+@media (min-width:768px) {
+  .workbench-page .composer-box { padding:16px; }
+}
 .composer-send { display:flex; align-items:center; justify-content:center; width:33px; height:33px; border-radius:10px; flex-shrink:0; background:rgb(var(--color-brand)); color:rgb(var(--color-brand-contrast)); }
 .composer-send:disabled { opacity:0.35; }
 .tool-empty { display:flex; min-height:300px; height:100%; align-items:center; justify-content:center; flex-direction:column; gap:16px; padding:28px; color:rgb(var(--color-muted)); text-align:center; }

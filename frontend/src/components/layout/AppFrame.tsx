@@ -20,7 +20,7 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
   const go = (path: string) => { setMobileOpen(false); setPreview(null); navigate(path); };
   const toggle = () => setCollapsed((value) => { localStorage.setItem('resume-pilot:sidebar-collapsed', String(!value)); return !value; });
 
-  const navigation = (compact: boolean, mobile = false) => <div className="flex h-full flex-col gap-1 p-3">
+  const navigation = (compact: boolean, mobile = false) => <div className="flex h-full flex-col gap-1 p-3 md:gap-1.5 md:p-3.5">
     <div className={`mb-7 flex h-10 items-center ${compact ? 'justify-center' : 'justify-between px-1'}`}>
       <Link to="/resumes" aria-label="Resume Pilot 首页" className="flex min-w-0 items-center gap-2.5 text-ink"><FileText size={23} strokeWidth={1.7}/>{!compact && <span className="text-[15px] font-semibold tracking-tight">Resume Pilot</span>}</Link>
       {!compact && <button type="button" aria-label="收起导航" onClick={toggle} className="sidebar-toggle hidden rounded-md p-1.5 text-subtle hover:bg-surface-muted md:block"><PanelLeftClose size={17}/></button>}
