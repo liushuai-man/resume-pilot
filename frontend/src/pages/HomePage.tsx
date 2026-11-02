@@ -110,10 +110,10 @@ export default function HomePage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-6 pb-16">
+    <div className="mx-auto w-full max-w-[1440px] px-5 pb-12 pt-7 sm:px-9 sm:pt-10">
       <section className="pt-2">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
-          <div><h2 className="text-lg font-semibold text-[#17211D]">简历文件</h2><p className="mt-1 text-sm text-[#7A8782]">共 {resumes.length} 份，包含 {resumes.filter((item) => item.content?.isUploadedFile).length} 份只读导入</p></div>
+          <div><h1 className="text-2xl font-semibold tracking-tight text-ink">我的简历</h1><p className="mt-1 text-sm text-[#7A8782]">共 {resumes.length} 份，包含 {resumes.filter((item) => item.content?.isUploadedFile).length} 份只读导入</p></div>
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Input aria-label="搜索简历" placeholder="搜索简历名称" value={searchKeyword} onChange={(event) => setSearchKeyword(event.currentTarget.value)} leftSection={<Search size={16} color="#66736D" />} rightSection={searchKeyword ? <ActionIcon variant="subtle" color="gray" aria-label="清除搜索" onClick={() => setSearchKeyword('')}><X size={15} /></ActionIcon> : null} className="min-w-0 flex-1 sm:w-60 sm:flex-none" styles={{ input: { borderColor: '#D8E1DD', borderRadius: 8, height: 40 } }} />
             <Select aria-label="简历排序方式" value={sortBy} onChange={(value) => value && setSortBy(value as typeof sortBy)} data={[{ value: 'updated', label: '最近更新' }, { value: 'created', label: '最近创建' }, { value: 'name', label: '按名称' }]} className="w-32" styles={{ input: { borderColor: '#D8E1DD', borderRadius: 8, height: 40 } }} />
@@ -134,8 +134,8 @@ export default function HomePage() {
         {searchKeyword && filteredResumes.length === 0 && <div className="mt-5 rounded-[10px] border border-dashed border-[#C5D1CC] bg-white px-6 py-12 text-center"><Search size={24} className="mx-auto text-[#9AA7A1]" /><p className="mt-3 font-medium text-[#17211D]">没有找到“{searchKeyword}”</p><button type="button" onClick={() => setSearchKeyword('')} className="mt-2 text-sm font-medium text-[#176B52] hover:underline">清除搜索条件</button></div>}
       </section>
 
-      <section className="mt-14 border-t border-[#D8E1DD] pt-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8A5A26]">Template library</p><h2 className="mt-2 text-xl font-semibold text-[#17211D]">从成熟版式开始</h2><p className="mt-1 text-sm text-[#66736D]">模板只改变排版，不会替你编写内容。</p></div><span className="text-xs text-[#7A8782]">更多模板持续补充</span></div>
+      <section className="mt-10 border-t border-[#D8E1DD] pt-8">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#8A5A26]">模板库</p><h2 className="mt-2 text-xl font-semibold text-[#17211D]">从成熟版式开始</h2><p className="mt-1 text-sm text-[#66736D]">模板只改变排版，不会替你编写内容。</p></div><span className="text-xs text-[#7A8782]">更多模板持续补充</span></div>
         <ResumeTemplate onSelect={(layout) => void createResume(layout)} loading={isCreating} />
       </section>
     </div>

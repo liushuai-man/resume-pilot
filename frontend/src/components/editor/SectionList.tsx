@@ -104,7 +104,7 @@ export function SectionList({ onSectionClick }: SectionListProps) {
           justifyContent: 'space-between',
           alignItems: 'center',
           fontSize: '12px',
-          color: '#6b7280',
+          color: 'rgb(var(--color-muted))',
         }}
       >
         <span>共 {totalCount} 个模块</span>
@@ -136,8 +136,8 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                   borderRadius: '6px',
                   cursor: 'pointer',
                   backgroundColor:
-                    activeSectionId === section.id ? '#e0e7ff' : 'transparent',
-                  color: activeSectionId === section.id ? '#4338ca' : '#374151',
+                    activeSectionId === section.id ? 'rgb(var(--color-surface-muted))' : 'transparent',
+                  color: activeSectionId === section.id ? 'rgb(var(--color-ink))' : 'rgb(var(--color-muted))',
                   transition: 'background-color 0.15s',
                   gap: '8px',
                 }}
@@ -161,16 +161,16 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                       alignItems: 'center',
                       justifyContent: 'center',
                       borderRadius: '50%',
-                      backgroundColor: '#ffffff',
+                      backgroundColor: 'rgb(var(--color-surface))',
                       cursor: 'pointer',
                       padding: 0,
                       transition: 'all 0.15s',
-                      border: '1px solid #e5e7eb',
+                      border: '1px solid rgb(var(--color-border))',
                     }}
                     title="点击更换图标"
                   >
                     {IconComponent ? (
-                      <IconComponent size={14} color="#6b7280" />
+                      <IconComponent size={14} color="rgb(var(--color-muted))" />
                     ) : (
                       <span style={{ fontSize: '11px', color: '#9ca3af' }}>
                         +
@@ -179,9 +179,9 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                   </button>
                 </div>
 
-                <span style={{ flex: 1, fontSize: '13px', fontWeight: 500 }}>
+                <button type="button" aria-label={`编辑${section.title}`} onClick={(event) => { event.stopPropagation(); setActiveSection(section.id); onSectionClick?.(section.id); }} style={{ flex: 1, textAlign: 'left', fontSize: '13px', fontWeight: 500 }}>
                   {section.title}
-                </span>
+                </button>
                 <span style={{ fontSize: '12px', color: '#9ca3af' }}>
                   {Array.isArray(section.data) ? section.data.length : ''}
                 </span>
@@ -199,6 +199,7 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                     padding: '2px',
                   }}
                   title={section.visible ? '点击隐藏' : '点击显示'}
+                  aria-label={`${section.visible ? '隐藏' : '显示'}${section.title}`}
                 >
                   {section.visible ? '👁' : '👁‍🗨'}
                 </button>
@@ -209,8 +210,8 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                   onClick={(e) => e.stopPropagation()}
                   style={{
                     position: 'fixed',
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #e5e7eb',
+                    backgroundColor: 'rgb(var(--color-surface))',
+                    border: '1px solid rgb(var(--color-border))',
                     borderRadius: '8px',
                     boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
                     padding: '8px',
@@ -232,7 +233,7 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                   <div
                     style={{
                       fontSize: '11px',
-                      color: '#6b7280',
+                      color: 'rgb(var(--color-muted))',
                       marginBottom: '6px',
                     }}
                   >
@@ -260,10 +261,10 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            border: '1px solid #e5e7eb',
+                            border: '1px solid rgb(var(--color-border))',
                             borderRadius: '4px',
                             backgroundColor:
-                              section.icon === name ? '#eef2ff' : '#ffffff',
+                              section.icon === name ? '#eef2ff' : 'rgb(var(--color-surface))',
                             cursor: 'pointer',
                             padding: 0,
                           }}
@@ -281,10 +282,10 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                       marginTop: '8px',
                       width: '100%',
                       padding: '6px',
-                      border: '1px solid #e5e7eb',
+                      border: '1px solid rgb(var(--color-border))',
                       borderRadius: '4px',
-                      backgroundColor: '#f9fafb',
-                      color: '#6b7280',
+                      backgroundColor: 'rgb(var(--color-canvas))',
+                      color: 'rgb(var(--color-muted))',
                       fontSize: '12px',
                       cursor: 'pointer',
                     }}
@@ -306,7 +307,7 @@ export function SectionList({ onSectionClick }: SectionListProps) {
               border: '2px dashed #d1d5db',
               borderRadius: '6px',
               backgroundColor: 'transparent',
-              color: '#6b7280',
+              color: 'rgb(var(--color-muted))',
               fontSize: '13px',
               cursor: 'pointer',
               transition: 'all 0.2s',
@@ -320,7 +321,7 @@ export function SectionList({ onSectionClick }: SectionListProps) {
               style={{
                 position: 'fixed',
                 backgroundColor: 'white',
-                border: '1px solid #e5e7eb',
+                border: '1px solid rgb(var(--color-border))',
                 borderRadius: '8px',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.12)',
                 padding: '4px',
@@ -350,7 +351,7 @@ export function SectionList({ onSectionClick }: SectionListProps) {
                       borderRadius: '4px',
                       cursor: 'pointer',
                       fontSize: '13px',
-                      color: '#374151',
+                      color: 'rgb(var(--color-muted))',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '8px',

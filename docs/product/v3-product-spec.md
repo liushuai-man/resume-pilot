@@ -1,5 +1,7 @@
 # ResumePilot 3.0 产品设计与范围基线
 
+> 2026-11-02 方向更新：本轮主入口调整为 Agent 工作台，以简历作为工作区，岗位作为可选上下文。具体范围与交互以 [Agent 工作台基线](./agent-workbench.md) 和 [ADR-002](../decisions/ADR-002-resume-agent-workspace.md) 为准。下文既有岗位中心、行动系统、成长画像与语音规划保留为待重排候选，不自动成为本轮交付要求；当前实现仍需按源码与验收结果判断。
+
 **文档性质：** 3.0 产品范围与验收口径的权威来源  
 **实施顺序：** [3.0 实施路线图](../roadmap/v3-roadmap.md)  
 **集中验收：** [3.0 验收清单](../testing/v3-acceptance-checklist.md)  

@@ -3,6 +3,7 @@ import { Check, Loader2, X } from 'lucide-react';
 export type CreateProgress = 'idle' | 'saving' | 'analyzing' | 'error';
 
 interface CreateJobPanelProps {
+  guest?: boolean;
   title: string;
   company: string;
   rawText: string;
@@ -60,7 +61,7 @@ export default function CreateJobPanel(props: CreateJobPanelProps) {
     <div className="mx-auto max-w-4xl">
       <h2 className="text-xl font-bold">添加目标岗位</h2>
       <p className="mt-1 text-sm text-gray-500">
-        粘贴完整 JD，系统会提取要求并保留原文证据。
+        {props.guest ? 'JD 先保存到本机，登录后可生成岗位画像。' : '粘贴完整 JD，提取岗位要求并保留原文。'}
       </p>
       {props.progress !== 'idle' && (
         <div className={`mt-5 rounded-xl border p-4 ${
@@ -92,7 +93,7 @@ export default function CreateJobPanel(props: CreateJobPanelProps) {
           )}
         </div>
       )}
-      <div className="mt-5 grid grid-cols-2 gap-4">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <input disabled={locked} value={props.title} onChange={(event) => props.onTitleChange(event.target.value)} placeholder="岗位名称（可选）" className="rounded-lg border border-gray-200 px-3 py-2 disabled:bg-gray-50" />
         <input disabled={locked} value={props.company} onChange={(event) => props.onCompanyChange(event.target.value)} placeholder="公司名称（可选）" className="rounded-lg border border-gray-200 px-3 py-2 disabled:bg-gray-50" />
       </div>
@@ -101,9 +102,9 @@ export default function CreateJobPanel(props: CreateJobPanelProps) {
         <button disabled={props.busy} onClick={props.onCancel} className="rounded-lg border px-4 py-2 disabled:opacity-50">
           {props.savedJobId ? '查看已保存 JD' : '取消'}
         </button>
-        <button disabled={props.busy} onClick={props.onSubmit} className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
+        <button disabled={props.busy} onClick={props.onSubmit} className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white disabled:opacity-50">
           {props.busy && <Loader2 size={16} className="animate-spin" />}
-          {props.savedJobId ? '重新分析' : '保存并分析'}
+          {props.guest ? '保存到本机' : props.savedJobId ? '重新分析' : '保存并分析'}
         </button>
       </div>
     </div>

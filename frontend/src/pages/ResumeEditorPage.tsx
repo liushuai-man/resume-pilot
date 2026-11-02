@@ -6,7 +6,6 @@ import { SectionList } from '@/components/editor/SectionList';
 import { SectionEditorModal } from '@/components/editor/SectionEditorModal';
 import { DocumentPreview } from '@/components/preview/DocumentPreview';
 import { TemplateSettings } from '@/components/editor/TemplateSettings';
-import AIConversation from '@/components/editor/AIConversation';
 import ResumeOptimizationPanel from '@/components/editor/ResumeOptimizationPanel';
 import JobMatchOptimizationPanel from '@/components/editor/JobMatchOptimizationPanel';
 import AtsOptimizationPanel from '@/components/editor/AtsOptimizationPanel';
@@ -19,12 +18,9 @@ import { resumeApi } from '@/api/home.api';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import type { Resume } from '@/types/resume';
 import { useUserStore } from '@/store/useUserStore';
-import { CloudOff, LogIn } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 
 export default function ResumeEditorPage() {
   const { id: resumeId } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const isGuest = useUserStore((state) => state.isGuest);
   const [searchParams] = useSearchParams();
   const { resume, template, loadResume, initStore, loadTemplate } =
@@ -223,8 +219,8 @@ export default function ResumeEditorPage() {
       <div
         style={{
           display: 'flex',
-          borderBottom: '1px solid #e5e7eb',
-          backgroundColor: '#f9fafb',
+          borderBottom: '1px solid rgb(var(--color-border))',
+          backgroundColor: 'rgb(var(--color-canvas))',
           paddingLeft: '44px',
         }}
       >
@@ -237,10 +233,10 @@ export default function ResumeEditorPage() {
             backgroundColor: 'transparent',
             fontSize: '13px',
             fontWeight: !showTemplateSettings ? 600 : 400,
-            color: !showTemplateSettings ? '#4338ca' : '#6b7280',
+            color: !showTemplateSettings ? 'rgb(var(--color-ink))' : 'rgb(var(--color-muted))',
             cursor: 'pointer',
             borderBottom: !showTemplateSettings
-              ? '2px solid #4f46e5'
+              ? '2px solid rgb(var(--color-ink))'
               : '2px solid transparent',
             marginBottom: '-1px',
             transition: 'all 0.15s',
@@ -257,10 +253,10 @@ export default function ResumeEditorPage() {
             backgroundColor: 'transparent',
             fontSize: '13px',
             fontWeight: showTemplateSettings ? 600 : 400,
-            color: showTemplateSettings ? '#4338ca' : '#6b7280',
+            color: showTemplateSettings ? 'rgb(var(--color-ink))' : 'rgb(var(--color-muted))',
             cursor: 'pointer',
             borderBottom: showTemplateSettings
-              ? '2px solid #4f46e5'
+              ? '2px solid rgb(var(--color-ink))'
               : '2px solid transparent',
             marginBottom: '-1px',
             transition: 'all 0.15s',
@@ -303,9 +299,7 @@ export default function ResumeEditorPage() {
             ? <JobMatchOptimizationPanel jobId={matchJobId} resumeId={resumeId} analysisId={matchAnalysisId} requirementIndex={matchRequirementIndex} onResumeChanged={handleOptimizedResume} />
             : showOptimization && resumeId && optimizationAnalysisId
             ? <ResumeOptimizationPanel resumeId={resumeId} analysisId={optimizationAnalysisId} issueIndex={optimizationIssueIndex} onResumeChanged={handleOptimizedResume} />
-            : isGuest
-            ? <div className="flex h-full flex-col items-center justify-center bg-[#F7F9F8] px-8 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#FFF1D6] text-[#806138]"><CloudOff size={21} /></span><h3 className="mt-4 text-sm font-semibold text-[#17211D]">AI 优化需要登录</h3><p className="mt-2 max-w-xs text-xs leading-5 text-[#66736D]">登录后可安全保存简历，并使用内容优化、岗位匹配和历史版本。</p><button type="button" onClick={() => navigate('/auth/login', { state: { from: location.pathname } })} className="mt-5 flex items-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white"><LogIn size={15} />登录并保存</button></div>
-            : <AIConversation currentField="" />
+            : undefined
         }
       >
         <DocumentPreview />

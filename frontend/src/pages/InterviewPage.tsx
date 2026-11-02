@@ -22,12 +22,14 @@ const getSectionName = (key: string) => sectionNames[key] || key;
 const INTERVIEW_TOOL_MIN_WIDTH = 340;
 const INTERVIEW_TOOL_MAX_WIDTH = 800;
 
-export default function InterviewPage() {
+interface InterviewPageProps { embedded?: boolean; workspaceResumeId?: string; onExit?: () => void; }
+
+export default function InterviewPage({ embedded = false, workspaceResumeId, onExit }: InterviewPageProps = {}) {
   const navigate = useNavigate();
   const { resumeId } = useParams<{ resumeId?: string }>();
   const [searchParams] = useSearchParams();
   const { user, isGuest } = useUserStore();
-  const resources = useInterviewResources(user?.id, resumeId, isGuest);
+  const resources = useInterviewResources(user?.id, workspaceResumeId || resumeId, isGuest);
   const interview = useInterviewSession(isGuest);
   const workspace = useInterviewWorkspace(interview.sessionId);
 
@@ -82,13 +84,14 @@ export default function InterviewPage() {
     interview.start({ resumeId: selectedResume.id, targetPosition: selectedProfile?.jobTitle,
       questionCount: parsedQuestionCount, jobProfileId: selectedProfile?.id, practiceTopic: searchParams.get('practice') || undefined });
   };
-  return <div className="flex h-[calc(100vh-4rem)] flex-col bg-canvas text-ink">
+  return <div className="interview-experience relative flex h-full min-h-0 flex-col bg-surface text-ink">
+    {isGuest && <p className="shrink-0 border-b border-border bg-surface px-4 py-2 text-[11px] leading-5 text-muted">游客示例练习 · 问题与报告为演示数据。登录后可进行真实面试。</p>}
     <Modal opened={reportReadyOpen} onClose={() => setReportReadyOpen(false)} centered radius="lg" title={<span className="font-semibold text-[#17211D]">面试报告已生成</span>} overlayProps={{ backgroundOpacity: 0.42, blur: 2 }}>
       <div className="pb-1 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F3EE] text-[#176B52]"><CheckCircle2 size={26}/></div>
         <Text mt="md" fw={600}>四维能力评价已完成</Text>
         <Text mt={6} size="sm" c="dimmed">查看技术深度、项目阐述、表达沟通和问题解决的得分与证据。</Text>
-        <div className="mt-6 flex justify-end gap-3"><Button variant="subtle" color="gray" onClick={() => setReportReadyOpen(false)}>稍后查看</Button><Button color="#176B52" onClick={() => { setReportReadyOpen(false); navigate(`/interviews/results/${interview.interviewResult?.id}`); }}>查看报告</Button></div>
+        <div className="mt-6 flex justify-end gap-3"><Button variant="subtle" color="gray" onClick={() => setReportReadyOpen(false)}>稍后查看</Button><Button color="#176B52" onClick={() => { setReportReadyOpen(false); if (!embedded) navigate(`/interviews/results/${interview.interviewResult?.id}`); }}>查看报告</Button></div>
       </div>
     </Modal>
     <div className="flex flex-1 overflow-hidden">
@@ -96,9 +99,9 @@ export default function InterviewPage() {
         {interview.isFinished ? interview.interviewResult?.status === 'failed'
           ? <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center"><Text fw={700} size="lg">报告生成失败</Text><Text size="sm" c="dimmed">完整问题和回答已经保存，不需要重新面试。</Text><Button onClick={interview.retryReport} loading={interview.finishing}>重新生成报告</Button></div>
           : <InterviewReport result={interview.interviewResult} questions={interview.questions} answers={interview.answers}
-              generating={interview.finishing && !interview.interviewResult} onRestart={interview.restart} onBackHome={() => navigate('/resumes')}
+              generating={interview.finishing && !interview.interviewResult} onRestart={interview.restart} onBackHome={() => onExit ? onExit() : navigate('/resumes')}
               onImproveResume={(question) => navigate(`/resumes/${interview.sessionResumeId || resources.selectedResumeId}/edit?section=${encodeURIComponent(question.sectionKey)}`)}
-              onPractice={(_question, topic) => { interview.restart(); navigate(`/interviews/resume/${interview.sessionResumeId || resources.selectedResumeId}?practice=${encodeURIComponent(topic)}`); }} />
+              onPractice={(_question, topic) => { interview.restart(); if (embedded) { const next = new URLSearchParams(searchParams); next.set('practice', topic); navigate({ search: next.toString() }, { replace: true }); } else navigate(`/interviews/resume/${interview.sessionResumeId || resources.selectedResumeId}?practice=${encodeURIComponent(topic)}`); }} />
           : <InterviewChat questions={interview.questions} answers={interview.answers} currentQuestion={interview.currentQuestion}
               currentAnswer={interview.currentAnswer} submitting={interview.submitting} isThinking={interview.isThinking}
               streamStage={interview.streamStage}
@@ -115,9 +118,9 @@ export default function InterviewPage() {
                 onFinish={() => interview.finish()} />} />}
       </div></main>
 
-      {workspace.collapsed && <button type="button" onClick={() => workspace.selectPanel('resume')} aria-label="展开侧边栏" title="展开侧边栏" className="group absolute right-3 top-[calc(4rem+12px)] z-20 flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted shadow-sm transition-all hover:border-border-strong hover:bg-surface-raised focus-visible:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"><PanelRightOpen size={15} className="shrink-0"/><span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-24 group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:max-w-24 group-focus-visible:opacity-100">展开侧边栏</span></button>}
+      {workspace.collapsed && <button type="button" onClick={() => workspace.selectPanel('resume')} aria-label="展开侧边栏" title="展开侧边栏" className="group absolute right-3 top-3 z-20 flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted shadow-sm transition-all hover:border-border-strong hover:bg-surface-raised focus-visible:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"><PanelRightOpen size={15} className="shrink-0"/><span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-24 group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:max-w-24 group-focus-visible:opacity-100">展开侧边栏</span></button>}
       {!workspace.collapsed && <div role="separator" aria-orientation="vertical" aria-label="调整工具区域宽度" onMouseDown={() => setResizing(true)} className={`group relative z-30 w-1 shrink-0 cursor-col-resize bg-border transition-colors hover:bg-brand ${resizing ? 'bg-brand' : ''}`}><span className="absolute left-1/2 top-1/2 h-12 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent group-hover:bg-brand/15"/></div>}
-      <aside aria-hidden={workspace.collapsed} style={{ width: workspace.collapsed ? 0 : toolWidth }} className={`shrink-0 overflow-hidden bg-surface ${resizing ? '' : 'transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none'} ${workspace.collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+      <aside aria-hidden={workspace.collapsed} style={{ visibility: workspace.collapsed ? 'hidden' : 'visible', width: workspace.collapsed ? 0 : toolWidth }} className={`shrink-0 overflow-hidden bg-surface ${resizing ? '' : 'transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none'} ${workspace.collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
         <div style={{ width: toolWidth }} className="h-full min-w-[340px]">
         <InterviewToolTabs activePanel={workspace.activePanel} onSelect={workspace.selectPanel} onCollapse={workspace.toggleCollapsed}/>
         <div className="h-[calc(100%-3rem)]">

@@ -32,7 +32,9 @@ const toEditable = (profile: JobProfile): EditableJobProfile => ({
   keywords: profile.keywords,
 });
 
-export default function JobCenterPage() {
+interface JobCenterPageProps { embedded?: boolean; initialResumeId?: string; initialView?: 'profile' | 'match'; }
+
+export default function JobCenterPage({ embedded = false, initialResumeId, initialView = 'profile' }: JobCenterPageProps = {}) {
   const { isGuest } = useUserStore();
   const [jobs, setJobs] = useState<JobDescription[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -48,9 +50,9 @@ export default function JobCenterPage() {
   const [createProgress, setCreateProgress] = useState<CreateProgress>('idle');
   const [createError, setCreateError] = useState('');
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<'profile' | 'match'>('profile');
+  const [workspaceTab, setWorkspaceTab] = useState<'profile' | 'match'>(initialView);
   const [resumes, setResumes] = useState<Resume[]>([]);
-  const [selectedResumeId, setSelectedResumeId] = useState('');
+  const [selectedResumeId, setSelectedResumeId] = useState(initialResumeId || '');
   const [atsResult, setAtsResult] = useState<AtsAnalysisResult | null>(null);
   const [atsBusy, setAtsBusy] = useState(false);
   const [analysisView, setAnalysisView] = useState<'structure' | 'quality' | 'match'>('structure');
@@ -134,7 +136,7 @@ export default function JobCenterPage() {
       Promise.all([guestWorkspace.listJobs(), guestWorkspace.listResumes()]).then(([storedJobs, storedResumes]) => {
         const nextJobs = storedJobs.length ? storedJobs : [guestSampleJob];
         const nextResumes = storedResumes.length ? storedResumes : [guestSampleResume];
-        setJobs(nextJobs); setResumes(nextResumes); setSelectedResumeId(nextResumes[0].id);
+        setJobs(nextJobs); setResumes(nextResumes); setSelectedResumeId(initialResumeId && nextResumes.some((item) => item.id === initialResumeId) ? initialResumeId : embedded ? '' : nextResumes[0].id);
         setSelectedId(nextJobs[0].id); setProfileVersions(nextJobs[0].latestProfile ? [nextJobs[0].latestProfile] : []);
         showProfile(nextJobs[0].latestProfile || null);
       }).finally(() => setLoading(false));
@@ -144,9 +146,9 @@ export default function JobCenterPage() {
     void resumeApi.getUserResumes({ excludeUploaded: true }).then((response) => {
       if (response.code !== 200) throw new Error(response.message);
       setResumes(response.data);
-      const initialResumeId = response.data[0]?.id || '';
-      setSelectedResumeId(initialResumeId);
-      if (initialResumeId) void loadLatestContentQuality(initialResumeId);
+      const selectedInitialId = initialResumeId && response.data.some((item) => item.id === initialResumeId) ? initialResumeId : embedded ? '' : response.data[0]?.id || '';
+      setSelectedResumeId(selectedInitialId);
+      if (selectedInitialId) void loadLatestContentQuality(selectedInitialId);
     }).catch((cause) => notification.error(getApiErrorMessage(cause, '简历列表加载失败')));
   }, [isGuest]);
 
@@ -160,8 +162,9 @@ export default function JobCenterPage() {
     setProfileVersions([]);
     showProfile(job.latestProfile || null);
     setShowCreate(false);
-    setWorkspaceTab('profile');
+    if (!embedded) setWorkspaceTab('profile');
     setAtsResult(null);
+    setMatchResult(null);
     if (isGuest) {
       setProfileVersions(job.latestProfile ? [job.latestProfile] : []);
       showProfile(job.latestProfile || null);
@@ -203,15 +206,14 @@ export default function JobCenterPage() {
     let createdJobId = savedJobId || undefined;
     try {
       if (isGuest) {
-        setCreateProgress('analyzing');
+        setCreateProgress('saving');
         const id = `guest-job-${crypto.randomUUID()}`;
         const timestamp = new Date().toISOString();
-        const nextProfile: JobProfile = { ...guestSampleProfile, id: `${id}-profile`, jobDescriptionId: id, jobTitle: title.trim() || guestSampleProfile.jobTitle, responsibilities: [{ name: '完成岗位核心职责', evidence: rawText.trim().slice(0, 120), confidence: 0.82 }], createdAt: timestamp, updatedAt: timestamp };
-        const nextJob: JobDescription = { id, title: title.trim() || nextProfile.jobTitle, company: company.trim() || null, rawText: rawText.trim(), createdAt: timestamp, updatedAt: timestamp, latestProfile: nextProfile };
+        const nextJob: JobDescription = { id, title: title.trim() || '未命名岗位', company: company.trim() || null, rawText: rawText.trim(), createdAt: timestamp, updatedAt: timestamp, latestProfile: null };
         await guestWorkspace.saveJob(nextJob);
-        setJobs((items) => [nextJob, ...items]); setSelectedId(id); setProfileVersions([nextProfile]); showProfile(nextProfile);
+        setJobs((items) => [nextJob, ...items]); setSelectedId(id); setProfileVersions([]); showProfile(null);
         setShowCreate(false); setCreateProgress('idle'); setRawText(''); setTitle(''); setCompany('');
-        notification.success('岗位画像已生成并存到本机');
+        notification.success('JD 已存到本机，登录后可生成岗位画像');
         return;
       }
       if (!createdJobId) {
@@ -252,14 +254,9 @@ export default function JobCenterPage() {
 
   const analyze = async () => {
     if (!selected) return;
+    if (isGuest) { notification.info('登录后可为自己的 JD 生成岗位画像。'); return; }
     setBusy(true);
     try {
-      if (isGuest) {
-        const nextProfile = selected.latestProfile || { ...guestSampleProfile, id: `${selected.id}-profile`, jobDescriptionId: selected.id, jobTitle: selected.title || guestSampleProfile.jobTitle };
-        const nextJob = { ...selected, latestProfile: nextProfile, updatedAt: new Date().toISOString() };
-        await guestWorkspace.saveJob(nextJob); setJobs((items) => items.map((item) => item.id === nextJob.id ? nextJob : item));
-        setProfileVersions([nextProfile]); showProfile(nextProfile); notification.success('岗位画像已更新并存到本机'); return;
-      }
       const response = await jobApi.analyze(selected.id);
       if (response.code !== 200) throw new Error(response.message);
       notification.success(`岗位画像 V${response.data.version} 已生成`);
@@ -332,6 +329,7 @@ export default function JobCenterPage() {
   };
 
   const runAtsAnalysis = async () => {
+    if (isGuest && (selectedResumeId !== guestSampleResume.id || selected?.id !== guestSampleJob.id)) { notification.info('游客示例结果只适用于示例简历。请登录后分析你自己的简历。'); return; }
     if (!selected || !selectedResumeId) {
       notification.error('请先选择一份简历');
       return;
@@ -358,6 +356,7 @@ export default function JobCenterPage() {
   };
 
   const runContentQuality = async () => {
+    if (isGuest && selectedResumeId !== guestSampleResume.id) { notification.info('游客示例结果只适用于示例简历。请登录后分析你自己的简历。'); return; }
     if (!selectedResumeId) {
       notification.error('请先选择一份简历');
       return;
@@ -384,6 +383,7 @@ export default function JobCenterPage() {
   };
 
   const runJobMatch = async () => {
+    if (isGuest && (selectedResumeId !== guestSampleResume.id || selected?.id !== guestSampleJob.id)) { notification.info('游客示例结果只适用于示例简历。请登录后分析你自己的简历。'); return; }
     if (!selected || !selectedResumeId) return notification.error('请先选择一份简历');
     if (!profileVersions.some((item) => item.status === 'confirmed')) return notification.error('请先确认当前岗位画像');
     setMatchBusy(true);
@@ -403,6 +403,13 @@ export default function JobCenterPage() {
     finally { setMatchBusy(false); }
   };
 
+  useEffect(() => { setWorkspaceTab(initialView); }, [initialView]);
+  useEffect(() => {
+    if (!embedded) return;
+    setSelectedResumeId(initialResumeId || '');
+    setAtsResult(null); setContentQuality(null); setMatchResult(null);
+  }, [embedded, initialResumeId]);
+
   if (loading) {
     return <div className="flex min-h-[480px] items-center justify-center"><Loader2 className="animate-spin" /></div>;
   }
@@ -417,13 +424,14 @@ export default function JobCenterPage() {
       : '待确认';
 
   return (
-    <div className="mx-auto h-full max-w-[1440px] px-6">
-      <div className="flex h-full min-h-0 gap-5">
+    <div className={embedded ? "embedded-jobs h-full p-4" : "mx-auto h-full max-w-[1440px] px-6 py-6"}>
+      <div className={embedded ? "flex min-h-full min-w-0 flex-col gap-4" : "flex h-full min-h-0 gap-5"}>
       <JobSidebar jobs={jobs} selectedId={selectedId} onSelect={selectJob} onCreate={openCreate} disabled={busy} />
 
       <section className="min-w-0 flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-6">
         {showCreate ? (
           <CreateJobPanel
+            guest={isGuest}
             title={title}
             company={company}
             rawText={rawText}
@@ -439,17 +447,20 @@ export default function JobCenterPage() {
           />
         ) : selected ? (
           <div className="h-full">
-            <nav className="mb-5 flex gap-6 border-b border-gray-200">
-              <button onClick={() => setWorkspaceTab('profile')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'profile' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500'}`}>JD 与岗位画像</button>
-              <button onClick={() => setWorkspaceTab('match')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'match' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500'}`}>ATS 与岗位匹配</button>
-            </nav>
+            {isGuest && <p className="mb-4 rounded-lg border border-border bg-canvas px-3 py-2 text-xs leading-6 text-muted">游客模式 · 岗位画像和评估仅展示示例结果。登录后可分析自己的材料。</p>}
+            {!embedded && <nav className="mb-5 flex gap-6 border-b border-gray-200">
+              <button onClick={() => setWorkspaceTab('profile')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'profile' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>JD 与岗位画像</button>
+              <button onClick={() => setWorkspaceTab('match')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'match' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>ATS 与岗位匹配</button>
+            </nav>}
             {workspaceTab === 'match' ? (
               <div className="space-y-5">
-                <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-gray-200 bg-gray-50/60 p-5">
-                  <div className="min-w-[260px] flex-1">
-                    <div className="flex items-center gap-2"><BarChart3 size={20} className="text-blue-600" /><h2 className="text-lg font-semibold text-gray-900">ATS 结构初检</h2></div>
+                <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-gray-200 bg-canvas p-5">
+                  <div className="min-w-0 flex-1 basis-60">
+                    <div className="flex items-center gap-2"><BarChart3 size={20} className="text-brand" /><h2 className="text-lg font-semibold text-gray-900">ATS 结构初检</h2></div>
                       <p className="mt-1 text-sm text-gray-500">从 0 分开始检查机器可读性和字段结构；内容质量、真实性与 JD 匹配会独立评价。</p>
                     <select
+                      aria-label="选择评估简历"
+                      disabled={embedded}
                       value={selectedResumeId}
                       onChange={(event) => { const resumeId = event.target.value; setSelectedResumeId(resumeId); setAtsResult(null); setContentQuality(null); setMatchResult(null); void loadLatestContentQuality(resumeId); }}
                       className="mt-4 w-full max-w-lg rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm"
@@ -458,14 +469,14 @@ export default function JobCenterPage() {
                       {resumes.map((resume) => <option key={resume.id} value={resume.id}>{resume.title}</option>)}
                     </select>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId} onClick={runAtsAnalysis} className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 font-medium text-gray-700 disabled:opacity-50">
                       {atsBusy ? <Loader2 size={17} className="animate-spin" /> : <FileText size={17} />}结构初检
                     </button>
-                    <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId} onClick={runContentQuality} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white disabled:opacity-50">
+                    <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId} onClick={runContentQuality} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50">
                       {qualityBusy ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}AI 内容评价
                     </button>
-                    <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId || !hasConfirmedProfile} onClick={runJobMatch} className="inline-flex items-center gap-2 rounded-lg bg-violet-600 px-4 py-2.5 font-medium text-white disabled:opacity-50">{matchBusy ? <Loader2 size={17} className="animate-spin" /> : <BarChart3 size={17} />}岗位匹配</button>
+                    <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId || !hasConfirmedProfile} onClick={runJobMatch} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50">{matchBusy ? <Loader2 size={17} className="animate-spin" /> : <BarChart3 size={17} />}岗位匹配</button>
                   </div>
                 </div>
 
@@ -473,9 +484,9 @@ export default function JobCenterPage() {
 
                 {(atsResult || contentQuality || matchResult) && (
                   <nav className="flex gap-5 border-b border-gray-200">
-                    <button onClick={() => setAnalysisView('structure')} className={`pb-2 text-sm font-medium ${analysisView === 'structure' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500'}`}>ATS 结构分</button>
-                    <button onClick={() => setAnalysisView('quality')} className={`pb-2 text-sm font-medium ${analysisView === 'quality' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-500'}`}>内容质量分</button>
-                    <button onClick={() => setAnalysisView('match')} className={`pb-2 text-sm font-medium ${analysisView === 'match' ? 'border-b-2 border-violet-600 text-violet-600' : 'text-gray-500'}`}>岗位匹配分</button>
+                    <button onClick={() => setAnalysisView('structure')} className={`pb-2 text-sm font-medium ${analysisView === 'structure' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>ATS 结构分</button>
+                    <button onClick={() => setAnalysisView('quality')} className={`pb-2 text-sm font-medium ${analysisView === 'quality' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>内容质量分</button>
+                    <button onClick={() => setAnalysisView('match')} className={`pb-2 text-sm font-medium ${analysisView === 'match' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>岗位匹配分</button>
                   </nav>
                 )}
 
@@ -486,7 +497,7 @@ export default function JobCenterPage() {
                     : <AtsAnalysisPanel result={atsResult} />}
               </div>
             ) : (
-          <div className="grid grid-cols-[minmax(300px,0.85fr)_minmax(420px,1.15fr)] gap-6">
+          <div className={embedded ? "grid min-w-0 grid-cols-1 gap-6" : "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(300px,0.85fr)_minmax(420px,1.15fr)]"}>
             <div className="min-w-0 border-r border-gray-100 pr-6">
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="text-xl font-bold">JD 原文</h2><p className="mt-1 text-sm text-gray-500">{selected.company || '未填写公司'}</p></div>
@@ -496,7 +507,7 @@ export default function JobCenterPage() {
             </div>
 
             <div className="min-w-0 overflow-auto pr-1">
-              <div className="sticky top-0 z-10 mb-5 flex items-center justify-between bg-white pb-3">
+              <div className="sticky top-0 z-10 mb-5 flex flex-wrap items-center justify-between gap-3 bg-white pb-3">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-xl font-bold">岗位画像</h2>
@@ -525,7 +536,7 @@ export default function JobCenterPage() {
               </div>
 
               {!profile || !draft ? (
-                <div className="rounded-lg border border-dashed py-24 text-center"><p className="text-gray-500">这个 JD 尚未完成岗位画像分析</p><p className="mt-2 text-sm text-gray-400">可能是模型配置、网络或结构化输出校验失败。</p><button disabled={busy} onClick={analyze} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}重试分析</button></div>
+                <div className="rounded-lg border border-dashed py-24 text-center"><p className="text-gray-500">这个 JD 尚未完成岗位画像分析</p><p className="mt-2 text-sm text-gray-400">可能是模型配置、网络或结构化输出校验失败。</p><button disabled={busy} onClick={analyze} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}重试分析</button></div>
               ) : (
                 <div className="space-y-6">
                   <div className="grid grid-cols-3 gap-3">

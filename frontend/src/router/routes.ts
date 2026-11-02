@@ -19,6 +19,8 @@ const ProfileLayout = React.lazy(() => import('@/layouts/ProfileLayout'));
 const LoginPage = React.lazy(() => import('@/pages/LoginPage'));
 const LandingPage = React.lazy(() => import('@/pages/LandingPage'));
 const HomePage = React.lazy(() => import('@/pages/HomePage'));
+const WorkbenchPage = React.lazy(() => import('@/pages/WorkbenchPage'));
+const SettingsPage = React.lazy(() => import('@/pages/SettingsPage'));
 const JobCenterPage = React.lazy(() => import('@/pages/JobCenterPage'));
 const ResumeEditorPage = React.lazy(() => import('@/pages/ResumeEditorPage'));
 const ResumePrintPage = React.lazy(() => import('@/pages/ResumePrintPage'));
@@ -32,7 +34,6 @@ const InterviewResultPage = React.lazy(
 );
 const ProfilePage = React.lazy(() => import('@/pages/ProfilePage'));
 const ProfileInsightsPage = React.lazy(() => import('@/pages/ProfileInsightsPage'));
-const ProfileModelsPage = React.lazy(() => import('@/pages/ProfileModelsPage'));
 const NotFoundPage = React.lazy(
   () => import('@/components/common/NotFoundPage')
 );
@@ -57,6 +58,8 @@ export const routes: RouteConfig[] = [
     layout: React.createElement(HomeLayout),
     children: [
       { path: 'resumes', element: React.createElement(HomePage) },
+      { path: 'workbench', element: protectedPage(React.createElement(WorkbenchPage), true) },
+      { path: 'settings', element: protectedPage(React.createElement(SettingsPage), true) },
       { path: 'resumes/:id/edit', element: protectedPage(React.createElement(ResumeEditorPage), true) },
       { path: 'resumes/:id/optimizations', element: protectedPage(React.createElement(ResumeOptimizationHistoryPage), true) },
       { path: 'jobs', element: protectedPage(React.createElement(JobCenterPage), true) },
@@ -68,7 +71,7 @@ export const routes: RouteConfig[] = [
         { path: '', element: React.createElement(ProfilePage) },
         { path: 'insights', element: React.createElement(ProfileInsightsPage) },
         { path: 'interviews', element: React.createElement(InterviewHistoryPage) },
-        { path: 'models', element: React.createElement(ProfileModelsPage) },
+        { path: 'models', element: React.createElement(Navigate, { to: '/settings?tab=models', replace: true }) },
       ] },
     ],
   },

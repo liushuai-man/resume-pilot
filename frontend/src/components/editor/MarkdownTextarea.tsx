@@ -1,3 +1,5 @@
+import { useEditorField } from './editors/EditorCommon';
+
 interface MarkdownTextareaProps {
   value: string;
   onChange: (value: string) => void;
@@ -13,8 +15,11 @@ export function MarkdownTextarea({
   rows = 4,
   minHeight = '120px',
 }: MarkdownTextareaProps) {
+  const field = useEditorField();
   return (
     <textarea
+      id={field?.id}
+      aria-label={field?.label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
