@@ -1,70 +1,27 @@
 import axios from 'axios';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { motion, MotionConfig } from 'motion/react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, FileText, LayoutDashboard, MessageSquare, Plus, ScanText, Settings, UserRound, UserRoundSearch } from 'lucide-react';
 import { getCurrentUser } from '@/api/auth.api';
 import { useUserStore } from '@/store/useUserStore';
-import {
-  ArrowRight,
-  ArrowUp,
-  CheckCircle2,
-  FileCheck2,
-  Gauge,
-  Layers3,
-  MessageSquareText,
-  ShieldCheck,
-  Target,
-  TrendingUp,
-} from 'lucide-react';
 
-const abilityDimensions = [
-  { icon: Layers3, label: '结构完整', value: 92 },
-  { icon: Gauge, label: '表达质量', value: 84 },
-  { icon: Target, label: '岗位匹配', value: 88 },
-  { icon: FileCheck2, label: '成果证据', value: 78 },
-  { icon: MessageSquareText, label: '面试表达', value: 82 },
-  { icon: CheckCircle2, label: '行动准备', value: 86 },
+const features = [
+  { icon: FileText, title: '你的简历，你来掌握', text: '手动编辑与字段 AI 润色，配合实时排版预览。' },
+  { icon: ScanText, title: '围绕目标岗位准备', text: '整理 JD、确认岗位画像，检查结构、内容与匹配度。' },
+  { icon: UserRoundSearch, title: '把经历讲清楚', text: '带着简历进入模拟面试，复盘问答与练习报告。' },
 ];
-
-const capabilities = [
-  {
-    icon: Layers3,
-    title: '简历创建与模板',
-    text: '从空白简历或成熟模板开始，按基本信息、教育、经历、项目、技能等模块编辑，右侧实时预览最终版式。',
-    detail: '适合先整理经历，再逐步沉淀为可投递版本。',
-  },
-  {
-    icon: Gauge,
-    title: '内容质量体检',
-    text: '检查表达是否空泛、结果是否量化、段落是否重复，并把建议落到具体字段，减少整篇重写的负担。',
-    detail: '重点不是替你编故事，而是帮你把真实经历说清楚。',
-  },
-  {
-    icon: Target,
-    title: '岗位匹配分析',
-    text: '基于目标岗位画像识别职责、技能和关键词，把简历内容与岗位要求逐项对齐，提示缺口和优先优化项。',
-    detail: '用于投递前判断这份简历是否真的在回应岗位。',
-  },
-  {
-    icon: MessageSquareText,
-    title: '模拟面试',
-    text: '围绕简历项目和目标岗位生成追问，保存完整问答，并在结束后生成批量评价报告。',
-    detail: '面试中不即时打分，避免打断练习节奏。',
-  },
-];
-
-const workflow = [
-  '导入或创建一份简历',
-  '补齐项目证据和关键成果',
-  '选择目标岗位并生成画像',
-  '按建议优化后进行模拟面试',
+const demoTools = [
+  { label: '简历预览', icon: FileText, title: '产品经理 · 求职简历', subtitle: '经历与成果，放在一起看。' },
+  { label: 'JD 与岗位', icon: ScanText, title: '目标岗位 · 产品经理', subtitle: '从岗位职责，到具体能力。' },
+  { label: '模拟面试', icon: UserRoundSearch, title: '介绍一个你主导的项目', subtitle: '说清背景、行动与结果。' },
 ];
 
 export default function LandingPage() {
   const navigate = useNavigate();
-  const scrollContainerRef = useRef<HTMLElement>(null);
   const { setUser, clearUser, enterGuestMode } = useUserStore();
   const [isCheckingSession, setIsCheckingSession] = useState(true);
-
+  const [demo, setDemo] = useState(0);
   useEffect(() => {
     let active = true;
 
@@ -94,313 +51,32 @@ export default function LandingPage() {
     };
   }, [clearUser, navigate, setUser]);
 
-  useEffect(() => {
-    if (isCheckingSession) return;
-    const container = scrollContainerRef.current;
-    const usesPrecisePointer = window.matchMedia(
-      '(pointer: fine) and (min-height: 700px) and (prefers-reduced-motion: no-preference)'
-    );
-    if (!container || !usesPrecisePointer.matches) return;
 
-    let animationFrame = 0;
-    let isAnimating = false;
-
-    const handleWheel = (event: WheelEvent) => {
-      if (isAnimating || Math.abs(event.deltaY) < 8) {
-        if (isAnimating) event.preventDefault();
-        return;
-      }
-
-      const sections = Array.from(container.querySelectorAll<HTMLElement>('[data-scroll-section]'));
-      const currentTop = container.scrollTop;
-      const currentIndex = sections.reduce((closestIndex, section, index) => {
-        const currentDistance = Math.abs(sections[closestIndex].offsetTop - currentTop);
-        return Math.abs(section.offsetTop - currentTop) < currentDistance ? index : closestIndex;
-      }, 0);
-      const targetIndex = Math.min(
-        sections.length - 1,
-        Math.max(0, currentIndex + (event.deltaY > 0 ? 1 : -1))
-      );
-
-      if (targetIndex === currentIndex) return;
-      event.preventDefault();
-      isAnimating = true;
-
-      const startTop = currentTop;
-      const targetTop = sections[targetIndex].offsetTop;
-      const distance = targetTop - startTop;
-      const duration = 900;
-      const startTime = performance.now();
-
-      const animate = (time: number) => {
-        const progress = Math.min((time - startTime) / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
-        container.scrollTop = startTop + distance * eased;
-
-        if (progress < 1) {
-          animationFrame = requestAnimationFrame(animate);
-        } else {
-          isAnimating = false;
-        }
-      };
-
-      animationFrame = requestAnimationFrame(animate);
-    };
-
-    container.addEventListener('wheel', handleWheel, { passive: false });
-    return () => {
-      container.removeEventListener('wheel', handleWheel);
-      cancelAnimationFrame(animationFrame);
-    };
-  }, [isCheckingSession]);
-
-  if (isCheckingSession) {
-    return <main className="h-[100svh] bg-[#F4F7F6]" aria-label="正在检查登录状态" />;
-  }
-
-  const startAsGuest = () => {
-    enterGuestMode();
-    navigate('/resumes');
-  };
-
-  return (
-    <main
-      ref={scrollContainerRef}
-      className="h-[100svh] snap-y snap-proximity overflow-y-auto overscroll-y-contain scroll-smooth bg-[#F4F7F6] text-[#17211D] motion-reduce:scroll-auto"
-    >
-      <section data-scroll-section className="mx-auto flex min-h-[100svh] w-full max-w-[1440px] snap-start flex-col px-6 py-6 lg:px-10">
-        <header className="flex items-center justify-between border-b border-[#D8E1DD] pb-5">
-          <button type="button" className="flex items-center gap-3 text-left" onClick={() => navigate('/')}>
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#176B52] text-white">
-              <FileCheck2 size={21} strokeWidth={1.9} />
-            </span>
-            <span>
-              <span className="block text-sm font-bold">AI 简历助手</span>
-              <span className="block text-xs text-[#7A8782]">求职证据工作台</span>
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/auth/login', { state: { from: '/resumes' } })}
-            className="flex h-10 items-center gap-2 rounded-lg bg-[#176B52] px-4 text-sm font-semibold text-white transition hover:bg-[#10563F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
-          >
-            进入项目
-            <ArrowRight size={16} />
-          </button>
-        </header>
-
-        <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[minmax(0,0.92fr)_minmax(520px,1.08fr)]">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8A5A26]">Resume evidence lab</p>
-            <h1 className="mt-5 text-4xl font-semibold leading-tight text-[#17211D] sm:text-6xl">
-              把简历从经历清单，整理成可验证的求职证据。
-            </h1>
-            <p className="mt-6 max-w-xl text-base leading-8 text-[#56635E]">
-              ResumePilot 面向正在准备投递和面试的人：先把真实经历结构化，再检查表达质量，随后对照岗位要求补齐证据，最后用模拟面试验证自己能不能讲清楚。
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => navigate('/auth/login', { state: { from: '/resumes' } })}
-                className="flex h-11 items-center gap-2 rounded-lg bg-[#176B52] px-5 text-sm font-semibold text-white transition hover:bg-[#10563F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]"
-              >
-                登录并进入
-                <ArrowRight size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={startAsGuest}
-                className="h-11 rounded-lg border border-[#C5D1CC] bg-white px-5 text-sm font-semibold text-[#176B52] transition hover:border-[#176B52]"
-              >
-                不登录，直接使用
-              </button>
-            </div>
-          </div>
-
-          <div className="rounded-[8px] border border-[#D8E1DD] bg-white p-4 shadow-sm">
-            <div className="grid gap-4 border-b border-[#E3EAE7] pb-4 md:grid-cols-[1.1fr_0.9fr]">
-              <div className="rounded-[8px] bg-[#17211D] p-5 text-white">
-                <p className="text-xs uppercase tracking-[0.14em] text-[#9AB9AD]">Evidence score</p>
-                <div className="mt-8 flex items-end gap-3">
-                  <span className="text-6xl font-semibold">86</span>
-                  <span className="pb-3 text-sm text-[#C9D8D2]">岗位匹配</span>
-                </div>
-                <div className="mt-8 h-2 rounded-full bg-white/15">
-                  <div className="h-2 w-[86%] rounded-full bg-[#A9D8C4]" />
-                </div>
-                <p className="mt-6 text-sm leading-6 text-[#D9E7E1]">
-                  系统会把泛泛描述、缺少结果、岗位关键词缺口和面试追问风险拆开呈现，方便逐项处理。
-                </p>
-              </div>
-              <div className="space-y-3">
-                {[
-                  ['项目证据', '3 条经历需要补充量化结果'],
-                  ['表达质量', '建议压缩 2 处重复描述'],
-                  ['面试准备', '已生成 5 题追问路线'],
-                ].map(([title, text]) => (
-                  <div key={title} className="rounded-[8px] border border-[#E3EAE7] p-4">
-                    <p className="text-sm font-semibold text-[#17211D]">{title}</p>
-                    <p className="mt-1 text-xs leading-5 text-[#66736D]">{text}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="grid gap-3 pt-4 sm:grid-cols-2">
-              {workflow.map((item) => (
-                <div key={item} className="flex items-center gap-3 rounded-[8px] bg-[#F4F7F6] p-4 text-sm font-semibold text-[#17211D]">
-                  <CheckCircle2 size={18} className="text-[#176B52]" />
-                  {item}
-                </div>
-              ))}
-            </div>
-          </div>
+  if (isCheckingSession) return <main className="h-dvh bg-canvas" aria-label="正在检查登录状态"/>;
+  const startAsGuest = () => { enterGuestMode(); navigate('/resumes'); };
+  return <MotionConfig reducedMotion="user"><main className="h-dvh overflow-y-auto bg-canvas text-ink">
+    <nav className="mx-auto flex h-20 max-w-[1320px] items-center justify-between px-6 lg:px-12" aria-label="产品导航">
+      <a href="#" className="flex items-center gap-2.5 text-[16px] font-semibold tracking-tight"><FileText size={24} strokeWidth={1.6}/>Resume Pilot</a>
+      <div className="flex items-center gap-5 text-xs"><a href="#workspace" className="hidden text-muted hover:text-ink sm:block">工作方式</a><button onClick={() => navigate('/auth/login')} className="tool-button">登录<ArrowUpRight size={13}/></button></div>
+    </nav>
+    <section className="mx-auto max-w-[1320px] px-6 pb-20 pt-12 lg:px-12 lg:pt-20">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.65 }} className="mx-auto max-w-3xl text-center">
+        <p className="mb-6 inline-flex items-center gap-2 text-xs font-medium text-muted"><span className="h-1.5 w-1.5 rounded-full bg-brand"/>给每一份经历，一个更好的表达</p>
+        <h1 className="text-[38px] font-semibold leading-[1.3] tracking-[-0.035em] sm:text-[56px] lg:text-[64px]">把求职证据，<br/>变成下一步的底气。</h1>
+        <p className="mx-auto mt-6 max-w-lg text-sm leading-7 text-muted sm:text-base sm:leading-8">从一份简历出发，在同一个工作台里对话、分析岗位、准备面试。</p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3"><button onClick={startAsGuest} className="inline-flex items-center gap-3 rounded-xl bg-brand px-6 py-3.5 text-sm font-medium text-brand-contrast transition-colors hover:bg-brand-hover">不登录，直接使用<ArrowRight size={16}/></button><button onClick={() => navigate('/auth/login')} className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-3.5 text-sm hover:bg-surface">登录并同步<ArrowUpRight size={15}/></button></div>
+        <p className="mt-4 text-[11px] text-subtle">先在本机整理简历，连接账号后使用 AI。</p>
+      </motion.div>
+      <motion.div id="workspace" initial={{ opacity: 0, y: 48 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.1 }} transition={{ duration: 0.8, delay: 0.15 }} className="mt-14 overflow-hidden rounded-2xl border border-border bg-surface shadow-[0_24px_80px_-32px_rgb(var(--color-shadow)/0.18)] sm:mt-20">
+        <div className="flex h-10 items-center justify-between border-b border-border bg-canvas px-4 text-[10px] text-subtle"><span className="flex gap-1.5" aria-hidden="true">{[1, 2, 3].map((dot) => <span key={dot} className="h-2 w-2 rounded-full border border-border-strong"/>)}</span><span>工作台 · 界面示意</span><ArrowDown size={12}/></div>
+        <div className="flex min-h-[400px] sm:min-h-[460px]">
+          <div className="hidden w-44 shrink-0 flex-col border-r border-border bg-canvas p-4 md:flex"><span className="mb-9 flex items-center gap-2 text-xs font-semibold"><FileText size={17}/>Resume Pilot</span><span className="mb-2 flex items-center gap-2 px-2 py-2 text-xs text-muted"><FileText size={14}/>首页</span><span className="flex items-center gap-2 rounded-lg bg-surface-muted px-2 py-2 text-xs font-medium"><LayoutDashboard size={14}/>工作台</span><div className="flex-1"/><span className="flex items-center gap-2 px-2 py-2 text-xs text-muted"><UserRound size={14}/>个人中心</span><span className="flex items-center gap-2 px-2 py-2 text-xs text-muted"><Settings size={14}/>设置</span></div>
+          <div className="flex min-w-0 flex-1 flex-col"><div className="flex h-12 items-center justify-between border-b border-border px-5 text-xs"><span className="flex items-center gap-2"><FileText size={13}/>我的求职简历</span><span className="text-muted">工作区</span></div><div className="flex min-h-0 flex-1 flex-col px-6 py-7 sm:px-9"><div className="my-auto max-w-md py-6"><MessageSquare size={23} strokeWidth={1.5} className="mb-5"/><h2 className="text-xl font-semibold sm:text-2xl">一起打磨这份简历。</h2><p className="mt-3 text-xs leading-6 text-muted">经历、岗位和下一场面试，都从这里开始。</p><div className="mt-5 flex flex-wrap gap-2">{demoTools.map(({ label, icon: Icon }, index) => <button key={label} onClick={() => setDemo(index)} aria-pressed={demo === index} className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] ${demo === index ? 'border-border-strong bg-surface-muted text-ink' : 'border-border text-muted'}`}><Icon size={13}/>{label}</button>)}</div></div><div className="mt-5 flex items-center justify-between rounded-xl border border-border px-4 py-3 text-xs text-subtle"><span>描述你想调整的地方…</span><Plus size={14}/></div></div></div>
+          <div className="hidden w-[38%] border-l border-border bg-canvas p-6 lg:block"><motion.div key={demo} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className="h-full rounded-lg border border-border bg-surface p-7"><p className="text-[10px] text-muted">{demoTools[demo].label}</p><h3 className="mt-5 text-base font-semibold">{demoTools[demo].title}</h3><p className="mt-2 text-[11px] leading-6 text-muted">{demoTools[demo].subtitle}</p><div className="mt-8 space-y-5">{(demo === 0 ? ['项目经历', '工作经历', '技能与方法'] : demo === 1 ? ['核心职责', '必备能力', '岗位关键词'] : ['项目背景', '你的关键行动', '结果与复盘']).map((label, index) => <div key={label}><p className="flex items-center gap-2 text-[11px] font-medium">{demo === 1 && <Check size={12} className="text-brand"/>}{label}</p><div className="mt-2 h-1 rounded bg-surface-muted"/><div className="mt-2 h-1 rounded bg-surface-muted" style={{ width: `${85 - index * 12}%` }}/></div>)}</div></motion.div></div>
         </div>
-      </section>
-
-      <section data-scroll-section className="flex min-h-[100svh] snap-start items-center border-y border-[#D8E1DD] bg-[#F4F7F6]">
-        <div className="mx-auto grid w-full max-w-[1440px] items-center gap-10 px-6 py-14 lg:grid-cols-[0.82fr_1.18fr] lg:px-10 lg:py-20">
-          <div>
-            <div className="flex items-center gap-2 text-[#176B52]">
-              <TrendingUp size={20} />
-              <span className="text-xs font-semibold uppercase tracking-[0.16em]">Career readiness</span>
-            </div>
-            <h2 className="mt-4 max-w-lg text-3xl font-semibold leading-tight text-[#17211D] sm:text-4xl">
-              六个维度，形成完整的求职能力闭环
-            </h2>
-            <p className="mt-4 max-w-lg text-sm leading-7 text-[#66736D]">
-              不只修改一份简历，而是把内容、岗位与面试放在同一套能力坐标中持续校准。
-            </p>
-
-            <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
-              {abilityDimensions.map((dimension) => {
-                const Icon = dimension.icon;
-                return (
-                  <div key={dimension.label} className="group border-l-2 border-[#D8E1DD] pl-3 transition-colors hover:border-[#176B52]">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-md bg-[#EAF3EF] text-[#176B52]">
-                        <Icon size={17} strokeWidth={1.8} />
-                      </span>
-                      <div>
-                        <p className="text-sm font-semibold text-[#17211D]">{dimension.label}</p>
-                        <p className="mt-0.5 text-xs font-medium tabular-nums text-[#8A5A26]">{dimension.value}%</p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="relative mx-auto flex w-full max-w-[680px] items-center justify-center overflow-hidden rounded-[8px] border border-[#D8E1DD] bg-white px-2 py-5 sm:px-8 sm:py-8">
-            <svg
-              viewBox="0 0 520 410"
-              className="h-auto w-full max-w-[600px]"
-              role="img"
-              aria-labelledby="ability-radar-title ability-radar-description"
-            >
-              <title id="ability-radar-title">求职能力六维雷达图</title>
-              <desc id="ability-radar-description">展示结构完整、表达质量、岗位匹配、成果证据、面试表达和行动准备六项能力。</desc>
-
-              <g transform="translate(80 25)">
-                {[40, 80, 120].map((radius) => {
-                  const half = radius * 0.5;
-                  const side = radius * 0.866;
-                  return (
-                    <polygon
-                      key={radius}
-                      points={`180,${180 - radius} ${180 + side},${180 - half} ${180 + side},${180 + half} 180,${180 + radius} ${180 - side},${180 + half} ${180 - side},${180 - half}`}
-                      fill={radius === 120 ? '#EDF3F0' : 'none'}
-                      stroke="#C9D7D1"
-                      strokeWidth="1"
-                    />
-                  );
-                })}
-
-                {[
-                  [180, 60], [284, 120], [284, 240],
-                  [180, 300], [76, 240], [76, 120],
-                ].map(([x, y]) => (
-                  <line key={`${x}-${y}`} x1="180" y1="180" x2={x} y2={y} stroke="#D6E1DC" strokeWidth="1" />
-                ))}
-
-                <polygon
-                  points="180,69.6 267.3,129.6 271.4,232.8 180,273.6 94.8,229.2 90.6,128.4"
-                  fill="#176B52"
-                  fillOpacity="0.2"
-                  stroke="#176B52"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                />
-                {[
-                  [180, 69.6], [267.3, 129.6], [271.4, 232.8],
-                  [180, 273.6], [94.8, 229.2], [90.6, 128.4],
-                ].map(([x, y]) => (
-                  <circle key={`${x}-${y}`} cx={x} cy={y} r="4.5" fill="#F4F7F6" stroke="#176B52" strokeWidth="2.5" />
-                ))}
-
-                <g fill="#17211D" fontSize="13" fontWeight="600" textAnchor="middle">
-                  <text x="180" y="38">结构完整</text>
-                  <text x="321" y="112">表达质量</text>
-                  <text x="329" y="255">岗位匹配</text>
-                  <text x="180" y="330">成果证据</text>
-                  <text x="33" y="255">面试表达</text>
-                  <text x="35" y="112">行动准备</text>
-                </g>
-              </g>
-            </svg>
-          </div>
-        </div>
-      </section>
-
-      <section data-scroll-section className="relative flex min-h-[100svh] snap-start items-center border-y border-[#D8E1DD] bg-[#F4F7F6] pb-20">
-        <div className="mx-auto w-full max-w-[1440px] px-6 py-10 lg:px-10">
-          <div className="grid gap-4 lg:grid-cols-4">
-            {capabilities.map((item) => {
-              const Icon = item.icon;
-              return (
-                <article key={item.title} className="rounded-[8px] border border-[#E3EAE7] p-5">
-                  <Icon size={22} className="text-[#176B52]" />
-                  <h2 className="mt-4 text-base font-semibold">{item.title}</h2>
-                  <p className="mt-3 text-sm leading-6 text-[#56635E]">{item.text}</p>
-                  <p className="mt-4 border-t border-[#E3EAE7] pt-4 text-xs leading-5 text-[#7A8782]">{item.detail}</p>
-                </article>
-              );
-            })}
-          </div>
-
-          <div className="mt-8 grid gap-5 border-t border-[#D8E1DD] pt-7 lg:grid-cols-[0.72fr_1.28fr] lg:items-start">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#EAF3EF] text-[#176B52]">
-                <ShieldCheck size={21} />
-              </span>
-              <div>
-                <h2 className="text-lg font-semibold">选择你的体验方式</h2>
-                <p className="mt-1 text-sm text-[#66736D]">登录使用完整能力，或先浏览界面。</p>
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="border-l-2 border-[#176B52] pl-4">
-                <p className="font-semibold">登录后</p>
-                <p className="mt-1 text-sm leading-6 text-[#56635E]">创建、保存和上传简历，使用 AI 优化、岗位分析、模拟面试及历史记录。</p>
-              </div>
-              <div className="border-l-2 border-[#C5D1CC] pl-4">
-                <p className="font-semibold">跳过登录</p>
-                <p className="mt-1 text-sm leading-6 text-[#56635E]">浏览完整界面；数据保存、上传和 AI 操作保持不可用。</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => scrollContainerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
-          className="absolute inset-x-0 bottom-0 flex h-16 items-center justify-center gap-2 border-t border-white/70 bg-white/60 text-sm font-semibold text-[#176B52] backdrop-blur-md transition-colors hover:bg-white/80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#176B52]"
-        >
-          <ArrowUp size={17} />
-          返回顶部
-        </button>
-      </section>
-    </main>
-  );
+      </motion.div>
+    </section>
+    <section className="mx-auto grid max-w-[1320px] gap-10 border-t border-border px-6 py-16 sm:grid-cols-3 lg:px-12 lg:py-20">{features.map(({ icon: Icon, title, text }, index) => <motion.div key={title} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.5, delay: index * 0.1 }}><Icon size={23} strokeWidth={1.5} className="mb-5 text-brand"/><h2 className="text-base font-semibold">{title}</h2><p className="mt-3 max-w-xs text-sm leading-7 text-muted">{text}</p></motion.div>)}</section>
+    <footer className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-4 border-t border-border px-6 py-7 text-[11px] text-subtle lg:px-12"><span>Resume Pilot · 为真实经历找到表达</span><button onClick={startAsGuest} className="inline-flex items-center gap-2 text-muted hover:text-ink">打开我的简历<ArrowRight size={13}/></button></footer>
+  </main></MotionConfig>;
 }
