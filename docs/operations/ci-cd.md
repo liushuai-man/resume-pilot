@@ -1,6 +1,17 @@
 # ResumePilot CI/CD
 
-推送 `main` 分支后，GitHub Actions 会构建前后端镜像并推送至 GHCR，随后通过 SSH 连接 ECS，执行数据库迁移并更新容器。ECS 不再本地构建镜像。
+PR 和非 `main` 分支推送运行 `ci.yml`。推送 `main` 或手动发布时，`deploy.yml` 先调用同一个 `quality.yml`；质量检查通过后才构建前后端镜像并推送至 GHCR，随后通过 SSH 连接 ECS，执行数据库迁移并更新容器。ECS 不再本地构建镜像。
+
+## 发布前检查
+
+- 前后端分别使用冻结锁文件安装，在 Node 22/24 上运行 lint、类型检查、自动发现的单元测试、源码覆盖率与生产构建。
+- 独立 PostgreSQL + pgvector / Redis 服务验证全新迁移、重复迁移和 API 集成测试。
+- Chromium 桌面/移动端验证游客流程，另检查 Vite HMR；失败保留截图和 trace，报告保存 7 天。
+- 在 Node 22 作业中生成生产依赖审计 JSON。审计步骤当前 `continue-on-error`，仅报告，不阻断发布；现有漏洞 backlog 见 [检查报告](../testing/2026-11-02-development-audit.md)。不能把质量门禁通过理解为依赖安全验收通过。
+
+CI 不发送真实模型请求，不使用生产数据库，也不要求 ECS 参与测试。
+分支保护需要仓库管理员在 GitHub 中将相应质量作业设为必需检查；仓库中的 YAML 不会自动开启该设置。
+本地复现命令见 [开发与验证流程](./development.md)。
 
 ## GitHub Secrets
 

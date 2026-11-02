@@ -37,9 +37,13 @@ Run from `backend/`:
   requirements first and follow `docs/evals/README.md` for real-model calls.
 - Configuration requirements are defined in `src/config/env.ts`. Server startup
   connects to PostgreSQL and Redis, so `pnpm dev` is not an isolated smoke test.
-- The manifest defines `prisma:seed`, but its target `prisma/seed.ts` is absent in
-  this checkout. Do not report seed initialization as available or successful
-  without resolving that missing implementation.
+- `pnpm test` discovers every `src/**/*.test.ts`; `pnpm test:watch` reruns on
+  changes (restart after adding new files); `pnpm test:coverage` records raw V8
+  coverage. These do not intentionally call real model services.
+- `pnpm test:integration` loads `.env.test` if present and requires a dedicated
+  database named with an `_test` suffix. It writes and cleans up its own fixtures.
+  Run `pnpm prisma:deploy` against that test database and build before executing it;
+  see `docs/operations/development.md`. Do not use a production database.
 
 Deployment uses Node 22 Docker images; the build's esbuild output target is Node 20.
 Do not infer a package `engines` declaration from either setting.

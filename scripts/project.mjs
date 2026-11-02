@@ -69,6 +69,8 @@ try {
     for (const check of ['lint', 'typecheck', 'test', 'build']) {
       for (const app of applications) await run(app, ['run', check]);
     }
+  } else if (['test:e2e', 'test:hmr'].includes(task)) {
+    await run('frontend', ['run', task]);
   } else if (['lint', 'typecheck', 'test', 'test:coverage', 'build'].includes(task)) {
     for (const app of applications) await run(app, ['run', task]);
   } else {

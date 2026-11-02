@@ -26,13 +26,16 @@ Run from `frontend/`:
   before Vite.
 - `pnpm test:pagination` covers pagination and resume migration.
 - `pnpm test:guest` covers guest samples and workspace behavior.
-- Both test scripts invoke `../backend/node_modules/.bin/tsx`, so backend
-  dependencies must also be installed. There is no frontend-local test runner script
-  independent of that dependency.
+- `pnpm test` discovers every `src/**/*.test.ts` using frontend-local `tsx`.
+  `pnpm test:watch` reruns on changes; restart it after adding new test files.
+  `pnpm test:coverage` prints coverage and saves raw V8 data to `coverage/`.
+- After `pnpm build` and `pnpm exec playwright install chromium`, run
+  `pnpm test:e2e` for desktop/mobile guest smoke tests. `pnpm test:hmr` checks Vite
+  module updates using a disposable file. Both manage their own local web server.
 - For visual changes, use `pnpm dev` or `pnpm preview` after building and check the
   affected UI, responsive layouts, and print/preview flow when relevant. Report if
   visual verification could not be performed.
 
-Vite uses port 5173 and proxies `/api` and `/uploads` to port 4000. The backend
-source defaults to 3001 unless `PORT` is supplied. Verify these settings agree in
-the active environment before diagnosing integration failures.
+Vite uses strict port 5173 and proxies `/api` and `/uploads` to port 3001 by
+default, matching the backend. Use `DEV_API_TARGET` to override the proxy target.
+An empty `VITE_API_BASE_URL` uses same-origin `/api` requests.

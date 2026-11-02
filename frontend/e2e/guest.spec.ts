@@ -49,8 +49,12 @@ test('guest can create, cache, and reload a local resume without a cloud write',
   await title.fill('浏览器测试草稿');
   await title.press('Enter');
   await page.getByRole('button', { name: '缓存到本机', exact: true }).click();
+  await expect(page.getByText('草稿已缓存到当前浏览器，登录后才能云端保存', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '我的简历', exact: true }).last().click();
+  await expect(page).toHaveURL('/resumes');
+  await expect(page.getByText('浏览器测试草稿', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByPlaceholder('简历标题')).toHaveValue('浏览器测试草稿');
+  await expect(page.getByText('浏览器测试草稿', { exact: true })).toBeVisible();
   expect(writes).toEqual([]);
 });
 

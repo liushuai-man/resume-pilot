@@ -21,7 +21,12 @@ if (flags.some((flag) => !['--watch', '--experimental-test-coverage'].includes(f
   throw new Error('Unsupported test runner option');
 }
 const child = spawn(process.execPath, [
-  '--import', 'tsx', '--test', ...flags, ...files,
+  '--import', 'tsx', '--test', ...flags,
+  ...(flags.includes('--experimental-test-coverage') ? [
+    '--test-coverage-include=src/**/*.ts',
+    '--test-coverage-exclude=src/**/*.test.ts',
+  ] : []),
+  ...files,
 ], { stdio: 'inherit', env: {
   ...process.env,
   NODE_ENV: 'test',

@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import test from 'node:test';
 
-test('compiled server starts with PostgreSQL and Redis and stops cleanly', { timeout: 45_000 }, async () => {
+test('compiled server starts with PostgreSQL and Redis and can be stopped', { timeout: 45_000 }, async () => {
   const child = spawn(process.execPath, ['dist/server.js'], {
     env: { ...process.env, PORT: '4311' }, stdio: ['ignore', 'pipe', 'pipe'],
   });

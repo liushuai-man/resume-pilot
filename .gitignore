@@ -35,6 +35,7 @@ yarn-error.log*
 coverage/
 playwright-report/
 test-results/
+dependency-audit.json
 *.tsbuildinfo
 frontend/vite.config.js
 frontend/vite.config.d.ts

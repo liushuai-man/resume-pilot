@@ -89,72 +89,42 @@ ResumePilot/
 
 ### 环境要求
 
-- Node.js >= 18
-- pnpm >= 8
+- Node.js 22（推荐）或 24
+- pnpm 10.33.2
 - Docker / Docker Compose
 - PostgreSQL >= 14，并启用 pgvector
-- Redis，可选但推荐
+- Redis（后端启动时需要）
 
-### 1. 安装依赖
+### 1. 初始化本地开发环境
 
 ```bash
-cd backend
-pnpm install
-
-cd ../frontend
-pnpm install
+pnpm run setup
 ```
 
-### 2. 启动基础服务
+该命令分别安装前后端锁定依赖、生成 Prisma Client，并在不存在时从 `.env.example` 创建 `backend/.env`。已有配置不会被覆盖。登录前需配置 GitHub OAuth；模型仍由登录用户在模型管理中添加。
+
+### 2. 启动基础服务并迁移数据库
 
 ```bash
-docker-compose up -d
+pnpm infra:up
+pnpm --dir backend prisma:deploy
 ```
 
-默认会启动 PostgreSQL、pgvector 和 Redis。也可以按环境选择：
+本地使用 `docker-compose.local.yml`，仅启动 PostgreSQL + pgvector 和 Redis，数据保存在独立本地卷中。默认 `docker-compose.yml` 是完整容器构建配置，不用于源码热更新。
 
 ```bash
-docker-compose -f docker-compose.local.yml up -d
-docker-compose -f docker-compose.production.yml up -d
-```
-
-### 3. 配置环境变量
-
-```bash
-cp .env.example .env
-```
-
-按需配置数据库连接、JWT 密钥、模型配置加密密钥、文件存储和跨域地址。AI 模型不需要写死在环境变量里，用户登录后可在模型管理中添加兼容 OpenAI 协议的聊天模型和向量模型。
-
-### 4. 初始化数据库
-
-```bash
-cd backend
-pnpm prisma:generate
-pnpm prisma:migrate
-pnpm prisma:seed
-pnpm init:templates
-```
-
-注意：当前仓库的 `prisma:seed` 指向缺失的 `backend/prisma/seed.ts`，该步骤暂不可执行，需先补齐实现或确认是否仍需要种子数据。
-
-如需重新生成模板缩略图：
-
-```bash
-pnpm generate:thumbnails
-```
-
-### 5. 启动开发服务
-
-```bash
-cd backend
 pnpm dev
 ```
 
+前端使用 Vite HMR，后端使用 `tsx watch`（也监听 `backend/.env`）。前端固定使用 5173，默认代理到后端 3001；自定义后端端口时，在 `frontend/.env.local` 中配置 `DEV_API_TARGET`。
+
+### 3. 可选：初始化模板
+
 ```bash
-cd frontend
-pnpm dev
+pnpm --dir backend init:templates
 ```
+
+模板缩略图依赖 Puppeteer 浏览器环境，不属于基础单元测试前置条件。缺失实现的 `prisma:seed` 脚本已移除。
 
 默认端口：
 
@@ -163,29 +133,17 @@ pnpm dev
 
 ## 常用命令
 
-**后端**
+从仓库根目录执行：
 
 ```bash
-pnpm dev
-pnpm build
-pnpm start
-pnpm lint
-pnpm test:content-quality
-pnpm test:ats
-pnpm test:job-match
-pnpm test:resume-optimization
-pnpm test:resume-version
+pnpm dev             # 同时启动前后端监听
+pnpm check           # 两端 lint、类型检查、所有单元测试、生产构建
+pnpm test:coverage   # 覆盖率与原始 V8 报告
+pnpm test:e2e        # 先执行 pnpm build，再运行桌面/移动游客冒烟测试
+pnpm test:hmr        # 验证 Vite 热更新
 ```
 
-**前端**
-
-```bash
-pnpm dev
-pnpm build
-pnpm preview
-pnpm lint
-pnpm test:pagination
-```
+首次运行浏览器测试需 `pnpm --dir frontend exec playwright install chromium`。监听测试可在任一应用目录执行 `pnpm test:watch`。独立应用命令、数据库集成测试与故障排查见 [开发与验证流程](./docs/operations/development.md)。
 
 ## Agent 开发指引
 
@@ -193,18 +151,7 @@ pnpm test:pagination
 - 产品与文档权威范围见 [文档中心](./docs/README.md)；V3 目标状态与 V2 已实现行为需按该索引区分。
 - 仓库自带 [frontend-design 技能](./.codex/skills/frontend-design/SKILL.md)，适用于新 UI 或较大视觉调整。仓库外的个人技能不随项目分发，也不会因此自动启用变更记录工作流。
 
-前后端各自声明 `pnpm@10.33.2`，分别维护依赖与锁文件，没有根目录统一脚本。在对应目录执行：
-
-| 目录 | 命令 | 用途 |
-| --- | --- | --- |
-| `frontend/`、`backend/` | `pnpm install --frozen-lockfile` | 按各自锁文件安装依赖 |
-| `frontend/`、`backend/` | `pnpm lint`、`pnpm build` | 检查并构建对应应用 |
-| `frontend/` | `pnpm test:pagination`、`pnpm test:guest` | 分页/简历迁移、游客工作区测试；也需要安装后端依赖 |
-| `backend/` | 按改动选择 `package.json` 中的 `test:*` | 后端测试；真实模型评测需遵循 [评测规则](./docs/evals/README.md) |
-
-以上命令已与清单和配置静态核对，不代表已在当前环境执行通过。两端均无统一 `test` 或格式化脚本；现有 ESLint 规则集为空。CI 负责镜像构建和生产部署，没有独立测试作业，Markdown 指引也不提供机械强制执行。
-
-本地联调时注意：后端源码默认端口为 `3001`，Vite 当前将 `/api`、`/uploads` 代理到 `4000`；需按实际环境对齐 `PORT` 与代理目标。
+前后端分别维护锁文件，根脚本负责统一编排。CI 在发布镜像前运行质量检查；依赖漏洞审计目前只生成报告，尚未作为阻断门禁。检查范围和限制见 [CI/CD](./docs/operations/ci-cd.md)，本次实际检查结果见 [开发流程检查报告](./docs/testing/2026-11-02-development-audit.md)。
 
 ## AI 与记忆机制
 

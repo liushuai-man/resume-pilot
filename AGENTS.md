@@ -16,9 +16,9 @@ local guides contain application-specific contracts.
 - State material assumptions and a verifiable success check before implementation.
 - Make the smallest change that solves the request and preserve existing conventions.
   Resolve consequential ambiguity before dependent work; continue independent work.
-- Use each application's declared `pnpm@10.33.2` and its own lockfile. There is no
-  root package or shared root workspace. Install and run scripts in the relevant
-  application directory; keep dependency changes scoped to that package.
+- Use the declared `pnpm@10.33.2` and each application's own lockfile. The root
+  package orchestrates commands without merging the applications into a shared
+  workspace. Keep dependency changes scoped to the affected application.
 - Follow the existing TypeScript, import, and styling conventions. Both packages
   use ESM and strict TypeScript. Do not introduce a formatter or dependencies just
   to initialize or maintain these instructions.
@@ -56,12 +56,18 @@ checks have passed in the current checkout. Run them from the stated directory.
 | `frontend/`, `backend/` | Lint that application | `pnpm lint` |
 | `frontend/`, `backend/` | Type-check and build | `pnpm build` |
 
-Use the relevant `test:*` scripts in each package and the local guides for test
-selection. Neither package defines a catch-all `test` script or a formatter
-script. Existing ESLint configurations have empty rule sets; do not claim they
-enforce formatting or comprehensive lint policy. CI builds and publishes Docker
-images and deploys production on pushes to `main`; it has no separate test job.
-Do not push or deploy as an incidental verification step.
+From the root, `pnpm run setup` installs both applications and generates Prisma
+without overwriting an existing backend environment file; `pnpm dev` starts both
+watchers; `pnpm check` runs lint, type checks, discovered unit tests, and builds.
+`pnpm test:e2e` checks the built guest UI, and `pnpm test:hmr` checks Vite updates.
+See `docs/operations/development.md` for infrastructure and integration commands.
+
+Use the relevant `test:*` scripts and local guides for test selection. Neither
+package defines a formatter script. ESLint recommended correctness rules apply,
+with legacy `any` and unused declarations excluded. CI tests Node 22/24, fresh
+migrations, API isolation, browser flows, and HMR before publishing and deploying
+production on pushes to `main`. Dependency audits are reporting-only until the
+documented backlog is resolved. Do not push or deploy as a verification step.
 
 ## Skills
 

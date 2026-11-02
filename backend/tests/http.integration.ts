@@ -74,7 +74,7 @@ test('owner can read a resume; another user cannot read, update, or delete it', 
 
 test('soft-deleted resumes cannot be read or updated', async () => {
   await prisma.resume.update({ where: { id: resumeId }, data: { is_deleted: true } });
-  for (const method of ['GET', 'PUT']) {
+  for (const method of ['GET', 'PUT', 'DELETE']) {
     const response = await fetch(`${base}/api/resume/${resumeId}`, {
       method, headers: { Cookie: cookie(owner), 'Content-Type': 'application/json' },
       ...(method === 'PUT' ? { body: JSON.stringify({ title: 'deleted update', content: {} }) } : {}),
