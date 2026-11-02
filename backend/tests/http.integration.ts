@@ -82,3 +82,28 @@ test('soft-deleted resumes cannot be read or updated', async () => {
     assert.equal(response.status, 404, method);
   }
 });
+
+test('workbench sessions enforce owner, resume scope, deletion and interview separation without model calls', async () => {
+  const resource = await prisma.resume.create({ data: { user_id: owner, title: 'Workbench fixture', content: {} } });
+  const call = (path: string, method = 'GET', userId = owner, data?: unknown) => fetch(`${base}/api/ai/workbench/sessions${path}`, {
+    method, headers: { Cookie: cookie(userId), 'Content-Type': 'application/json' },
+    ...(data ? { body: JSON.stringify(data) } : {}),
+  });
+  const created = await call('', 'POST', owner, { resumeId: resource.id });
+  assert.equal(created.status, 200);
+  const session = ((await created.json()) as { data: { id: string } }).data;
+  assert.equal((await call(`/${session.id}`, 'GET', outsider)).status, 404);
+  assert.equal((await call(`/${session.id}`, 'DELETE', outsider)).status, 404);
+  assert.equal((await call('', 'POST', outsider, { resumeId: resource.id })).status, 404);
+  assert.equal(((await (await call('')).json()) as { data: unknown[] }).data.length, 0);
+  assert.equal(((await (await call(`?resumeId=${resource.id}`)).json()) as { data: unknown[] }).data.length, 1);
+  const denied = await call(`/${session.id}/messages/stream`, 'POST', outsider, { requestId: randomUUID(), text: 'no model call' });
+  assert.equal(denied.status, 404);
+  const interview = await prisma.chatSession.create({ data: { user_id: owner, resume_id: resource.id, title: 'fixture', session_type: 'interview' } });
+  assert.equal((await call(`/${interview.id}`)).status, 404);
+  await prisma.resume.update({ where: { id: resource.id }, data: { is_deleted: true } });
+  assert.equal((await call(`/${session.id}`)).status, 404);
+  await prisma.resume.update({ where: { id: resource.id }, data: { is_deleted: false } });
+  assert.equal((await call(`/${session.id}`, 'DELETE')).status, 200);
+  assert.equal((await call(`/${session.id}`)).status, 404);
+});

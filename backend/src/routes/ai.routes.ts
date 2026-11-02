@@ -12,6 +12,8 @@ import {
 } from '../controllers/ai.controllers';
 import { authMiddleware } from '../middlewares/auth.middleware';
 
+import { createConversation, listConversations, getConversation, deleteConversation, streamConversation } from '../controllers/workbench-chat.controllers';
+
 const router: Router = Router();
 
 const aiUserRateLimit = rateLimit({
@@ -41,6 +43,12 @@ router.post(
   aiUserRateLimit,
   completeSection
 );
+router.post('/workbench/sessions', authMiddleware, createConversation);
+router.get('/workbench/sessions', authMiddleware, listConversations);
+router.get('/workbench/sessions/:id', authMiddleware, getConversation);
+router.delete('/workbench/sessions/:id', authMiddleware, deleteConversation);
+router.post('/workbench/sessions/:id/messages/stream', authMiddleware, aiUserRateLimit, streamConversation);
+
 router.post('/chat', authMiddleware, aiUserRateLimit, chat);
 router.post('/chat/stream', authMiddleware, aiUserRateLimit, chatStream);
 router.get('/chat/summary/:sessionId', authMiddleware, getChatSummary);

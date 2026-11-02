@@ -1,18 +1,7 @@
 import { chatAgent } from '../ai/agents/chat.agent';
 
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface AIChatRequest {
-  sessionId?: string;
-  messages: ChatMessage[];
-  resumeContent?: any;
-  currentField?: string;
-  userId?: string;
-  resumeId?: string;
-}
+import type { AIChatRequest } from '../ai/types/chat.types';
+export type { AIChatRequest, ChatMessage } from '../ai/types/chat.types';
 
 export async function aiChat(request: AIChatRequest): Promise<string> {
   console.log('=== 使用新的 LangChain AI 对话');

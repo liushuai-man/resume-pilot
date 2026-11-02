@@ -22,6 +22,7 @@ export interface RetrievalResult {
 interface RetrieveMemoryOptions {
   sessionId: string;
   query: string;
+  resumeId?: string;
   userId?: string;
   messages?: ChatMessage[];
   k?: number;
@@ -133,14 +134,17 @@ export class VectorMemoryManager {
     };
   }
 
-  private async recentTextMemories(userId: string): Promise<MemoryRow[]> {
+  private async recentTextMemories(userId: string, sessionId: string, resumeId?: string): Promise<MemoryRow[]> {
     return (await prisma.$queryRawUnsafe(
       `SELECT "content", "content_hash", "metadata"
        FROM "ai_memories"
-       WHERE "user_id" = $1
+       WHERE "user_id" = $1 AND "resume_id" IS NOT DISTINCT FROM $3::text
+         AND EXISTS (SELECT 1 FROM chat_sessions s WHERE s.id = ai_memories.session_id AND s.user_id = $1 AND NOT s.is_deleted
+           AND ((s.session_type = 'workbench_resume' AND s.resume_id = $3 AND EXISTS (SELECT 1 FROM resumes r WHERE r.id = $3 AND r.user_id = $1 AND NOT r.is_deleted))
+             OR (s.session_type = 'workbench_general' AND $3::text IS NULL AND s.resume_id IS NULL AND s.id = $2)))
        ORDER BY "created_at" DESC
        LIMIT 100`,
-      userId
+      userId, sessionId, resumeId || null
     )) as MemoryRow[];
   }
 
@@ -148,11 +152,13 @@ export class VectorMemoryManager {
     userId: string,
     query: string,
     excludedHashes: Set<string>,
-    k: number
+    k: number,
+    sessionId: string,
+    resumeId?: string
   ): Promise<RetrievalResult> {
     try {
       return rankByKeyword(
-        await this.recentTextMemories(userId),
+        await this.recentTextMemories(userId, sessionId, resumeId),
         query,
         excludedHashes,
         k
@@ -168,13 +174,20 @@ export class VectorMemoryManager {
     modelKey: string,
     queryVector: number[],
     excludedHashes: Set<string>,
-    k: number
+    k: number,
+    sessionId: string,
+    resumeId?: string
   ): Promise<RetrievalResult> {
     const rows = (await prisma.$queryRawUnsafe(
       `SELECT "content", "content_hash", "metadata",
               1 - ("embedding" <=> $1::vector) AS "similarity"
        FROM "ai_memories"
        WHERE "user_id" = $2
+         AND "resume_id" IS NOT DISTINCT FROM $7::text
+         AND EXISTS (SELECT 1 FROM chat_sessions s WHERE s.id = ai_memories.session_id
+           AND s.user_id = $2 AND NOT s.is_deleted
+           AND ((s.session_type = 'workbench_resume' AND s.resume_id = $7 AND EXISTS (SELECT 1 FROM resumes r WHERE r.id = $7 AND r.user_id = $2 AND NOT r.is_deleted))
+             OR (s.session_type = 'workbench_general' AND $7::text IS NULL AND s.resume_id IS NULL AND s.id = $6)))
          AND "embedding" IS NOT NULL
          AND "embedding_model" = $3
          AND "embedding_dimension" = $4
@@ -184,7 +197,7 @@ export class VectorMemoryManager {
       userId,
       modelKey,
       queryVector.length,
-      Math.max(k * 3, k)
+      Math.max(k * 3, k), sessionId, resumeId || null
     )) as MemoryRow[];
 
     const relevantRows = rows
@@ -212,14 +225,14 @@ export class VectorMemoryManager {
 
   /** Retrieve semantically related historical chat turns, never resume content. */
   async retrieveMemory(options: RetrieveMemoryOptions): Promise<RetrievalResult> {
-    const { query, userId, messages = [], k = 5 } = options;
+    const { query, userId, sessionId, resumeId, messages = [], k = 5 } = options;
     if (!userId || !query.trim()) return { context: '', mode: 'none', count: 0 };
 
     const excludedHashes = currentTurnHashes(messages);
     try {
       const runtime = await this.getEmbeddingRuntime(userId);
       if (!runtime) {
-        return await this.keywordMemory(userId, query, excludedHashes, k);
+        return await this.keywordMemory(userId, query, excludedHashes, k, sessionId, resumeId);
       }
 
       const queryVector = await runtime.embeddings.embedQuery(query);
@@ -228,13 +241,13 @@ export class VectorMemoryManager {
         runtime.modelKey,
         queryVector,
         excludedHashes,
-        k
+        k, sessionId, resumeId
       );
       if (vectorResult.count > 0) return vectorResult;
-      return await this.keywordMemory(userId, query, excludedHashes, k);
+      return await this.keywordMemory(userId, query, excludedHashes, k, sessionId, resumeId);
     } catch (error) {
       console.warn('Vector memory retrieval failed; using keyword memory:', error);
-      return await this.keywordMemory(userId, query, excludedHashes, k);
+      return await this.keywordMemory(userId, query, excludedHashes, k, sessionId, resumeId);
     }
   }
 
@@ -265,6 +278,10 @@ export class VectorMemoryManager {
     }
 
     await prisma.$transaction(async (tx: any) => {
+      await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', sessionId);
+      const active = await tx.chatSession.findFirst({ where: { id: sessionId, user_id: userId, resume_id: resumeId || null, is_deleted: false, session_type: resumeId ? 'workbench_resume' : 'workbench_general' } });
+      if (!active) return;
+      if (resumeId && !await tx.resume.findFirst({ where: { id: resumeId, user_id: userId, is_deleted: false } })) return;
       await tx.$executeRawUnsafe(
         `INSERT INTO "ai_memories" (
            "id", "user_id", "session_id", "resume_id", "content", "content_hash",

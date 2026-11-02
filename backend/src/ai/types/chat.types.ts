@@ -5,6 +5,7 @@ export interface ChatMessage {
 
 export interface AIChatRequest {
   sessionId?: string;
+  skipMemoryWrite?: boolean;
   messages: ChatMessage[];
   resumeContent?: any;
   currentField?: string;

@@ -1,0 +1,108 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { prisma } from '../database/prisma';
+import { chatAgent } from '../ai/agents/chat.agent';
+import { vectorMemoryManager } from '../ai/memory/vector-memory';
+import type { AIChatRequest } from '../ai/types/chat.types';
+
+export const WORKBENCH_TYPES = ['workbench_general', 'workbench_resume'];
+const LEASE_MS = 5 * 60 * 1000;
+const fail = (message: string, statusCode = 404): never => { throw Object.assign(new Error(message), { statusCode }); };
+type MessageBody = { text: string; status: 'streaming' | 'done' | 'failed'; requestId: string; attempt?: string };
+const body = (message: any): MessageBody => message.content;
+const messageView = (message: any) => ({ id: message.id, role: message.role, content: body(message).text,
+  status: body(message).status === 'streaming' && Date.now() - new Date(message.updated_at).getTime() > LEASE_MS ? 'failed' : body(message).status,
+  requestId: body(message).requestId });
+
+// Pair by request identity: database timestamps can tie within one transaction.
+function ordered(records: any[]): any[] {
+  const replies = new Map(records.filter((m) => m.role === 'assistant').map((m) => [body(m).requestId, m]));
+  return records.filter((m) => m.role === 'user').flatMap((m) => {
+    const reply = replies.get(body(m).requestId);
+    return reply ? [m, reply] : [m];
+  });
+}
+
+// Dependencies are injectable so isolation and replay can be tested without a model.
+export function createWorkbenchChatService(db = prisma, invoke = (request: AIChatRequest, delta: (text: string) => void) => chatAgent.chatStream(request, delta)) {
+  async function owned(userId: string, id: string, client = db) {
+    const session = await client.chatSession.findFirst({ where: { id, user_id: userId, is_deleted: false, session_type: { in: WORKBENCH_TYPES } } });
+    if (!session) return fail('会话不存在或无权访问');
+    let resume = null;
+    if (session.resume_id) {
+      resume = await client.resume.findFirst({ where: { id: session.resume_id, user_id: userId, is_deleted: false } });
+      if (!resume) return fail('简历不存在或无权访问');
+    }
+    return { session, resume };
+  }
+  return {
+    async create(userId: string, resumeId?: string) {
+      if (resumeId && !await db.resume.findFirst({ where: { id: resumeId, user_id: userId, is_deleted: false } })) return fail('简历不存在或无权访问');
+      return db.chatSession.create({ data: { id: randomUUID(), user_id: userId, resume_id: resumeId || null,
+        session_type: resumeId ? 'workbench_resume' : 'workbench_general', title: '新对话' } });
+    },
+    async list(userId: string, resumeId?: string) {
+      if (resumeId && !await db.resume.findFirst({ where: { id: resumeId, user_id: userId, is_deleted: false } })) return fail('简历不存在或无权访问');
+      return db.chatSession.findMany({ where: { user_id: userId, resume_id: resumeId || null, is_deleted: false,
+        session_type: resumeId ? 'workbench_resume' : 'workbench_general' }, orderBy: [{ updated_at: 'desc' }, { id: 'desc' }], take: 100,
+        select: { id: true, title: true, resume_id: true, updated_at: true } });
+    },
+    async detail(userId: string, id: string) {
+      const { session } = await owned(userId, id);
+      const messages = await db.chatMessage.findMany({ where: { session_id: id, is_deleted: false }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
+      return { id: session.id, resumeId: session.resume_id, messages: ordered(messages).map(messageView) };
+    },
+    async remove(userId: string, id: string) {
+      await db.$transaction(async (tx: any) => {
+        await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);
+        await owned(userId, id, tx);
+        await tx.chatSession.update({ where: { id }, data: { is_deleted: true } });
+        await tx.chatMessage.updateMany({ where: { session_id: id }, data: { is_deleted: true } });
+        await tx.aiMemory.deleteMany({ where: { user_id: userId, session_id: id } });
+      });
+    },
+    async send(userId: string, id: string, requestId: string, text: string, delta: (text: string) => void) {
+      const attempt = randomUUID();
+      const assistantId = createHash('sha256').update(`${id}:${requestId}:assistant`).digest('hex');
+      const userMessageId = createHash('sha256').update(`${id}:${requestId}:user`).digest('hex');
+      const prepared = await db.$transaction(async (tx: any) => {
+        await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);
+        const { session, resume } = await owned(userId, id, tx);
+        const records = await tx.chatMessage.findMany({ where: { session_id: id, is_deleted: false }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
+        const previous = records.find((m: any) => m.id === assistantId);
+        const previousUser = records.find((m: any) => m.id === userMessageId);
+        if (previousUser && body(previousUser).text !== text) return fail('同一请求标识不能修改消息内容', 409);
+        if (previous && body(previous).status === 'done') return { replay: body(previous).text };
+        if (records.some((m: any) => m.role === 'assistant' && body(m).status === 'streaming' && Date.now() - new Date(m.updated_at).getTime() < LEASE_MS)) return fail('当前会话仍在生成，请稍后刷新', 409);
+        for (const m of records.filter((m: any) => m.role === 'assistant' && body(m).status === 'streaming')) {
+          await tx.chatMessage.update({ where: { id: m.id }, data: { content: { ...body(m), status: 'failed' } } });
+        }
+        if (!previousUser) await tx.chatMessage.create({ data: { id: userMessageId, session_id: id, role: 'user', content: { text, status: 'done', requestId } } });
+        await tx.chatMessage.upsert({ where: { id: assistantId }, create: { id: assistantId, session_id: id, role: 'assistant', content: { text: '', status: 'streaming', requestId, attempt } }, update: { content: { text: '', status: 'streaming', requestId, attempt } } });
+        await tx.chatSession.update({ where: { id }, data: { title: session.title === '新对话' ? text.slice(0, 40) : session.title, updated_at: new Date() } });
+        const completed = new Set(records.filter((m: any) => m.role === 'assistant' && body(m).status === 'done').map((m: any) => body(m).requestId));
+        const messages = ordered(records).filter((m: any) => completed.has(body(m).requestId)).slice(-20).map((m: any) => ({ role: m.role, content: body(m).text }));
+        messages.push({ role: 'user', content: text });
+        return { request: { sessionId: id, userId, resumeId: session.resume_id || undefined, resumeContent: resume?.content, messages, skipMemoryWrite: true } as AIChatRequest };
+      });
+      if ('replay' in prepared) return prepared.replay as string;
+      let content = '';
+      try {
+        const result = await invoke(prepared.request!, (chunk) => { content += chunk; delta(chunk); });
+        await db.$transaction(async (tx: any) => {
+          await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);
+          await owned(userId, id, tx);
+          const current = await tx.chatMessage.findUnique({ where: { id: assistantId } });
+          if (!current || body(current).status !== 'streaming' || body(current).attempt !== attempt || Date.now() - new Date(current.updated_at).getTime() >= LEASE_MS) return fail('生成已过期，请重新发送', 409);
+          await tx.chatMessage.update({ where: { id: assistantId }, data: { content: { text: result, status: 'done', requestId } } });
+        });
+        if (db === prisma) void vectorMemoryManager.addConversationTurn(id, text, result, userId, prepared.request?.resumeId).catch(() => console.warn('Unable to save scoped chat memory'));
+        return result;
+      } catch (cause) {
+        await db.chatMessage.updateMany({ where: { id: assistantId, is_deleted: false, content: { path: ['attempt'], equals: attempt } }, data: { content: { text: content, status: 'failed', requestId } } });
+        throw cause;
+      }
+    },
+  };
+}
+
+export const workbenchChatService = createWorkbenchChatService();

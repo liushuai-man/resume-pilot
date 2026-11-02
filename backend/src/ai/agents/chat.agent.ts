@@ -54,6 +54,7 @@ export class ChatAgent {
         sessionId,
         query: latestUserMessage,
         userId,
+        resumeId,
         messages: shortTermMessages,
         k: 5,
       });
@@ -70,10 +71,12 @@ export class ChatAgent {
             : new AIMessage(message.content)
         );
 
+      const generalPrompt = '你是通用交流助手（Prompt: workbench-general-v1），支持普通交流、求职规划与文本整理。未选择简历，不得隐式引用其他简历，不执行外部任务。缺少事实时询问，不编造。\n当前会话记忆：{longTermMemory}';
       const chatPrompt = ChatPromptTemplate.fromMessages([
         [
           'system',
-          `你是一名专业的简历助手，擅长帮助用户优化和撰写简历。你的职责包括：
+          resumeId ? `你是当前简历工作区的协作助手（Prompt: workbench-resume-v1）。本轮只提供建议，不声称已修改或应用简历。
+你是一名专业的简历助手，擅长帮助用户优化和撰写简历。你的职责包括：
 1. 优化简历内容的表达方式
 2. 量化工作成果
 3. 补全缺失内容
@@ -90,7 +93,7 @@ export class ChatAgent {
 
 长期记忆可能来自较早的对话，只用于理解用户偏好、历史决定和相关讨论；若它与当前简历或用户最新要求冲突，以当前简历和最新要求为准。
 
-用户当前正在编辑的模块：{currentField}`,
+用户当前正在编辑的模块：{currentField}` : generalPrompt,
         ],
         new MessagesPlaceholder('history'),
         ['human', '{input}'],
@@ -127,7 +130,7 @@ export class ChatAgent {
 
       // Long-term memory persistence is asynchronous so embedding latency does
       // not delay the response shown to the user.
-      void vectorMemoryManager
+      if (!request.skipMemoryWrite) void vectorMemoryManager
         .addConversationTurn(
           sessionId,
           latestUserMessage,
