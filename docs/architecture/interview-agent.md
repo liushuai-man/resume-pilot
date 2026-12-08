@@ -131,4 +131,4 @@
 | 持久化逐轮 Agent 决策审计 | 未实现 |
 | 四维 key 全链路统一 | 部分完成 |
 
-目标架构与迁移方案见 [模拟面试 Multi-Agent + LangGraph 优化架构](./interview-agent-multi-agent-langgraph.md)。
+上述未实现项暂无已批准的演进方案；后续如需要，在 ADR 或新的架构文档中重新规划。
