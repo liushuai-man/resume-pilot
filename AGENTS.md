@@ -26,6 +26,10 @@ local guides contain application-specific contracts.
   limitations. Prose-only changes need reference and diff checks, not a full build.
 - Preserve unrelated user changes. Update guidance for durable constraints, not as
   a task log. Do not read or expose credentials or commit local environment files.
+- When local commits are authorized, commit each small, coherent change promptly
+  after its relevant checks pass, before starting the next independent change.
+  Keep related implementation, tests, and documentation together, and avoid
+  batching unrelated work at the end. Push only when explicitly authorized.
 
 ## Sources of truth
 
