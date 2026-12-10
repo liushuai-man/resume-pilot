@@ -101,7 +101,7 @@ ResumePilot/
 pnpm run setup
 ```
 
-该命令分别安装前后端锁定依赖、生成 Prisma Client，并在不存在时从 `.env.example` 创建 `backend/.env`。已有配置不会被覆盖。登录前需配置 GitHub OAuth；模型仍由登录用户在模型管理中添加。
+该命令分别安装前后端锁定依赖、生成 Prisma Client，并在不存在时从 `.env.example` 创建根目录 `.env`。已有配置不会被覆盖。登录前需配置 GitHub OAuth；模型仍由登录用户在模型管理中添加。
 
 ### 2. 启动基础服务并迁移数据库
 
@@ -116,7 +116,7 @@ pnpm --dir backend prisma:deploy
 pnpm dev
 ```
 
-前端使用 Vite HMR，后端使用 `tsx watch`（也监听 `backend/.env`）。前端固定使用 5173，默认代理到后端 3001；自定义后端端口时，在 `frontend/.env.local` 中配置 `DEV_API_TARGET`。
+前端使用 Vite HMR，后端使用 `tsx watch`（也监听根目录 `.env`）。前端固定使用 5173，默认代理到后端 3001；自定义后端端口时，在根目录 `.env` 中配置 `DEV_API_TARGET`。
 
 ### 3. 可选：初始化模板
 

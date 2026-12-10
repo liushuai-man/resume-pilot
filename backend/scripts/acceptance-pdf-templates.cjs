@@ -4,7 +4,8 @@ const path = require('node:path');
 const jwt = require('jsonwebtoken');
 const { PrismaClient } = require('@prisma/client');
 
-require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const envFile = path.resolve(__dirname, '../../.env');
+if (process.env.NODE_ENV !== 'test' && require('node:fs').existsSync(envFile)) process.loadEnvFile(envFile);
 const prisma = new PrismaClient();
 const layouts = ['modern', 'minimal', 'sidebar'];
 const outputDir = path.resolve(__dirname, '../../tmp/pdfs');

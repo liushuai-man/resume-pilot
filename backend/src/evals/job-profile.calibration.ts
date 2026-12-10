@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../load-root-env';
 import { prisma } from '../database/prisma';
 import { parseJobDescription, JOB_PROFILE_PARSER_VERSION, JOB_PROFILE_PROMPT_VERSION } from '../services/job-profile.service';
 import { jobProfileFixtures } from './job-profile.fixtures';

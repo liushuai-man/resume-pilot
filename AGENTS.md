@@ -61,7 +61,7 @@ checks have passed in the current checkout. Run them from the stated directory.
 | `frontend/`, `backend/` | Type-check and build | `pnpm build` |
 
 From the root, `pnpm run setup` installs both applications and generates Prisma
-without overwriting an existing backend environment file; `pnpm dev` starts both
+without overwriting the root `.env`; `pnpm dev` starts both
 watchers; `pnpm check` runs lint, type checks, discovered unit tests, and builds.
 `pnpm test:e2e` checks the built guest UI, and `pnpm test:hmr` checks Vite updates.
 See `docs/operations/development.md` for infrastructure and integration commands.

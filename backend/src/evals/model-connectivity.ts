@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../load-root-env';
 import OpenAI from 'openai';
 import { prisma } from '../database/prisma';
 import { getDecryptedApiKey } from '../services/model-config.service';

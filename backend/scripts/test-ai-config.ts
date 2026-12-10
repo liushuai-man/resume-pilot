@@ -4,14 +4,7 @@
  */
 
 import { OpenAI } from 'openai';
-import { config } from 'dotenv';
-import { join } from 'path';
-import { fileURLToPath } from 'url';
-
-// 加载环境变量
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = join(__filename, '..');
-config({ path: join(__dirname, '..', '.env') });
+import '../src/load-root-env';
 
 interface TestResult {
   provider: string;

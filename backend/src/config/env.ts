@@ -1,3 +1,4 @@
+import '../load-root-env';
 import { z } from 'zod';
 
 const envSchema = z.object({

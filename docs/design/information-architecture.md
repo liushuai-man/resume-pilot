@@ -128,7 +128,7 @@ JD 岗位匹配
 本地前后端开发使用 `docker-compose.local.yml` 仅启动 PostgreSQL（含 pgvector）和 Redis，并将端口映射到宿主机。生产环境继续使用 `docker-compose.yml`，两者不能混用。
 
 ```powershell
-# 密码应与 backend/.env 的 DATABASE_URL 保持一致，不提交到仓库
+# 密码应与 根目录 .env 的 DATABASE_URL 保持一致，不提交到仓库
 $env:LOCAL_POSTGRES_PASSWORD = '<local database password>'
 docker compose -f docker-compose.local.yml up -d
 cd backend

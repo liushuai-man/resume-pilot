@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../load-root-env';
 import { prisma } from '../database/prisma';
 import {
   createInitialInterviewState,

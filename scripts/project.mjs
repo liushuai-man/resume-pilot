@@ -55,9 +55,12 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 try {
   const task = process.argv[2];
   if (task === 'setup') {
-    if (!existsSync(`${root}/backend/.env`)) {
-      copyFileSync(`${root}/.env.example`, `${root}/backend/.env`);
-      console.log('Created backend/.env for local development; configure GitHub OAuth before login.');
+    if (!existsSync(`${root}/.env`)) {
+      if (existsSync(`${root}/backend/.env`) || existsSync(`${root}/frontend/.env`) || existsSync(`${root}/frontend/.env.local`)) {
+        throw new Error('Legacy environment files found. Merge them into the root .env before running setup.');
+      }
+      copyFileSync(`${root}/.env.example`, `${root}/.env`);
+      console.log('Created root .env for local development; configure GitHub OAuth before login.');
     }
     for (const app of applications) await run(app, ['install', '--frozen-lockfile']);
     await run('backend', ['run', 'prisma:generate']);
