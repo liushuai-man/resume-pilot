@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Button, Menu, Modal } from '@mantine/core';
-import { Download, Edit3, Eye, History, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Button, Menu, Modal, Tooltip } from '@mantine/core';
+import { Download, Edit3, Eye, History, MessageSquare, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Resume, StyleConfig } from '@/types/resume';
 import { notification } from '@/components/common/Notification';
@@ -92,9 +92,18 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
             </Menu.Dropdown>
           </Menu>
         </div>
-        <button type="button" onClick={() => navigate(`/resumes/${id}/edit`)} className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#176B52] px-4 text-sm font-semibold text-white transition hover:bg-[#10563F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]">
-          <Edit3 size={15} />继续编辑
-        </button>
+        <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
+          <Tooltip label="在 Chat 中修改">
+            <button type="button" className="tool-icon-button" aria-label="在 Chat 中修改" onClick={() => navigate({ pathname: '/workbench', search: new URLSearchParams({ resume: id }).toString() })}>
+              <MessageSquare size={17} aria-hidden="true" />
+            </button>
+          </Tooltip>
+          <Tooltip label="手动编辑">
+            <button type="button" className="tool-icon-button" aria-label="手动编辑" onClick={() => navigate(`/resumes/${id}/edit`)}>
+              <Edit3 size={17} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </div>
       </div>
     </article>
 

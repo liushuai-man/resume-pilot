@@ -34,10 +34,10 @@ async function navigateFromSidebar(page: Page, name: string) {
   await page.getByRole('button', { name, exact: true }).click();
 }
 
-test('landing uses the same-origin API when no API base URL is configured', async ({ page }) => {
+test('landing uses the same-origin API when no API base URL is configured', async ({ page, baseURL }) => {
   const session = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/auth/me');
   await page.goto('/');
-  expect(new URL((await session).url()).origin).toBe('http://127.0.0.1:4173');
+  expect(new URL((await session).url()).origin).toBe(new URL(baseURL!).origin);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('求职证据');
 });
 
@@ -72,15 +72,20 @@ test('guest file import leads to login', async ({ page }) => {
   await expect(page).toHaveURL('/auth/login');
 });
 
-test('sidebar keeps profile above settings and supports compact navigation', async ({ page, isMobile }) => {
+test('sidebar separates primary modules from settings and profile', async ({ page, isMobile }) => {
   await enterGuest(page);
   if (isMobile) await page.getByRole('button', { name: '打开导航' }).click();
   const profile = await page.getByRole('button', { name: '个人中心', exact: true }).boundingBox();
   const settings = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
   expect(profile).not.toBeNull();
   expect(settings).not.toBeNull();
-  expect(profile!.y).toBeLessThan(settings!.y);
-  expect(settings!.y + settings!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  const labels = ['我的简历', '模拟面试', '岗位信息', 'Chat', '联系作者', '设置', '个人中心'];
+  const positions = await Promise.all(labels.map(async (name) => {
+    const button = page.getByRole('button', { name, exact: true });
+    return (await button.boundingBox())!.y;
+  }));
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  expect(profile!.y + profile!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   if (isMobile) {
     await page.getByRole('button', { name: '关闭导航' }).click();
   } else {
@@ -121,10 +126,21 @@ test('workbench scopes a resume, adds tools, and never fabricates a guest analys
   await page.getByRole('button', { name: '创建简历', exact: true }).click();
   await page.getByPlaceholder('简历标题').fill('工作台测试简历');
   await page.getByRole('button', { name: '缓存到本机', exact: true }).click();
-  await navigateFromSidebar(page, '工作台');
-  await expect(page.getByRole('heading', { name: '今天，想从哪里开始？' })).toBeVisible();
-  await page.getByRole('textbox', { name: '选择工作区简历' }).click();
-  await page.getByRole('option', { name: '工作台测试简历', exact: true }).click();
+  await expect(page.getByText(/已缓存/).first()).toBeVisible();
+  await page.goto('/resumes');
+  await page.getByRole('button', { name: '创建简历', exact: true }).click();
+  await page.getByPlaceholder('简历标题').fill('另一份工作台简历');
+  await page.getByRole('button', { name: '缓存到本机', exact: true }).click();
+  await expect(page.getByText(/已缓存/).first()).toBeVisible();
+  await page.goto('/resumes');
+  await page.getByRole('group', { name: '工作台测试简历操作' }).getByRole('button', { name: '在 Chat 中修改' }).click();
+  const firstLocation = page.url();
+  await expect(page.getByRole('textbox', { name: '选择工作区简历' })).toHaveValue('工作台测试简历');
+  await navigateFromSidebar(page, '我的简历');
+  await page.getByRole('group', { name: '另一份工作台简历操作' }).getByRole('button', { name: '在 Chat 中修改' }).click();
+  await expect(page.getByRole('textbox', { name: '选择工作区简历' })).toHaveValue('另一份工作台简历');
+  expect(page.url()).not.toBe(firstLocation);
+  await page.goto(firstLocation);
   await expect(page.getByRole('heading', { name: '一起打磨这份简历。' })).toBeVisible();
   await page.getByRole('textbox', { name: '向 Agent 发送消息' }).fill('请检查我的简历');
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
@@ -144,7 +160,7 @@ test('workbench scopes a resume, adds tools, and never fabricates a guest analys
 
 test('interview preparation stays inside the workbench and preserves the chat draft', async ({ page }) => {
   await enterGuest(page);
-  await navigateFromSidebar(page, '工作台');
+  await navigateFromSidebar(page, 'Chat');
   const input = page.getByRole('textbox', { name: '向 Agent 发送消息' });
   await input.fill('准备面试后继续这个话题');
   await page.getByRole('button', { name: '开始面试', exact: true }).click();
@@ -181,7 +197,7 @@ test('signed-in workbench renders streamed replies and restores the conversation
   });
   await page.goto('/');
   await expect(page).toHaveURL('/resumes');
-  await navigateFromSidebar(page, '工作台');
+  await navigateFromSidebar(page, 'Chat');
   await page.getByRole('textbox', { name: '向 Agent 发送消息' }).fill('如何开始？');
   await page.getByRole('button', { name: '发送消息', exact: true }).click();
   await expect(page.getByText('先梳理你的经历。', { exact: true })).toBeVisible();
