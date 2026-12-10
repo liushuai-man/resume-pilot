@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { notifications } from '@mantine/notifications';
-import { interviewApi, type Answer, type InterviewResult, type Question } from '@/api/interview.api';
+import { interviewApi, type Answer, type InterviewResult, type Question, type StartInterviewResponse } from '@/api/interview.api';
 import { getApiErrorMessage } from '@/utils/api-error';
 import { createGuestInterviewReport, guestInterviewQuestions } from '@/utils/guest-samples';
 import { guestWorkspace } from '@/services/guest-workspace';
@@ -9,7 +9,10 @@ interface StartOptions { resumeId: string; targetPosition?: string; questionCoun
 const ACTIVE_SESSION_KEY = 'resume-pilot:active-interview-session';
 const STREAMING_ENABLED = import.meta.env.VITE_INTERVIEW_STREAMING_ENABLED === 'true';
 
-export function useInterviewSession(isGuest = false) {
+export function useInterviewSession(isGuest = false, userId?: string, requestedResumeId?: string, requestedJobProfileId?: string) {
+  const storageKey = userId && !isGuest ? `${ACTIVE_SESSION_KEY}:${encodeURIComponent(userId)}` : null;
+  const startLock = useRef(false);
+  const [context, setContext] = useState<StartInterviewResponse['context'] | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -31,17 +34,24 @@ export function useInterviewSession(isGuest = false) {
   const [streamStage, setStreamStage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isGuest) { setRestoring(false); return; }
-    const storedSessionId = localStorage.getItem(ACTIVE_SESSION_KEY);
+    if (!storageKey) { setRestoring(false); return; }
+    let active = true;
+    setRestoring(true);
+    const storedSessionId = localStorage.getItem(storageKey);
     if (!storedSessionId) { setRestoring(false); return; }
     interviewApi.getActiveSession(storedSessionId).then((session) => {
+      if (!active || (requestedResumeId && requestedResumeId !== session.resumeId)) return;
+      if (requestedJobProfileId && session.context.jobProfile?.id !== requestedJobProfileId) return;
       setSessionId(session.sessionId); setQuestions(session.questions); setAnswers(session.answers);
+      setContext(session.context);
       setCurrentQuestion(session.currentQuestion); setIsFinished(session.isFinished);
       setNextQuestionFailed(session.nextQuestionPending);
       setSessionResumeId(session.resumeId); setMaxQuestions(session.maxQuestions); setMinQuestions(session.minQuestions);
       setQuestionCountMode(session.questionCountMode);
-    }).catch(() => localStorage.removeItem(ACTIVE_SESSION_KEY)).finally(() => setRestoring(false));
-  }, [isGuest]);
+    }).catch(() => { if (active && localStorage.getItem(storageKey) === storedSessionId) localStorage.removeItem(storageKey); })
+      .finally(() => { if (active) setRestoring(false); });
+    return () => { active = false; };
+  }, [storageKey, requestedResumeId, requestedJobProfileId]);
 
   const finish = useCallback(async (activeSessionId = sessionId) => {
     if (!activeSessionId) return;
@@ -52,7 +62,7 @@ export function useInterviewSession(isGuest = false) {
         await guestWorkspace.saveInterviewResult(result);
         setInterviewResult(result);
         setIsFinished(true);
-        localStorage.removeItem(ACTIVE_SESSION_KEY);
+        if (storageKey && localStorage.getItem(storageKey) === activeSessionId) localStorage.removeItem(storageKey);
         notifications.show({ title: '练习完成', message: '本次问答和报告已存到本机', color: 'green' });
         return;
       }
@@ -69,16 +79,18 @@ export function useInterviewSession(isGuest = false) {
       }
       result = result || await interviewApi.finishInterview(activeSessionId);
       setInterviewResult(result); setIsFinished(true);
-      localStorage.removeItem(ACTIVE_SESSION_KEY);
+      if (storageKey && localStorage.getItem(storageKey) === activeSessionId) localStorage.removeItem(storageKey);
       notifications.show(result.status === 'failed'
         ? { title: '报告生成失败', message: '完整问答已保存，可在面试记录中重试', color: 'red' }
         : { title: '完成', message: '面试已完成，查看报告', color: 'green' });
     } catch (error) {
       notifications.show({ title: '完成面试失败', message: getApiErrorMessage(error, '请稍后重试'), color: 'red' });
     } finally { setFinishing(false); setStreamStage(null); }
-  }, [answers, isGuest, questions, sessionId, sessionResumeId]);
+  }, [answers, isGuest, questions, sessionId, sessionResumeId, storageKey]);
 
   const start = useCallback(async (options: StartOptions) => {
+    if (startLock.current) return;
+    startLock.current = true;
     setStarting(true); setIsThinking(true);
     try {
       if (isGuest) {
@@ -89,7 +101,6 @@ export function useInterviewSession(isGuest = false) {
         setSessionId(nextSessionId); setCurrentQuestion(localQuestions[0]); setQuestions(localQuestions.slice(0, 1));
         setSessionResumeId(options.resumeId); setMaxQuestions(limit); setMinQuestions(adaptive ? 5 : limit);
         setQuestionCountMode(adaptive ? 'adaptive' : 'fixed');
-        localStorage.setItem(ACTIVE_SESSION_KEY, nextSessionId);
         return;
       }
       let result = null as Awaited<ReturnType<typeof interviewApi.startInterview>> | null;
@@ -107,12 +118,13 @@ export function useInterviewSession(isGuest = false) {
       setSessionId(result.sessionId); setCurrentQuestion(result.firstQuestion); setQuestions([result.firstQuestion]);
       setSessionResumeId(options.resumeId); setMaxQuestions(options.questionCount ?? 10);
       setMinQuestions(options.questionCount ?? 5); setQuestionCountMode(options.questionCount == null ? 'adaptive' : 'fixed');
-      localStorage.setItem(ACTIVE_SESSION_KEY, result.sessionId);
+      setContext(result.context);
+      if (storageKey) localStorage.setItem(storageKey, result.sessionId);
     } catch (error) {
       setSessionId(null); setCurrentQuestion(null); setQuestions([]);
       notifications.show({ title: '开始面试失败', message: getApiErrorMessage(error, '请检查模型配置和网络连接后重试'), color: 'red' });
-    } finally { setStarting(false); setIsThinking(false); setStreamStage(null); }
-  }, [isGuest]);
+    } finally { startLock.current = false; setStarting(false); setIsThinking(false); setStreamStage(null); }
+  }, [isGuest, storageKey]);
 
   const submitAnswer = useCallback(async () => {
     if (!currentQuestion || !sessionId || !currentAnswer.trim()) return;
@@ -133,7 +145,7 @@ export function useInterviewSession(isGuest = false) {
         if (!nextQuestion || nextAnswers.length >= maxQuestions || adaptiveReady) {
           const result = createGuestInterviewReport(sessionId, sessionResumeId || 'guest-sample-resume', '系统集成工程师', questions, nextAnswers);
           await guestWorkspace.saveInterviewResult(result);
-          setInterviewResult(result); setIsFinished(true); localStorage.removeItem(ACTIVE_SESSION_KEY);
+          setInterviewResult(result); setIsFinished(true);
           notifications.show({ title: '练习完成', message: '本次问答和报告已存到本机', color: 'green' });
         } else {
           setCurrentQuestion(nextQuestion);
@@ -210,10 +222,11 @@ export function useInterviewSession(isGuest = false) {
   const restart = useCallback(() => {
     setSessionId(null); setCurrentQuestion(null); setQuestions([]); setAnswers([]); setCurrentAnswer('');
     setIsFinished(false); setInterviewResult(null); setPendingSubmission(null); setNextQuestionFailed(false); setSessionResumeId(null);
-    localStorage.removeItem(ACTIVE_SESSION_KEY);
-  }, []);
+    setContext(null);
+    if (storageKey && localStorage.getItem(storageKey) === sessionId) localStorage.removeItem(storageKey);
+  }, [sessionId, storageKey]);
 
-  return { sessionId, currentQuestion, questions, answers, currentAnswer, setCurrentAnswer, interviewResult,
+  return { sessionId, context, currentQuestion, questions, answers, currentAnswer, setCurrentAnswer, interviewResult,
     isFinished, starting, submitting, finishing, isThinking, restoring, sessionResumeId, maxQuestions, minQuestions, questionCountMode,
     streamStage, answerSaveFailed: Boolean(pendingSubmission), nextQuestionFailed,
     start, submitAnswer, retryNextQuestion, finish, retryReport, restart };

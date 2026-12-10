@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Check, FileText, Loader2, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { jobApi } from '@/api/job.api';
 import { resumeApi } from '@/api/home.api';
 import { notification } from '@/components/common/Notification';
@@ -524,6 +525,9 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
               <button onClick={() => setWorkspaceTab('profile')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'profile' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>JD 与岗位画像</button>
               <button onClick={() => setWorkspaceTab('match')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'match' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>ATS 与岗位匹配</button>
             </nav>}
+            {!embedded && (confirmedProfileId
+              ? <Link className="tool-button mb-4" to={{ pathname: '/interviews', search: new URLSearchParams({ jobId: selected.id, jobProfileId: confirmedProfileId, ...(selectedResumeId ? { resumeId: selectedResumeId } : {}) }).toString() }}>准备岗位面试</Link>
+              : <p className="mb-4 text-sm text-muted">确认岗位画像后，可以发起定向面试。</p>)}
             {workspaceTab === 'match' ? (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-gray-200 bg-canvas p-5">

@@ -44,6 +44,7 @@ export interface InterviewReportData {
   dimensionScores: InterviewDimensionScore[];
   questionEvaluations: QuestionEvaluation[];
   candidateProfile?: { skills?: Record<string, unknown> };
+  interviewContext?: { resume?: { title: string }; jobProfile?: { jobTitle: string; version: number } | null };
   reportVersion?: string;
   rubricVersion?: string;
   evaluationAudit?: { modelVersion: string; promptVersion: string; rubricVersion: string; modelCallCount: number; reusedCheckpoint: boolean; durationMs: number };
@@ -77,6 +78,7 @@ export interface StartInterviewResponse {
   context: {
     position: string;
     resumeTitle: string;
+    resumeContent?: import('@/types/resume').Resume['content'];
     jobProfile: { id: string; version: number; jobTitle: string } | null;
     rubric: { version: string; mode: 'general' | 'job_profile' };
   };

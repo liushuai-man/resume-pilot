@@ -70,7 +70,8 @@ test('job reports stay scoped during resume switching and historical evidence re
     const url = new URL(route.request().url());
     const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
     if (url.pathname === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
-    if (url.pathname === '/api/resume') return ok([{ id: 'resume-a', title: '简历甲' }, { id: 'resume-b', title: '简历乙' }]);
+    if (url.pathname === '/api/resume') return ok([{ id: 'resume-a', title: '简历甲', content: {} }, { id: 'resume-b', title: '简历乙', content: {} }]);
+    if (url.pathname === '/api/interviews/results' || url.pathname === '/api/interview/results') return ok([]);
     if (url.pathname === '/api/jobs') return ok([{ id: 'job-a', title: '前端开发', rawText: '岗位需要沟通', latestProfile: profile }]);
     if (url.pathname.endsWith('/profiles')) return ok([profile]);
     if (url.pathname.endsWith('/match/latest')) {
@@ -103,4 +104,10 @@ test('job reports stay scoped during resume switching and historical evidence re
   await expect(page.getByText('报告已过期')).toBeVisible();
   await expect(page.getByText('JD 证据：岗位需要沟通')).toBeVisible();
   await expect(page.getByRole('link', { name: '定位并优化' })).toHaveCount(0);
+  await page.getByRole('link', { name: '准备岗位面试' }).click();
+  await expect(page.getByRole('heading', { name: '准备模拟面试' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '面试记录' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '选择简历', exact: true })).toContainText('简历乙');
+  await expect(page.getByRole('button', { name: '选择目标岗位' })).toContainText('前端开发');
+  await expect(page.getByRole('button', { name: '开始面试', exact: true })).toBeEnabled();
 });

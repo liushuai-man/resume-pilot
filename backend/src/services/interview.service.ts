@@ -146,6 +146,7 @@ export async function startInterview(
     context: {
       position,
       resumeTitle: resume.title,
+      resumeContent: resume.content,
       jobProfile: jobProfileSnapshot && {
         id: jobProfileSnapshot.id,
         version: jobProfileSnapshot.version,
@@ -373,6 +374,7 @@ export async function getActiveInterviewSession(
       !state.isFinished && state.currentQuestionIndex >= state.questions.length,
     context: {
       resumeTitle: state.resumeSnapshot.title,
+      resumeContent: state.resumeSnapshot.content,
       jobProfile: state.jobProfileSnapshot && {
         id: state.jobProfileSnapshot.id,
         version: state.jobProfileSnapshot.version,
