@@ -1,5 +1,7 @@
 # ResumePilot V2.0 信息架构与界面规范
 
+> 本文保留 V2 信息架构。3.0 导航和模块边界见 [3.0 产品范围](../product/v3-product-spec.md) 与 [ADR-003](../decisions/ADR-003-product-module-boundaries.md)。
+
 > 本文保留 V2 路由和页面行为供兼容追溯。本轮导航与页面职责以 [Agent 工作台基线](../product/agent-workbench.md) 为准：全局侧栏为首页/工作台、个人中心/设置；旧岗位和面试路由不再代表一级导航，仍保留兼容能力。新开发按 [W1–W4 路线](../roadmap/v3-roadmap.md) 执行。
 
 ## 1. 设计目标

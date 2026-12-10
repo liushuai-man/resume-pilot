@@ -18,7 +18,9 @@
 
 当前 3.0 集中发布门禁见 [3.0 验收清单](./testing/v3-acceptance-checklist.md)。3.0 尚未完成验收前，V2.0 文档仍是已实现行为的事实来源；3.0 文档描述目标状态和实施约束。
 
-2026-11-02 起，本轮大版本方向以 [Agent 工作台基线](./product/agent-workbench.md) 为准：全局使用可收缩侧栏，首页保留简历/模板，独立手动编辑移除 Chat 但保留润色/补全；工作台以 Agent 为主并按需集成预览、JD、ATS 与面试。简历是工作区，未选简历时为通用会话；面试代码需适配统一工作台并保留原有状态与恢复能力。旧岗位中心规划已归档；当前产品范围、W1–W4 路线与集中验收已按本轮重写。W2-A 会话隔离首轮代码已接入，数据库集成待验收；后续按顺序实现结构化修改、运行恢复和面试适配。源码差距见 [工作台检查](./testing/2026-11-02-workbench-gap-review.md)。
+2026-12-10 起，本轮方向以 [3.0 产品范围](./product/v3-product-spec.md) 和 [模块边界决策](./decisions/ADR-003-product-module-boundaries.md) 为准。侧栏顺序为我的简历、模拟面试、岗位信息、Chat；Chat 集成业务能力，模拟面试独立管理场次。现状与字段见 [模块核对](./testing/v3-module-alignment-review.md)。
+
+[单文件原型快照](./design/prototypes/resume-pilot-prototype-v2-refined.html) 可离线打开，原样保留评审时的顺序（我的简历、Chat、模拟面试、岗位信息）。实施以上述产品决定为准，原型的固定 AI 内容和临时数据为演示。
 
 ## 维护规则
 
