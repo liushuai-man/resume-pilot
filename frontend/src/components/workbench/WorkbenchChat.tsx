@@ -38,6 +38,7 @@ export default function WorkbenchChat({ resume, conversationId, onOpenTool, onTa
     let active = true;
     setSessionId(null);
     setLoading(true); setError('');
+    let selectingConversation = false;
     void (async () => {
       const list = await aiApi.listConversations(resume?.id);
       if (!active) return;
@@ -45,6 +46,7 @@ export default function WorkbenchChat({ resume, conversationId, onOpenTool, onTa
       const id = conversationId === 'default' ? list.data[0]?.id || (await aiApi.createConversation(resume?.id)).data.id : conversationId;
       if (!active) return;
       if (conversationId === 'default') {
+        selectingConversation = true;
         setParams((current) => { const next = new URLSearchParams(current); next.set('chat', id); return next; }, { replace: true });
         return;
       }
@@ -55,7 +57,7 @@ export default function WorkbenchChat({ resume, conversationId, onOpenTool, onTa
       const last = detail.data.messages[detail.data.messages.length - 1];
       const previous = detail.data.messages[detail.data.messages.length - 2];
       pending.current = last?.status === 'failed' && previous?.role === 'user' ? { id: last.requestId, text: previous.content, scope: jobScopeKey(previous.jobScope) } : null;
-    })().catch((cause) => { if (active) setError(getApiErrorMessage(cause, '会话加载失败，请重试')); }).finally(() => { if (active) setLoading(false); });
+    })().catch((cause) => { if (active) setError(getApiErrorMessage(cause, '会话加载失败，请重试')); }).finally(() => { if (active && !selectingConversation) setLoading(false); });
     return () => { active = false; };
   }, [isLoggedIn, resume?.id, conversationId, reload, setParams]);
   useEffect(() => { try { if (input) sessionStorage.setItem(`${storageKey}:draft`, input); else sessionStorage.removeItem(`${storageKey}:draft`); } catch { /* Storage is optional. */ } }, [input, storageKey]);
@@ -126,7 +128,7 @@ export default function WorkbenchChat({ resume, conversationId, onOpenTool, onTa
       {needsLogin && <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-canvas px-4 py-3 text-xs"><span className="text-muted">连接账号和模型后，即可开始真实对话。你的输入已保留。</span><button className="inline-flex items-center gap-1.5 font-medium text-brand" onClick={() => navigate('/auth/login', { state: { from: window.location.pathname + window.location.search } })}><LogIn size={14}/>登录并连接</button></div>}
       {error && <p role="alert" className="mb-2 text-xs text-danger">{error} <button type="button" onClick={() => setReload((value) => value + 1)}>重新加载</button></p>}
       <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="composer-box">
-        <textarea aria-label="向 Agent 发送消息" placeholder={resume ? '描述你想调整的地方…' : '聊聊你的想法，或选择一份简历…'} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} rows={2} className="w-full resize-none bg-transparent px-1 pt-1 text-sm leading-6 outline-none placeholder:text-subtle"/>
+        <textarea disabled={loading} aria-label="向 Agent 发送消息" placeholder={resume ? '描述你想调整的地方…' : '聊聊你的想法，或选择一份简历…'} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send(); } }} rows={2} className="w-full resize-none bg-transparent px-1 pt-1 text-sm leading-6 outline-none placeholder:text-subtle"/>
         <div className="mt-3 flex items-center justify-between gap-3"><span className="truncate text-[11px] text-subtle">{resume ? `当前简历 · ${resume.title}` : '通用对话'}<span className="hidden sm:inline"> · {isLoggedIn ? '会话保存到账号' : '输入保留在本机'}</span></span>{running ? <button type="button" aria-label="停止接收回复" onClick={() => abortRef.current?.abort()} className="composer-send"><Square size={13} fill="currentColor"/></button> : <button type="submit" aria-label="发送消息" disabled={!input.trim() || loading || Boolean(error && !sessionId)} className="composer-send"><ArrowUp size={18}/></button>}</div>
       </form><p className="mt-2 text-center text-[10px] text-subtle">AI 可能出错。重要经历与修改内容，请核对后使用。</p>
     </div>

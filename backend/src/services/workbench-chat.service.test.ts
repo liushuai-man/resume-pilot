@@ -35,12 +35,19 @@ function fixture(invoke = async (_request: AIChatRequest, delta: (text: string) 
     },
     chatMessage: {
       findMany: async ({ where }: any) => structuredClone(messages.filter((r) => matches(r, where))),
+      findFirst: async ({ where }: any) => structuredClone(messages.find((r) => matches(r, where))),
       findUnique: async ({ where }: any) => structuredClone(messages.find((r) => matches(r, where))),
       create: async ({ data }: any) => { messages.push({ ...structuredClone(data), is_deleted: false, created_at: new Date(), updated_at: new Date() }); },
       update: async ({ where, data }: any) => update(messages, where, data),
       updateMany: async ({ where, data }: any) => { for (const row of messages.filter((m) => matches(m, where))) Object.assign(row, structuredClone(data)); },
       upsert: async ({ where, create, update: data }: any) => messages.some((m) => matches(m, where)) ? update(messages, where, data) : db.chatMessage.create({ data: create }),
     },
+    jobMatchAnalysis: { findFirst: async ({ where }: any) => {
+      assert.deepEqual(where.job_profile, { job_description_id: 'job-a', user_id: 'a', job_description: { is_deleted: false } });
+      return where.id === 'match-a' && where.user_id === 'a' && where.resume_id === 'resume-a'
+        ? { job_profile_id: 'profile-a', requirements: [{}] }
+        : null;
+    } },
     aiMemory: { deleteMany: async () => undefined },
     $transaction: async (fn: any) => fn(db),
   };
@@ -102,6 +109,22 @@ test('job material is loaded from an owned confirmed profile and bound to the re
   assert.equal(await service.send('a', session.id, 'request', 'question', () => {}, scope), 'answer');
   await assert.rejects(service.send('a', session.id, 'request', 'question', () => {}), /不能修改/);
   assert.deepEqual((await service.detail('a', session.id)).messages[0].jobScope, scope);
+});
+
+test('review draft is scoped to the account and analysis and stays out of chat history', async () => {
+  const { service } = fixture();
+  const session = await service.create('a', 'resume-a');
+  const general = await service.create('a');
+  const draft = { analysisId: 'match-a', jobId: 'job-a', requirementIndex: 0, text: '我的建议' };
+  await assert.rejects(service.saveReviewDraft('b', session.id, draft), /无权/);
+  await assert.rejects(service.saveReviewDraft('a', general.id, draft), /请选择简历/);
+  await assert.rejects(service.saveReviewDraft('a', session.id, { ...draft, requirementIndex: 1 }), /找不到/);
+  await service.saveReviewDraft('a', session.id, draft);
+  assert.deepEqual(await service.getReviewDraft('a', session.id), { ...draft, jobProfileId: 'profile-a' });
+  await assert.rejects(service.getReviewDraft('b', session.id), /无权/);
+  assert.deepEqual((await service.detail('a', session.id)).messages, []);
+  await service.saveReviewDraft('a', session.id, null);
+  assert.equal(await service.getReviewDraft('a', session.id), null);
 });
 
 test('overlap is rejected and deletion prevents an in-flight response from committing', async () => {

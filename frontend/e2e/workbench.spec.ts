@@ -121,6 +121,7 @@ test('Chat confirms JD creation and runs structure checking through the business
   const confirmed = { id: 'profile-ready', jobDescriptionId: 'job-ready', jobTitle: '已确认岗位', version: 1, status: 'confirmed' };
   const readyJob = { id: 'job-ready', title: '已确认岗位', rawText: '岗位需要沟通', latestProfile: confirmed };
   let applied = 0;
+  let reviewDraft: object | null = null;
   const match = () => ({
     id: 'analysis', jobDescriptionId: readyJob.id, jobProfileId: confirmed.id, jobProfileVersion: 1,
     resumeId: resume.id, resumeUpdatedAt: resume.updated_at, score: 82, dimensions: [], overallConfidence: 1,
@@ -139,6 +140,14 @@ test('Chat confirms JD creation and runs structure checking through the business
     if (path === '/api/resume') return ok([resume]);
     if (path === '/api/ai/workbench/sessions') return ok([session]);
     if (path === '/api/ai/workbench/sessions/' + session.id) return ok({ ...session, resumeId: resume.id, messages: [] });
+    if (path === '/api/ai/workbench/sessions/' + session.id + '/review-draft') {
+      if (req.method() === 'PUT') {
+        const draft = req.postDataJSON().draft;
+        reviewDraft = draft ? { ...draft, jobProfileId: confirmed.id } : null;
+        return ok(null);
+      }
+      return ok(reviewDraft);
+    }
     if (path === '/api/jobs' && req.method() === 'POST') {
       const job = { id: 'job-saved', ...req.postDataJSON() };
       jobs.push(job);
@@ -192,6 +201,11 @@ test('Chat confirms JD creation and runs structure checking through the business
   await page.getByRole('button', { name: '生成岗位定向建议' }).click();
   await expect(page.getByRole('textbox', { name: '建议文本（可调整）' })).toHaveValue('与产品团队共同维护后台');
   expect(applied).toBe(0);
+  await page.getByRole('button', { name: '保存审阅草稿', exact: true }).click();
+  await expect(page.getByText('此会话有已保存的审阅草稿。')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: '恢复审阅草稿', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '建议文本（可调整）' })).toHaveValue('与产品团队共同维护后台');
   await page.getByRole('button', { name: '应用建议', exact: true }).click();
   await expect(page.getByText('已应用并创建快照', { exact: true })).toBeVisible();
   expect(applied).toBe(1);

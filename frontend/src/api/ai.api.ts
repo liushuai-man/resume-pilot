@@ -26,6 +26,7 @@ export interface AIChatRequest {
   currentField?: string;
 }
 
+export interface ChatReviewDraft { jobId: string; jobProfileId: string; analysisId: string; requirementIndex: number; text: string; }
 export interface ConversationMessage { id: string; role: 'user' | 'assistant'; content: string; status: 'done' | 'streaming' | 'failed'; requestId: string; jobScope?: { jobId: string; jobProfileId: string }; }
 export interface Conversation { id: string; title: string; resume_id: string | null; }
 export interface AIResponse {
@@ -35,6 +36,8 @@ export interface AIResponse {
 export const aiApi = {
   listConversations: (resumeId?: string): Promise<ApiResponse<Conversation[]>> => request.get('/ai/workbench/sessions', { params: { resumeId } }),
   createConversation: (resumeId?: string): Promise<ApiResponse<Conversation>> => request.post('/ai/workbench/sessions', { resumeId }),
+  getReviewDraft: (id: string): Promise<ApiResponse<ChatReviewDraft | null>> => request.get('/ai/workbench/sessions/' + encodeURIComponent(id) + '/review-draft'),
+  saveReviewDraft: (id: string, draft: Omit<ChatReviewDraft, 'jobProfileId'> | null): Promise<ApiResponse<null>> => request.put('/ai/workbench/sessions/' + encodeURIComponent(id) + '/review-draft', { draft }),
   getConversation: (id: string): Promise<ApiResponse<{ id: string; resumeId: string | null; messages: ConversationMessage[] }>> => request.get('/ai/workbench/sessions/' + encodeURIComponent(id)),
   deleteConversation: (id: string): Promise<ApiResponse<null>> => request.delete('/ai/workbench/sessions/' + encodeURIComponent(id)),
 

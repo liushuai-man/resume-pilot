@@ -22,6 +22,18 @@ export const getConversation = async (req: Request, res: Response) => {
 export const deleteConversation = async (req: Request, res: Response) => {
   try { await service.remove(owner(req), req.params.id); return success(res, null); } catch (cause) { return failure(res, cause); }
 };
+export const getReviewDraft = async (req: Request, res: Response) => {
+  try { return success(res, await service.getReviewDraft(owner(req), req.params.id)); } catch (cause) { return failure(res, cause); }
+};
+export const saveReviewDraft = async (req: Request, res: Response) => {
+  try {
+    const input = z.object({ draft: z.object({
+      jobId: z.string().uuid(), analysisId: z.string().uuid(), requirementIndex: z.number().int().nonnegative(), text: z.string().max(20000),
+    }).nullable() }).strict().parse(req.body);
+    await service.saveReviewDraft(owner(req), req.params.id, input.draft);
+    return success(res, null);
+  } catch (cause) { return failure(res, cause); }
+};
 export const streamConversation = async (req: Request, res: Response) => {
   const emit = (type: string, data: object) => { if (!res.destroyed) res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); };
   try {

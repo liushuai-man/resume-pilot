@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { aiApi, type ChatReviewDraft } from '@/api/ai.api';
+import { notification } from '@/components/common/Notification';
 import { jobApi } from '@/api/job.api';
 import { resumeApi } from '@/api/home.api';
 import JobMatchOptimizationPanel from '@/components/editor/JobMatchOptimizationPanel';
@@ -24,11 +26,12 @@ interface Props {
   profile: JobProfile | undefined;
   isLoggedIn: boolean;
   draftKey: string;
+  conversationId: string;
   onJobCreated: (job: JobDescription) => void;
   onResumeChanged: (resume: Resume) => void;
 }
 
-export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, draftKey, onJobCreated, onResumeChanged }: Props) {
+export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, draftKey, conversationId, onJobCreated, onResumeChanged }: Props) {
   const [initialDraft] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) || '{}') as { title?: string; rawText?: string }; }
     catch { return {}; }
@@ -40,6 +43,8 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
   const [ats, setAts] = useState<AtsAnalysisResult | null>(null);
   const [match, setMatch] = useState<JobMatchAnalysis | null>(null);
   const [requirementIndex, setRequirementIndex] = useState<number | null>(null);
+  const [savedReview, setSavedReview] = useState<ChatReviewDraft | null>(null);
+  const [restoredText, setRestoredText] = useState<string>();
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -50,6 +55,44 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
     try { sessionStorage.setItem(draftKey, JSON.stringify({ title, rawText })); }
     catch { /* Storage is optional. */ }
   }, [draftKey, rawText, task, title]);
+  useEffect(() => {
+    if (task !== 'match' || !isLoggedIn || conversationId === 'default') return;
+    let active = true;
+    void aiApi.getReviewDraft(conversationId).then((response) => {
+      if (response.code !== 200) throw new Error(response.message);
+      if (active) setSavedReview(response.data);
+    }).catch((cause) => { if (active) setError(getApiErrorMessage(cause, '读取审阅草稿失败')); });
+    return () => { active = false; };
+  }, [conversationId, isLoggedIn, task]);
+
+  const restoreReview = async () => {
+    if (!savedReview || !job || !resume || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const response = await jobApi.getLatestMatch(job.id, resume.id);
+      const latest = response.data;
+      if (response.code !== 200 || latest?.id !== savedReview.analysisId || latest.stale || latest.jobProfileId !== profile?.id) {
+        throw new Error('草稿对应的报告已过期。可先复制草稿，再运行新的匹配。');
+      }
+      setMatch(latest);
+      setRestoredText(savedReview.text);
+      setRequirementIndex(savedReview.requirementIndex);
+    } catch (cause) { setError(getApiErrorMessage(cause, '恢复草稿失败')); }
+    finally { setBusy(false); }
+  };
+
+  const discardReview = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const response = await aiApi.saveReviewDraft(conversationId, null);
+      if (response.code !== 200) throw new Error(response.message);
+      setSavedReview(null);
+    } catch (cause) { setError(getApiErrorMessage(cause, '删除草稿失败')); }
+    finally { setBusy(false); }
+  };
+
   const heading = { jd: '添加 JD', ats: '检查简历结构', match: '岗位匹配与改动审阅' }[task];
 
   const run = async (event: FormEvent) => {
@@ -72,6 +115,7 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
         if (response.code !== 200 || !response.data) throw new Error(response.message);
         setMatch(response.data);
         setRequirementIndex(null);
+        setRestoredText(undefined);
       }
     } catch (cause) {
       setError(getApiErrorMessage(cause, '操作未完成，请重试'));
@@ -94,11 +138,27 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
       </>}
       <button type="submit" className="tool-button" disabled={busy}>{busy ? '正在处理…' : task === 'jd' ? '确认并保存 JD' : task === 'ats' ? '运行结构检查' : '运行岗位匹配'}</button>
     </form>}
+    {savedReview && <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+      <p>此会话有已保存的审阅草稿。</p>
+      <details><summary>查看草稿文本</summary><p className="whitespace-pre-wrap break-words">{savedReview.text}</p></details>
+      <div className="flex flex-wrap gap-2">
+        {savedReview.jobId === job?.id && savedReview.jobProfileId === profile?.id && <button type="button" className="tool-button" disabled={busy} onClick={() => void restoreReview()}>恢复审阅草稿</button>}
+        <button type="button" className="tool-button" disabled={busy} onClick={() => void discardReview()}>删除已保存草稿</button>
+      </div>
+    </div>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}
     {ats && <AtsAnalysisPanel result={ats} />}
-    {match && <JobMatchPanel result={currentMatch ? match : { ...match, stale: true }} resumeTitle={resume?.title} currentProfileId={profile?.id} onReview={setRequirementIndex} />}
+    {match && <JobMatchPanel result={currentMatch ? match : { ...match, stale: true }} resumeTitle={resume?.title} currentProfileId={profile?.id} onReview={(index) => { setRestoredText(undefined); setRequirementIndex(index); }} />}
     {match && job && resume && requirementIndex !== null && (
-      <JobMatchOptimizationPanel key={match.id + ':' + requirementIndex} jobId={job.id} resumeId={resume.id} analysisId={match.id} requirementIndex={requirementIndex} onResumeChanged={onResumeChanged} />
+      <JobMatchOptimizationPanel key={match.id + ':' + requirementIndex} jobId={job.id} resumeId={resume.id} analysisId={match.id} requirementIndex={requirementIndex} restoredDraft={restoredText}
+        onSaveDraft={conversationId === 'default' ? undefined : async (text) => {
+          const draft = { jobId: job.id, analysisId: match.id, requirementIndex, text };
+          const response = await aiApi.saveReviewDraft(conversationId, draft);
+          if (response.code !== 200) throw new Error(response.message);
+          setSavedReview({ ...draft, jobProfileId: match.jobProfileId });
+          notification.success('审阅草稿已存到账号');
+        }}
+        onResumeChanged={onResumeChanged} />
     )}
   </section>;
 }

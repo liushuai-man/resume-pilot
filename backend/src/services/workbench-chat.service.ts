@@ -52,6 +52,34 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
       const messages = await db.chatMessage.findMany({ where: { session_id: id, is_deleted: false }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
       return { id: session.id, resumeId: session.resume_id, messages: ordered(messages).map(messageView) };
     },
+    async getReviewDraft(userId: string, id: string) {
+      await owned(userId, id);
+      const draft = await db.chatMessage.findFirst({ where: { session_id: id, role: 'review_draft', is_deleted: false } });
+      return draft?.content ?? null;
+    },
+    async saveReviewDraft(userId: string, id: string, draft: { jobId: string; analysisId: string; requirementIndex: number; text: string } | null) {
+      await db.$transaction(async (tx: any) => {
+        await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);
+        const { resume } = await owned(userId, id, tx);
+        const draftId = createHash('sha256').update(`${id}:review-draft`).digest('hex');
+        if (!draft) {
+          await tx.chatMessage.updateMany({ where: { id: draftId, session_id: id }, data: { is_deleted: true } });
+          return;
+        }
+        if (!resume) return fail('请选择简历后再保存审阅草稿', 409);
+        const analysis = await tx.jobMatchAnalysis.findFirst({
+          where: { id: draft.analysisId, user_id: userId, resume_id: resume.id, job_profile: { job_description_id: draft.jobId, user_id: userId, job_description: { is_deleted: false } } },
+          select: { requirements: true, job_profile_id: true },
+        });
+        if (!analysis || !Array.isArray(analysis.requirements) || !analysis.requirements[draft.requirementIndex]) return fail('找不到本次修改对应的岗位匹配报告');
+        const content = { ...draft, jobProfileId: analysis.job_profile_id };
+        await tx.chatMessage.upsert({
+          where: { id: draftId },
+          create: { id: draftId, session_id: id, role: 'review_draft', content },
+          update: { content, is_deleted: false },
+        });
+      });
+    },
     async remove(userId: string, id: string) {
       await db.$transaction(async (tx: any) => {
         await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);

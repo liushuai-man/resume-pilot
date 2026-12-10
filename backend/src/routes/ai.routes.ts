@@ -12,7 +12,7 @@ import {
 } from '../controllers/ai.controllers';
 import { authMiddleware } from '../middlewares/auth.middleware';
 
-import { createConversation, listConversations, getConversation, deleteConversation, streamConversation } from '../controllers/workbench-chat.controllers';
+import { createConversation, listConversations, getConversation, deleteConversation, getReviewDraft, saveReviewDraft, streamConversation } from '../controllers/workbench-chat.controllers';
 
 const router: Router = Router();
 
@@ -47,6 +47,8 @@ router.post('/workbench/sessions', authMiddleware, createConversation);
 router.get('/workbench/sessions', authMiddleware, listConversations);
 router.get('/workbench/sessions/:id', authMiddleware, getConversation);
 router.delete('/workbench/sessions/:id', authMiddleware, deleteConversation);
+router.get('/workbench/sessions/:id/review-draft', authMiddleware, getReviewDraft);
+router.put('/workbench/sessions/:id/review-draft', authMiddleware, saveReviewDraft);
 router.post('/workbench/sessions/:id/messages/stream', authMiddleware, aiUserRateLimit, streamConversation);
 
 router.post('/chat', authMiddleware, aiUserRateLimit, chat);
