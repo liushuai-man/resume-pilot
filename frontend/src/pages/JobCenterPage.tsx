@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Check, FileText, Loader2, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
 import { jobApi } from '@/api/job.api';
 import { resumeApi } from '@/api/home.api';
@@ -35,7 +35,7 @@ const toEditable = (profile: JobProfile): EditableJobProfile => ({
 interface JobCenterPageProps { embedded?: boolean; initialResumeId?: string; initialView?: 'profile' | 'match'; }
 
 export default function JobCenterPage({ embedded = false, initialResumeId, initialView = 'profile' }: JobCenterPageProps = {}) {
-  const { isGuest } = useUserStore();
+  const { isGuest, user } = useUserStore();
   const [jobs, setJobs] = useState<JobDescription[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profile, setProfile] = useState<JobProfile | null>(null);
@@ -66,28 +66,56 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     [jobs, selectedId]
   );
 
+  const confirmedProfileId = profileVersions.find((item) => item.status === 'confirmed')?.id;
+  const reportRequests = useRef({ ats: 0, quality: 0, match: 0 });
+  const profileRequest = useRef(0);
+  const beginReportRequest = (kind: keyof typeof reportRequests.current) => {
+    const id = ++reportRequests.current[kind];
+    return () => reportRequests.current[kind] === id;
+  };
+
+  useLayoutEffect(() => {
+    const invalidate = () => {
+      reportRequests.current.ats++;
+      reportRequests.current.quality++;
+      reportRequests.current.match++;
+    };
+    invalidate();
+    setAtsResult(null);
+    setContentQuality(null);
+    setMatchResult(null);
+    setAtsBusy(false);
+    setQualityBusy(false);
+    setMatchBusy(false);
+    return invalidate;
+  }, [isGuest, user?.id, selectedId, selectedResumeId]);
+
   const loadLatestContentQuality = async (resumeId: string) => {
     if (!resumeId) {
       setContentQuality(null);
       return;
     }
+    const current = beginReportRequest('quality');
     try {
       const response = await resumeApi.getLatestContentQuality(resumeId);
+      if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
       setContentQuality(response.data);
     } catch (cause) {
-      notification.error(getApiErrorMessage(cause, '最近内容质量报告加载失败'));
+      if (current()) notification.error(getApiErrorMessage(cause, '最近内容质量报告加载失败'));
     }
   };
 
   const loadLatestMatch = async (jobId: string, resumeId: string) => {
     if (!jobId || !resumeId) { setMatchResult(null); return; }
+    const current = beginReportRequest('match');
     try {
       const response = await jobApi.getLatestMatch(jobId, resumeId);
+      if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
       setMatchResult(response.data);
     } catch (cause) {
-      notification.error(getApiErrorMessage(cause, '最近岗位匹配报告加载失败'));
+      if (current()) notification.error(getApiErrorMessage(cause, '最近岗位匹配报告加载失败'));
     }
   };
 
@@ -97,7 +125,9 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   };
 
   const loadProfiles = async (jobId: string, preferredProfileId?: string) => {
+    const request = ++profileRequest.current;
     const response = await jobApi.listProfiles(jobId);
+    if (request !== profileRequest.current) return;
     if (response.code !== 200) throw new Error(response.message);
     setProfileVersions(response.data);
     const nextProfile =
@@ -148,13 +178,16 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       setResumes(response.data);
       const selectedInitialId = initialResumeId && response.data.some((item) => item.id === initialResumeId) ? initialResumeId : embedded ? '' : response.data[0]?.id || '';
       setSelectedResumeId(selectedInitialId);
-      if (selectedInitialId) void loadLatestContentQuality(selectedInitialId);
     }).catch((cause) => notification.error(getApiErrorMessage(cause, '简历列表加载失败')));
   }, [isGuest]);
 
   useEffect(() => {
     if (!isGuest && selectedId && selectedResumeId) void loadLatestMatch(selectedId, selectedResumeId);
-  }, [isGuest, selectedId, selectedResumeId]);
+  }, [isGuest, user?.id, selectedId, selectedResumeId, confirmedProfileId]);
+
+  useEffect(() => {
+    if (!isGuest && selectedResumeId) void loadLatestContentQuality(selectedResumeId);
+  }, [isGuest, user?.id, selectedId, selectedResumeId]);
 
   const selectJob = async (job: JobDescription) => {
     if (busy) return;
@@ -334,24 +367,27 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       notification.error('请先选择一份简历');
       return;
     }
+    const current = beginReportRequest('ats');
     setAtsBusy(true);
     try {
       if (isGuest) {
         const selectedResume = resumes.find((item) => item.id === selectedResumeId) || guestSampleResume;
         const result = createGuestAtsResult(selectedResume, selected.id);
         await Promise.all([guestWorkspace.saveResume(selectedResume), guestWorkspace.saveJob(selected), guestWorkspace.saveAnalysis({ id: `ats:${selected.id}:${selectedResume.id}`, kind: 'ats', resumeId: selectedResume.id, jobId: selected.id, result })]);
+        if (!current()) return;
         setAtsResult(result); setAnalysisView('structure');
         notification.success('ATS 本地分析完成'); return;
       }
       const response = await jobApi.analyzeAts(selected.id, selectedResumeId);
+      if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
       setAtsResult(response.data);
       setAnalysisView('structure');
       notification.success('ATS 基础分析完成');
     } catch (cause) {
-      notification.error(getApiErrorMessage(cause, 'ATS 基础分析失败'));
+      if (current()) notification.error(getApiErrorMessage(cause, 'ATS 基础分析失败'));
     } finally {
-      setAtsBusy(false);
+      if (current()) setAtsBusy(false);
     }
   };
 
@@ -361,24 +397,27 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       notification.error('请先选择一份简历');
       return;
     }
+    const current = beginReportRequest('quality');
     setQualityBusy(true);
     try {
       if (isGuest) {
         const selectedResume = resumes.find((item) => item.id === selectedResumeId) || guestSampleResume;
         const result = createGuestQualityResult(selectedResume);
         await Promise.all([guestWorkspace.saveResume(selectedResume), guestWorkspace.saveAnalysis({ id: `quality:${selectedResume.id}`, kind: 'content-quality', resumeId: selectedResume.id, result })]);
+        if (!current()) return;
         setContentQuality(result); setAnalysisView('quality');
         notification.success('内容质量体验分析完成'); return;
       }
       const response = await resumeApi.analyzeContentQuality(selectedResumeId);
+      if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
       setContentQuality(response.data);
       setAnalysisView('quality');
       notification.success('AI 内容质量评价完成');
     } catch (cause) {
-      notification.error(getApiErrorMessage(cause, '内容质量评价失败'));
+      if (current()) notification.error(getApiErrorMessage(cause, '内容质量评价失败'));
     } finally {
-      setQualityBusy(false);
+      if (current()) setQualityBusy(false);
     }
   };
 
@@ -386,21 +425,24 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     if (isGuest && (selectedResumeId !== guestSampleResume.id || selected?.id !== guestSampleJob.id)) { notification.info('游客示例结果只适用于示例简历。请登录后分析你自己的简历。'); return; }
     if (!selected || !selectedResumeId) return notification.error('请先选择一份简历');
     if (!profileVersions.some((item) => item.status === 'confirmed')) return notification.error('请先确认当前岗位画像');
+    const current = beginReportRequest('match');
     setMatchBusy(true);
     try {
       if (isGuest) {
         const selectedResume = resumes.find((item) => item.id === selectedResumeId) || guestSampleResume;
-        const activeProfile = profile || selected.latestProfile || guestSampleProfile;
+        const activeProfile = profileVersions.find((item) => item.status === 'confirmed') || guestSampleProfile;
         const result = createGuestMatchResult(selectedResume, selected, activeProfile);
         await Promise.all([guestWorkspace.saveResume(selectedResume), guestWorkspace.saveJob({ ...selected, latestProfile: activeProfile }), guestWorkspace.saveAnalysis({ id: `match:${selected.id}:${selectedResume.id}`, kind: 'job-match', resumeId: selectedResume.id, jobId: selected.id, jobProfileId: activeProfile.id, result })]);
+        if (!current()) return;
         setMatchResult(result); setAnalysisView('match');
         notification.success('岗位匹配体验分析完成'); return;
       }
       const response = await jobApi.analyzeMatch(selected.id, selectedResumeId);
+      if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
       setMatchResult(response.data); setAnalysisView('match'); notification.success('岗位匹配完成');
-    } catch (cause) { notification.error(getApiErrorMessage(cause, '岗位匹配失败')); }
-    finally { setMatchBusy(false); }
+    } catch (cause) { if (current()) notification.error(getApiErrorMessage(cause, '岗位匹配失败')); }
+    finally { if (current()) setMatchBusy(false); }
   };
 
   useEffect(() => { setWorkspaceTab(initialView); }, [initialView]);
@@ -415,7 +457,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   }
 
   const confirmed = profile?.status === 'confirmed';
-  const hasConfirmedProfile = profileVersions.some((item) => item.status === 'confirmed');
+  const hasConfirmedProfile = Boolean(confirmedProfileId);
   const editable = profile?.status === 'draft';
   const profileStatusLabel = profile?.status === 'confirmed'
     ? '当前确认'
@@ -462,7 +504,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                       aria-label="选择评估简历"
                       disabled={embedded}
                       value={selectedResumeId}
-                      onChange={(event) => { const resumeId = event.target.value; setSelectedResumeId(resumeId); setAtsResult(null); setContentQuality(null); setMatchResult(null); void loadLatestContentQuality(resumeId); }}
+                      onChange={(event) => { const resumeId = event.target.value; setSelectedResumeId(resumeId); }}
                       className="mt-4 w-full max-w-lg rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm"
                     >
                       <option value="">选择要分析的简历</option>
@@ -491,7 +533,11 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                 )}
 
                 {analysisView === 'match'
-                  ? <JobMatchPanel result={matchResult} />
+                  ? <JobMatchPanel
+                      result={matchResult}
+                      resumeTitle={resumes.find((item) => item.id === selectedResumeId)?.title}
+                      currentProfileId={confirmedProfileId}
+                    />
                   : analysisView === 'quality'
                     ? <ContentQualityPanel result={contentQuality} />
                     : <AtsAnalysisPanel result={atsResult} />}
