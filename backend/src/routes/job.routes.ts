@@ -10,6 +10,7 @@ import {
   listJobProfiles,
   listJobs,
   getLatestJobResumeMatch,
+  listJobResumeMatches,
   updateJobProfile,
   optimizeJobMatchRequirement,
   applyJobMatchOptimization,
@@ -26,6 +27,7 @@ router.post('/:id/analyze', analyzeJob);
 router.post('/:id/ats', analyzeJobResumeAts);
 router.post('/:id/match', analyzeJobResumeMatch);
 router.get('/:id/match/latest', getLatestJobResumeMatch);
+router.get('/:id/match/history', listJobResumeMatches);
 router.post('/:id/match/optimize', optimizeJobMatchRequirement);
 router.post('/:id/match/apply', applyJobMatchOptimization);
 router.get('/:id/profiles', listJobProfiles);

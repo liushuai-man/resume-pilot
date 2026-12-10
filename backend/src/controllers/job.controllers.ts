@@ -329,7 +329,7 @@ export const analyzeJobResumeAts = async (req: AuthRequest, res: Response) => {
   }
 };
 
-const matchData = (analysis: any, resumeUpdatedAt: Date, currentProfileId: string) => {
+const matchData = (analysis: any, resumeUpdatedAt: Date, currentProfileId: string | null) => {
   const requirementMap = new Map(buildMatchRequirements(analysis.job_profile).map((item) => [item.id, item]));
   const requirements = Array.isArray(analysis.requirements) ? analysis.requirements.map((item: any) => {
     const snapshot = requirementMap.get(item.requirementId);
@@ -374,22 +374,35 @@ export const analyzeJobResumeMatch = async (req: AuthRequest, res: Response) => 
   }
 };
 
-export const getLatestJobResumeMatch = async (req: AuthRequest, res: Response) => {
+const readJobResumeMatches = async (req: AuthRequest, res: Response, history: boolean) => {
   try {
     const userId = req.user?.id;
     if (!userId) return error(res, '未登录', 401);
     const input = atsAnalysisSchema.safeParse({ resumeId: req.query.resumeId });
     if (!input.success) return badRequest(res, input.error.issues[0]?.message);
-    const [resume, profile] = await Promise.all([
+    const [resume, profile, job] = await Promise.all([
       prisma.resume.findFirst({ where: { id: input.data.resumeId, user_id: userId, is_deleted: false }, select: { id: true, updated_at: true } }),
       prisma.jobProfile.findFirst({ where: { job_description_id: req.params.id, user_id: userId, status: 'confirmed' }, orderBy: { confirmed_at: 'desc' }, select: { id: true } }),
+      prisma.jobDescription.findFirst({ where: { id: req.params.id, user_id: userId, is_deleted: false }, select: { id: true } }),
     ]);
     if (!resume) return notFound(res, '简历不存在');
-    if (!profile) return success(res, null);
-    const analysis = await prisma.jobMatchAnalysis.findFirst({ where: { user_id: userId, resume_id: resume.id, job_profile: { job_description_id: req.params.id } }, orderBy: { created_at: 'desc' }, include: { job_profile: true } });
-    return success(res, analysis ? matchData(analysis, resume.updated_at, profile.id) : null);
+    if (!job) return notFound(res, '岗位不存在');
+    const analyses: any[] = await prisma.jobMatchAnalysis.findMany({
+      where: { user_id: userId, resume_id: resume.id, job_profile: { job_description_id: job.id, user_id: userId } },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      take: history ? 50 : 1,
+      include: { job_profile: true },
+    });
+    const results = analyses.map((analysis, index) => ({
+      ...matchData(analysis, resume.updated_at, profile?.id ?? null),
+      ...(index > 0 ? { stale: true } : {}),
+    }));
+    return success(res, history ? results : results[0] ?? null);
   } catch (cause) { console.error('获取岗位匹配报告失败:', cause); return error(res, '获取岗位匹配报告失败', 500); }
 };
+
+export const getLatestJobResumeMatch = (req: AuthRequest, res: Response) => readJobResumeMatches(req, res, false);
+export const listJobResumeMatches = (req: AuthRequest, res: Response) => readJobResumeMatches(req, res, true);
 
 export const optimizeJobMatchRequirement = async (req: AuthRequest, res: Response) => {
   try {

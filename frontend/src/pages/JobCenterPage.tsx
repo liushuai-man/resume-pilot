@@ -3,6 +3,7 @@ import { BarChart3, Check, FileText, Loader2, RefreshCw, Save, Sparkles, Trash2 
 import { jobApi } from '@/api/job.api';
 import { resumeApi } from '@/api/home.api';
 import { notification } from '@/components/common/Notification';
+import { formatDateTime } from '@/utils/format';
 import { getApiErrorMessage } from '@/utils/api-error';
 import type {
   EditableJobProfile,
@@ -60,6 +61,10 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const [qualityBusy, setQualityBusy] = useState(false);
   const [matchResult, setMatchResult] = useState<JobMatchAnalysis | null>(null);
   const [matchBusy, setMatchBusy] = useState(false);
+  const [matchHistory, setMatchHistory] = useState<JobMatchAnalysis[] | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState('');
+  const [historySelection, setHistorySelection] = useState('');
 
   const selected = useMemo(
     () => jobs.find((job) => job.id === selectedId) || null,
@@ -67,7 +72,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   );
 
   const confirmedProfileId = profileVersions.find((item) => item.status === 'confirmed')?.id;
-  const reportRequests = useRef({ ats: 0, quality: 0, match: 0 });
+  const reportRequests = useRef({ ats: 0, quality: 0, match: 0, history: 0 });
   const profileRequest = useRef(0);
   const beginReportRequest = (kind: keyof typeof reportRequests.current) => {
     const id = ++reportRequests.current[kind];
@@ -79,6 +84,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       reportRequests.current.ats++;
       reportRequests.current.quality++;
       reportRequests.current.match++;
+      reportRequests.current.history++;
     };
     invalidate();
     setAtsResult(null);
@@ -87,6 +93,10 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     setAtsBusy(false);
     setQualityBusy(false);
     setMatchBusy(false);
+    setMatchHistory(null);
+    setHistorySelection('');
+    setHistoryError('');
+    setHistoryLoading(false);
     return invalidate;
   }, [isGuest, user?.id, selectedId, selectedResumeId]);
 
@@ -116,6 +126,24 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       setMatchResult(response.data);
     } catch (cause) {
       if (current()) notification.error(getApiErrorMessage(cause, '最近岗位匹配报告加载失败'));
+    }
+  };
+
+  const loadMatchHistory = async () => {
+    if (!selectedId || !selectedResumeId || isGuest) return;
+    const current = beginReportRequest('history');
+    setHistoryLoading(true);
+    setHistoryError('');
+    try {
+      const response = await jobApi.listMatches(selectedId, selectedResumeId);
+      if (!current()) return;
+      if (response.code !== 200) throw new Error(response.message);
+      setMatchHistory(response.data);
+      setHistorySelection((id) => response.data.some((item) => item.id === id) ? id : '');
+    } catch (cause) {
+      if (current()) setHistoryError(getApiErrorMessage(cause, '岗位匹配记录加载失败，请重试'));
+    } finally {
+      if (current()) setHistoryLoading(false);
     }
   };
 
@@ -440,7 +468,9 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       const response = await jobApi.analyzeMatch(selected.id, selectedResumeId);
       if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
-      setMatchResult(response.data); setAnalysisView('match'); notification.success('岗位匹配完成');
+      setMatchResult(response.data); setAnalysisView('match'); setHistorySelection('');
+      if (matchHistory !== null) void loadMatchHistory();
+      notification.success('岗位匹配完成');
     } catch (cause) { if (current()) notification.error(getApiErrorMessage(cause, '岗位匹配失败')); }
     finally { if (current()) setMatchBusy(false); }
   };
@@ -524,7 +554,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
 
                 {!hasConfirmedProfile && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-700">ATS 基础体检可以直接使用；JD 岗位匹配需要先确认岗位画像。</p>}
 
-                {(atsResult || contentQuality || matchResult) && (
+                {(atsResult || contentQuality || matchResult || (!isGuest && selectedResumeId)) && (
                   <nav className="flex gap-5 border-b border-gray-200">
                     <button onClick={() => setAnalysisView('structure')} className={`pb-2 text-sm font-medium ${analysisView === 'structure' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>ATS 结构分</button>
                     <button onClick={() => setAnalysisView('quality')} className={`pb-2 text-sm font-medium ${analysisView === 'quality' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>内容质量分</button>
@@ -533,11 +563,28 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                 )}
 
                 {analysisView === 'match'
-                  ? <JobMatchPanel
-                      result={matchResult}
-                      resumeTitle={resumes.find((item) => item.id === selectedResumeId)?.title}
-                      currentProfileId={confirmedProfileId}
-                    />
+                  ? <div className="space-y-4">
+                      {!isGuest && selectedResumeId && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button type="button" className="tool-button" disabled={historyLoading} onClick={() => void loadMatchHistory()}>
+                            {historyLoading ? '正在加载记录…' : historyError ? '重试加载记录' : '查看匹配历史'}
+                          </button>
+                          {matchHistory !== null && (
+                            <select aria-label="选择匹配记录" className="max-w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-ink" value={historySelection} onChange={(event) => setHistorySelection(event.target.value)}>
+                              <option value="">最近一次匹配</option>
+                              {matchHistory.map((item) => <option key={item.id} value={item.id}>V{item.jobProfileVersion} · {formatDateTime(item.createdAt)} · {item.score} 分</option>)}
+                            </select>
+                          )}
+                          {matchHistory?.length === 0 && <p className="text-sm text-muted">这组岗位和简历暂无匹配记录。</p>}
+                          {historyError && <p role="alert" className="text-sm text-danger">{historyError}</p>}
+                        </div>
+                      )}
+                      <JobMatchPanel
+                        result={matchHistory?.find((item) => item.id === historySelection) ?? matchResult}
+                        resumeTitle={resumes.find((item) => item.id === selectedResumeId)?.title}
+                        currentProfileId={confirmedProfileId}
+                      />
+                    </div>
                   : analysisView === 'quality'
                     ? <ContentQualityPanel result={contentQuality} />
                     : <AtsAnalysisPanel result={atsResult} />}

@@ -28,6 +28,8 @@ export const jobApi = {
     request.post(`/jobs/${id}/match`, { resumeId }),
   getLatestMatch: (id: string, resumeId: string): Promise<ApiResponse<JobMatchAnalysis | null>> =>
     request.get(`/jobs/${id}/match/latest`, { params: { resumeId } }),
+  listMatches: (id: string, resumeId: string): Promise<ApiResponse<JobMatchAnalysis[]>> =>
+    request.get(`/jobs/${id}/match/history`, { params: { resumeId } }),
   optimizeMatchRequirement: (id: string, data: { analysisId: string; requirementIndex: number; userFacts?: string }): Promise<ApiResponse<JobMatchOptimizationResult>> =>
     request.post(`/jobs/${id}/match/optimize`, data),
   applyMatchOptimization: (id: string, data: { analysisId: string; requirementIndex: number; suggestedText: string }): Promise<ApiResponse<AppliedResumeOptimization>> =>
