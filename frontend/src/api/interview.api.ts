@@ -121,8 +121,11 @@ export type InterviewStreamOperation =
 
 export const interviewApi = {
   getActiveSession: async (id: string): Promise<ActiveInterviewSession> => {
-    const response: any = await request.get(`/interview/sessions/${id}`);
-    return response.data || response;
+    const response = await request.get<{ code: number; message: string; data: ActiveInterviewSession | null }>(`/interview/sessions/${id}`);
+    if (response.code !== 200 || !response.data) {
+      throw Object.assign(new Error(response.message || '恢复面试会话失败'), { statusCode: response.code });
+    }
+    return response.data;
   },
   // 开始面试
   startInterview: async (

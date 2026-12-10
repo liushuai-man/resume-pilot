@@ -27,6 +27,8 @@ export function useInterviewSession(isGuest = false, userId?: string, requestedR
   const [pendingSubmission, setPendingSubmission] = useState<{ id: string; questionId: string; answer: string } | null>(null);
   const [nextQuestionFailed, setNextQuestionFailed] = useState(false);
   const [restoring, setRestoring] = useState(true);
+  const [restoreError, setRestoreError] = useState('');
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
   const [sessionResumeId, setSessionResumeId] = useState<string | null>(null);
   const [maxQuestions, setMaxQuestions] = useState(5);
   const [minQuestions, setMinQuestions] = useState(5);
@@ -37,6 +39,7 @@ export function useInterviewSession(isGuest = false, userId?: string, requestedR
     if (!storageKey) { setRestoring(false); return; }
     let active = true;
     setRestoring(true);
+    setRestoreError('');
     const storedSessionId = localStorage.getItem(storageKey);
     if (!storedSessionId) { setRestoring(false); return; }
     interviewApi.getActiveSession(storedSessionId).then((session) => {
@@ -48,10 +51,18 @@ export function useInterviewSession(isGuest = false, userId?: string, requestedR
       setNextQuestionFailed(session.nextQuestionPending);
       setSessionResumeId(session.resumeId); setMaxQuestions(session.maxQuestions); setMinQuestions(session.minQuestions);
       setQuestionCountMode(session.questionCountMode);
-    }).catch(() => { if (active && localStorage.getItem(storageKey) === storedSessionId) localStorage.removeItem(storageKey); })
+    }).catch((cause: { statusCode?: number; response?: { status?: number } }) => {
+      if (!active) return;
+      const status = cause?.statusCode ?? cause?.response?.status;
+      if (status === 404 || status === 410) {
+        if (localStorage.getItem(storageKey) === storedSessionId) localStorage.removeItem(storageKey);
+        return;
+      }
+      setRestoreError('暂时无法恢复上次面试，原场次已保留。请重试。');
+    })
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
-  }, [storageKey, requestedResumeId, requestedJobProfileId]);
+  }, [storageKey, requestedResumeId, requestedJobProfileId, restoreAttempt]);
 
   const finish = useCallback(async (activeSessionId = sessionId) => {
     if (!activeSessionId) return;
@@ -227,7 +238,7 @@ export function useInterviewSession(isGuest = false, userId?: string, requestedR
   }, [sessionId, storageKey]);
 
   return { sessionId, context, currentQuestion, questions, answers, currentAnswer, setCurrentAnswer, interviewResult,
-    isFinished, starting, submitting, finishing, isThinking, restoring, sessionResumeId, maxQuestions, minQuestions, questionCountMode,
+    isFinished, starting, submitting, finishing, isThinking, restoring, restoreError, retryRestore: () => setRestoreAttempt((value) => value + 1), sessionResumeId, maxQuestions, minQuestions, questionCountMode,
     streamStage, answerSaveFailed: Boolean(pendingSubmission), nextQuestionFailed,
     start, submitAnswer, retryNextQuestion, finish, retryReport, restart };
 }

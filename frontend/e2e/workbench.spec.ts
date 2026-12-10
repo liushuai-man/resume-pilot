@@ -210,3 +210,38 @@ test('Chat confirms JD creation and runs structure checking through the business
   await expect(page.getByText('已应用并创建快照', { exact: true })).toBeVisible();
   expect(applied).toBe(1);
 });
+
+
+test('interview recovery keeps the saved session after a transient failure', async ({ page }) => {
+  const key = 'resume-pilot:active-interview-session:account-a';
+  const question = { id: 'q1', content: '请介绍你的项目。', section: '项目', sectionKey: 'projects', dimensionKeys: [] };
+  let restoreRequests = 0;
+  await page.addInitScript((storageKey) => {
+    localStorage.setItem('user-storage', JSON.stringify({ state: {
+      user: { id: 'account-a', github_login: 'fixture' }, isLoggedIn: true, isGuest: false,
+    }, version: 0 }));
+    localStorage.setItem(storageKey, 'active-session');
+  }, key);
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    if (path === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
+    if (path === '/api/resume') return ok([{ id: 'resume-a', title: '简历甲', content: {} }]);
+    if (path === '/api/interview/sessions/active-session') {
+      if (++restoreRequests === 1) return route.fulfill({ json: { code: -1, message: '暂时离线', data: null } });
+      return ok({
+        sessionId: 'active-session', resumeId: 'resume-a', targetPosition: '通用', maxQuestions: 3, minQuestions: 3,
+        questionCountMode: 'fixed', questions: [question], answers: [], currentQuestion: question, isFinished: false,
+        nextQuestionPending: false, context: { resumeTitle: '简历甲', resumeContent: {}, jobProfile: null, rubric: { mode: 'general', version: 'test' } },
+      });
+    }
+    return ok([]);
+  });
+  await page.goto('/interviews');
+  await expect(page.getByRole('alert')).toContainText('原场次已保留');
+  await expect(page.getByRole('button', { name: '开始面试', exact: true })).toBeDisabled();
+  expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), key)).toBe('active-session');
+  await page.getByRole('button', { name: '重试恢复面试' }).click();
+  await expect(page.getByText('请介绍你的项目。', { exact: true })).toBeVisible();
+  expect(restoreRequests).toBe(2);
+});

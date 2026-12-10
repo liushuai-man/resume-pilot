@@ -81,7 +81,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
 
   const selectedResume = resources.resumes.find((item) => item.id === resources.selectedResumeId);
   const selectedProfile = resources.jobProfiles.find((item) => item.id === resources.selectedJobProfileId);
-  const canStart = Boolean(selectedResume && (!isGuest || selectedResume.id === guestSampleResume.id) && !resources.profilePending && !resources.materialError);
+  const canStart = Boolean(selectedResume && (!isGuest || selectedResume.id === guestSampleResume.id) && !resources.profilePending && !resources.materialError && !interview.restoreError);
   const startInterview = () => {
     if (!selectedResume || !canStart) return;
     const parsedQuestionCount = questionCount === '' ? undefined : Number(questionCount);
@@ -108,6 +108,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
         {isGuest && <p className="mt-2 text-xs text-muted">游客示例练习 · 问题与报告为演示数据。</p>}
         {toolbar}
         {resources.materialError && <p role="alert" className="mt-3 text-sm text-danger">{resources.materialError}</p>}
+        {interview.restoreError && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-danger"><p role="alert">{interview.restoreError}</p><button type="button" className="tool-button" onClick={interview.retryRestore}>重试恢复面试</button></div>}
         {!selectedResume && <p className="mt-3 text-sm text-muted">请选择一份可用简历。</p>}
         {isGuest && selectedResume && selectedResume.id !== guestSampleResume.id && <p className="mt-3 text-sm text-muted">游客练习请使用示例简历。登录后可使用自己的材料。</p>}
         <Button mt="md" color="teal" loading={interview.starting} disabled={!canStart} onClick={startInterview}>开始面试</Button>
