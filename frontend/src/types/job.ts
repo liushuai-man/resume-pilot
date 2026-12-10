@@ -60,7 +60,7 @@ export interface AtsIssue {
 }
 
 export interface AtsAnalysisResult {
-  jobDescriptionId: string;
+  jobDescriptionId: string | null;
   resumeId: string;
   resumeTitle: string;
   resumeUpdatedAt: string;

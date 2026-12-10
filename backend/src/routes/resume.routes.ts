@@ -20,6 +20,7 @@ import {
   getResumeOptimizationHistory,
   revertResumeOptimizationAction,
 } from '../controllers/resume.controllers';
+import { analyzeJobResumeAts } from '../controllers/job.controllers';
 import { authMiddleware } from '../middlewares/auth.middleware';
 
 const router: Router = Router();
@@ -32,6 +33,7 @@ router.get('/:id/content-quality', authMiddleware, getLatestResumeContentQuality
 router.post('/:id/content-quality', authMiddleware, analyzeResumeContentQuality);
 router.post('/:id/content-quality/optimize', authMiddleware, optimizeResumeContentIssue);
 router.post('/:id/content-quality/apply', authMiddleware, applyResumeContentOptimization);
+router.post('/:resumeId/ats', authMiddleware, analyzeJobResumeAts);
 router.post('/:id/ats/optimize', authMiddleware, optimizeResumeAtsIssue);
 router.post('/:id/ats/apply', authMiddleware, applyResumeAtsOptimization);
 router.post('/:id/optimization-actions/:actionId/complete', authMiddleware, completeResumeOptimizationAction);

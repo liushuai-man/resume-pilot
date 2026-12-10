@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Check, FileText, Loader2, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { jobApi } from '@/api/job.api';
 import { resumeApi } from '@/api/home.api';
 import { notification } from '@/components/common/Notification';
@@ -34,10 +34,12 @@ const toEditable = (profile: JobProfile): EditableJobProfile => ({
   keywords: profile.keywords,
 });
 
-interface JobCenterPageProps { embedded?: boolean; initialResumeId?: string; initialView?: 'profile' | 'match'; }
+interface JobCenterPageProps { embedded?: boolean; initialResumeId?: string; initialJobId?: string; initialView?: 'profile' | 'match'; }
 
-export default function JobCenterPage({ embedded = false, initialResumeId, initialView = 'profile' }: JobCenterPageProps = {}) {
+export default function JobCenterPage({ embedded = false, initialResumeId, initialJobId, initialView = 'profile' }: JobCenterPageProps = {}) {
   const { isGuest, user } = useUserStore();
+  const [params] = useSearchParams();
+  const preselectedJobId = initialJobId || (!embedded ? params.get('jobId') || undefined : undefined);
   const [jobs, setJobs] = useState<JobDescription[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profile, setProfile] = useState<JobProfile | null>(null);
@@ -174,7 +176,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       const nextId =
         (preferredId && response.data.some((job) => job.id === preferredId) ? preferredId : null) ||
         (selectedId && response.data.some((job) => job.id === selectedId) ? selectedId : null) ||
-        response.data[0]?.id ||
+        (!preferredId ? response.data[0]?.id : null) ||
         null;
       setSelectedId(nextId);
       if (nextId) {
@@ -196,12 +198,13 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
         const nextJobs = storedJobs.length ? storedJobs : [guestSampleJob];
         const nextResumes = storedResumes.length ? storedResumes : [guestSampleResume];
         setJobs(nextJobs); setResumes(nextResumes); setSelectedResumeId(initialResumeId && nextResumes.some((item) => item.id === initialResumeId) ? initialResumeId : embedded ? '' : nextResumes[0].id);
-        setSelectedId(nextJobs[0].id); setProfileVersions(nextJobs[0].latestProfile ? [nextJobs[0].latestProfile] : []);
-        showProfile(nextJobs[0].latestProfile || null);
+        const firstJob = preselectedJobId ? nextJobs.find((job) => job.id === preselectedJobId) : nextJobs[0];
+        setSelectedId(firstJob?.id ?? null); setProfileVersions(firstJob?.latestProfile ? [firstJob.latestProfile] : []);
+        showProfile(firstJob?.latestProfile || null);
       }).finally(() => setLoading(false));
       return;
     }
-    void loadJobs();
+    void loadJobs(preselectedJobId);
     void resumeApi.getUserResumes({ excludeUploaded: true }).then((response) => {
       if (response.code !== 200) throw new Error(response.message);
       setResumes(response.data);
@@ -526,7 +529,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
               <button onClick={() => setWorkspaceTab('match')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'match' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>ATS 与岗位匹配</button>
             </nav>}
             {!embedded && (confirmedProfileId
-              ? <Link className="tool-button mb-4" to={{ pathname: '/interviews', search: new URLSearchParams({ jobId: selected.id, jobProfileId: confirmedProfileId, ...(selectedResumeId ? { resumeId: selectedResumeId } : {}) }).toString() }}>准备岗位面试</Link>
+              ? <div className="mb-4 flex flex-wrap gap-2"><Link className="tool-button" to={{ pathname: '/workbench', search: new URLSearchParams({ jobId: selected.id, jobProfileId: confirmedProfileId, ...(selectedResumeId ? { resume: selectedResumeId } : {}) }).toString() }}>在 Chat 中处理</Link><Link className="tool-button" to={{ pathname: '/interviews', search: new URLSearchParams({ jobId: selected.id, jobProfileId: confirmedProfileId, ...(selectedResumeId ? { resumeId: selectedResumeId } : {}) }).toString() }}>准备岗位面试</Link></div>
               : <p className="mb-4 text-sm text-muted">确认岗位画像后，可以发起定向面试。</p>)}
             {workspaceTab === 'match' ? (
               <div className="space-y-5">

@@ -25,13 +25,16 @@ export const deleteConversation = async (req: Request, res: Response) => {
 export const streamConversation = async (req: Request, res: Response) => {
   const emit = (type: string, data: object) => { if (!res.destroyed) res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); };
   try {
-    const input = z.object({ requestId: z.string().uuid(), text: z.string().trim().min(1).max(20000) }).strict().parse(req.body);
+    const input = z.object({
+      requestId: z.string().uuid(), text: z.string().trim().min(1).max(20000),
+      jobId: z.string().uuid().optional(), jobProfileId: z.string().uuid().optional(),
+    }).strict().refine((value) => Boolean(value.jobId) === Boolean(value.jobProfileId), '岗位和画像必须同时选择').parse(req.body);
     // Validate ownership before opening a successful event stream.
     await service.detail(owner(req), req.params.id);
     res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
     emit('started', {});
-    const content = await service.send(owner(req), req.params.id, input.requestId, input.text, (delta) => emit('delta', { delta }));
+    const content = await service.send(owner(req), req.params.id, input.requestId, input.text, (delta) => emit('delta', { delta }), input.jobId && input.jobProfileId ? { jobId: input.jobId, jobProfileId: input.jobProfileId } : undefined);
     emit('completed', { content });
     res.end();
   } catch (cause) {

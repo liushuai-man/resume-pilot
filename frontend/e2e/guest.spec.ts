@@ -158,19 +158,18 @@ test('workbench scopes a resume, adds tools, and never fabricates a guest analys
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-test('interview preparation stays inside the workbench and preserves the chat draft', async ({ page }) => {
+test('interview preparation has its own page and preserves the chat draft', async ({ page }) => {
   await enterGuest(page);
   await navigateFromSidebar(page, 'Chat');
   const input = page.getByRole('textbox', { name: '向 Agent 发送消息' });
   await input.fill('准备面试后继续这个话题');
-  await page.getByRole('button', { name: '开始面试', exact: true }).click();
-  await expect(page).toHaveURL('/workbench');
+  await page.getByRole('button', { name: '准备面试', exact: true }).click();
+  await expect(page).toHaveURL('/interviews');
+  await expect(page.getByRole('heading', { name: '面试记录' })).toBeVisible();
   await expect(page.getByRole('button', { name: '选择简历', exact: true })).toBeVisible();
   await expect(page.getByText('游客示例练习', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: '协作对话', exact: true }).click();
+  await navigateFromSidebar(page, 'Chat');
   await expect(input).toHaveValue('准备面试后继续这个话题');
-  await page.getByRole('button', { name: '返回面试', exact: true }).click();
-  await expect(page.getByRole('button', { name: '选择简历', exact: true })).toBeVisible();
 });
 
 test('signed-in workbench renders streamed replies and restores the conversation after reload', async ({ page }) => {

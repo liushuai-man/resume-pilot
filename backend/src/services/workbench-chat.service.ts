@@ -7,11 +7,12 @@ import type { AIChatRequest } from '../ai/types/chat.types';
 export const WORKBENCH_TYPES = ['workbench_general', 'workbench_resume'];
 const LEASE_MS = 5 * 60 * 1000;
 const fail = (message: string, statusCode = 404): never => { throw Object.assign(new Error(message), { statusCode }); };
-type MessageBody = { text: string; status: 'streaming' | 'done' | 'failed'; requestId: string; attempt?: string };
+type JobScope = { jobId: string; jobProfileId: string };
+type MessageBody = { text: string; status: 'streaming' | 'done' | 'failed'; requestId: string; attempt?: string; jobScope?: JobScope };
 const body = (message: any): MessageBody => message.content;
 const messageView = (message: any) => ({ id: message.id, role: message.role, content: body(message).text,
   status: body(message).status === 'streaming' && Date.now() - new Date(message.updated_at).getTime() > LEASE_MS ? 'failed' : body(message).status,
-  requestId: body(message).requestId });
+  requestId: body(message).requestId, ...(body(message).jobScope ? { jobScope: body(message).jobScope } : {}) });
 
 // Pair by request identity: database timestamps can tie within one transaction.
 function ordered(records: any[]): any[] {
@@ -60,7 +61,7 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
         await tx.aiMemory.deleteMany({ where: { user_id: userId, session_id: id } });
       });
     },
-    async send(userId: string, id: string, requestId: string, text: string, delta: (text: string) => void) {
+    async send(userId: string, id: string, requestId: string, text: string, delta: (text: string) => void, jobScope?: JobScope) {
       const attempt = randomUUID();
       const assistantId = createHash('sha256').update(`${id}:${requestId}:assistant`).digest('hex');
       const userMessageId = createHash('sha256').update(`${id}:${requestId}:user`).digest('hex');
@@ -70,19 +71,30 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
         const records = await tx.chatMessage.findMany({ where: { session_id: id, is_deleted: false }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
         const previous = records.find((m: any) => m.id === assistantId);
         const previousUser = records.find((m: any) => m.id === userMessageId);
-        if (previousUser && body(previousUser).text !== text) return fail('同一请求标识不能修改消息内容', 409);
+        if (previousUser) {
+          const prior = body(previousUser);
+          if (prior.text !== text || prior.jobScope?.jobId !== jobScope?.jobId || prior.jobScope?.jobProfileId !== jobScope?.jobProfileId) {
+            return fail('同一请求标识不能修改消息内容或岗位材料', 409);
+          }
+        }
         if (previous && body(previous).status === 'done') return { replay: body(previous).text };
+        const profile = jobScope ? await tx.jobProfile.findFirst({
+          where: { id: jobScope.jobProfileId, user_id: userId, status: 'confirmed', job_description_id: jobScope.jobId, job_description: { user_id: userId, is_deleted: false } },
+          include: { job_description: { select: { raw_text: true } } },
+        }) : null;
+        if (jobScope && !profile) return fail('岗位画像不可用或已更新，请重新选择', 409);
         if (records.some((m: any) => m.role === 'assistant' && body(m).status === 'streaming' && Date.now() - new Date(m.updated_at).getTime() < LEASE_MS)) return fail('当前会话仍在生成，请稍后刷新', 409);
         for (const m of records.filter((m: any) => m.role === 'assistant' && body(m).status === 'streaming')) {
           await tx.chatMessage.update({ where: { id: m.id }, data: { content: { ...body(m), status: 'failed' } } });
         }
-        if (!previousUser) await tx.chatMessage.create({ data: { id: userMessageId, session_id: id, role: 'user', content: { text, status: 'done', requestId } } });
+        if (!previousUser) await tx.chatMessage.create({ data: { id: userMessageId, session_id: id, role: 'user', content: { text, status: 'done', requestId, ...(jobScope ? { jobScope } : {}) } } });
         await tx.chatMessage.upsert({ where: { id: assistantId }, create: { id: assistantId, session_id: id, role: 'assistant', content: { text: '', status: 'streaming', requestId, attempt } }, update: { content: { text: '', status: 'streaming', requestId, attempt } } });
         await tx.chatSession.update({ where: { id }, data: { title: session.title === '新对话' ? text.slice(0, 40) : session.title, updated_at: new Date() } });
         const completed = new Set(records.filter((m: any) => m.role === 'assistant' && body(m).status === 'done').map((m: any) => body(m).requestId));
         const messages = ordered(records).filter((m: any) => completed.has(body(m).requestId)).slice(-20).map((m: any) => ({ role: m.role, content: body(m).text }));
         messages.push({ role: 'user', content: text });
-        return { request: { sessionId: id, userId, resumeId: session.resume_id || undefined, resumeContent: resume?.content, messages, skipMemoryWrite: true } as AIChatRequest };
+        return { request: { sessionId: id, userId, resumeId: session.resume_id || undefined, resumeContent: resume?.content, messages, skipMemoryWrite: true,
+          jobContext: profile ? { title: profile.job_title, version: profile.version, text: profile.job_description.raw_text.slice(0, 8000) } : undefined } as AIChatRequest };
       });
       if ('replay' in prepared) return prepared.replay as string;
       let content = '';

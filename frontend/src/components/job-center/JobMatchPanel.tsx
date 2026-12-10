@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { formatDateTime } from '@/utils/format';
 import type { JobMatchAnalysis } from '@/types/job';
 
-export default function JobMatchPanel({ result, resumeTitle, currentProfileId }: { result: JobMatchAnalysis | null; resumeTitle?: string; currentProfileId?: string }) {
+export default function JobMatchPanel({ result, resumeTitle, currentProfileId, onReview }: { result: JobMatchAnalysis | null; resumeTitle?: string; currentProfileId?: string; onReview?: (index: number) => void }) {
   if (!result) {
     return (
       <div className="flex min-h-[340px] flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 text-center">
@@ -31,7 +31,7 @@ export default function JobMatchPanel({ result, resumeTitle, currentProfileId }:
               {item.resumeEvidence && <blockquote className="mt-3 border-l-2 pl-3 text-sm text-gray-600">{item.resumeEvidence}</blockquote>}
               <p className="mt-3 text-sm text-gray-700">{item.reason}</p>
               {item.status === 'insufficient_evidence' && item.section && !stale
-                ? <Link to={`/resumes/${result.resumeId}/edit?section=${encodeURIComponent(item.section)}&itemId=${encodeURIComponent(item.itemId || '')}&field=${encodeURIComponent(item.field || '')}&matchJobId=${encodeURIComponent(result.jobDescriptionId)}&matchAnalysisId=${encodeURIComponent(result.id)}&matchRequirement=${index}`} className="mt-3 inline-flex text-xs font-medium text-violet-600">定位并优化</Link>
+                ? onReview ? <button type="button" className="mt-3 text-xs font-medium text-violet-600" onClick={() => onReview(index)}>审阅改动</button> : <Link to={`/resumes/${result.resumeId}/edit?section=${encodeURIComponent(item.section)}&itemId=${encodeURIComponent(item.itemId || '')}&field=${encodeURIComponent(item.field || '')}&matchJobId=${encodeURIComponent(result.jobDescriptionId)}&matchAnalysisId=${encodeURIComponent(result.id)}&matchRequirement=${index}`} className="mt-3 inline-flex text-xs font-medium text-violet-600">定位并优化</Link>
                 : item.section && <Link to={`/resumes/${result.resumeId}/edit?section=${encodeURIComponent(item.section)}&itemId=${encodeURIComponent(item.itemId || '')}&field=${encodeURIComponent(item.field || '')}`} className="mt-3 inline-flex text-xs font-medium text-blue-600">查看简历证据</Link>}
             </article>
           ))}

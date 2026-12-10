@@ -302,22 +302,22 @@ export const analyzeJobResumeAts = async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.id;
     if (!userId) return error(res, '未登录', 401);
-    const input = atsAnalysisSchema.safeParse(req.body);
+    const input = atsAnalysisSchema.safeParse({ resumeId: req.params.resumeId ?? req.body?.resumeId });
     if (!input.success) return badRequest(res, input.error.issues[0]?.message);
     const [job, resume] = await Promise.all([
-      prisma.jobDescription.findFirst({
+      req.params.id ? prisma.jobDescription.findFirst({
         where: { id: req.params.id, user_id: userId, is_deleted: false },
         select: { id: true },
-      }),
+      }) : null,
       prisma.resume.findFirst({
         where: { id: input.data.resumeId, user_id: userId, is_deleted: false },
         select: { id: true, title: true, content: true, updated_at: true },
       }),
     ]);
-    if (!job) return notFound(res, '目标岗位不存在');
+    if (req.params.id && !job) return notFound(res, '目标岗位不存在');
     if (!resume) return notFound(res, '简历不存在');
     return success(res, {
-      jobDescriptionId: job.id,
+      jobDescriptionId: job?.id ?? null,
       resumeId: resume.id,
       resumeTitle: resume.title,
       resumeUpdatedAt: resume.updated_at,
@@ -351,13 +351,14 @@ export const analyzeJobResumeMatch = async (req: AuthRequest, res: Response) => 
   try {
     const userId = req.user?.id;
     if (!userId) return error(res, '未登录', 401);
-    const input = atsAnalysisSchema.safeParse(req.body);
+    const input = atsAnalysisSchema.extend({ jobProfileId: z.string().uuid().optional() }).safeParse(req.body);
     if (!input.success) return badRequest(res, input.error.issues[0]?.message);
     const profile = await prisma.jobProfile.findFirst({
       where: { job_description_id: req.params.id, user_id: userId, status: 'confirmed', job_description: { is_deleted: false } },
       orderBy: { confirmed_at: 'desc' },
     });
     if (!profile) return badRequest(res, '请先确认当前岗位画像，再运行岗位匹配');
+    if (input.data.jobProfileId && input.data.jobProfileId !== profile.id) return error(res, '岗位画像已更新，请重新选择后再匹配', 409);
     const resume = await prisma.resume.findFirst({ where: { id: input.data.resumeId, user_id: userId, is_deleted: false } });
     if (!resume) return notFound(res, '简历不存在');
     const result = await evaluateJobMatch(userId, profile, resume.content);
@@ -448,7 +449,12 @@ export const applyJobMatchOptimization = async (req: AuthRequest, res: Response)
       try { content = applyContentQualitySuggestion(analysis.resume.content, matchRequirementIssue(requirement), input.data.suggestedText); }
       catch (cause: any) { throw Object.assign(cause, { statusCode: 409 }); }
       const version = await tx.resumeVersion.create({ data: { user_id: userId, resume_id: analysis.resume.id, title: analysis.resume.title, content: analysis.resume.content, source: 'job_match_optimization', change_summary: `${requirement.resumeFieldId}: ${requirement.requirementName}` } });
-      const resume = await tx.resume.update({ where: { id: analysis.resume.id }, data: { content: content as Prisma.InputJsonValue, updated_at: new Date() } });
+      const updated = await tx.resume.updateMany({
+        where: { id: analysis.resume_id, user_id: userId, is_deleted: false, updated_at: analysis.resume_updated_at },
+        data: { content: content as Prisma.InputJsonValue, updated_at: new Date(Math.max(Date.now(), analysis.resume_updated_at.getTime() + 1)) },
+      });
+      if (updated.count !== 1) throw Object.assign(new Error('简历内容已更新，请重新匹配后再应用'), { statusCode: 409 });
+      const resume = await tx.resume.findUniqueOrThrow({ where: { id: analysis.resume_id } });
       const action = await tx.resumeOptimizationAction.create({ data: optimizationActionData({ userId, resumeId: analysis.resume.id, versionId: version.id, source: 'job_match', targetId: `${analysis.id}:${requirement.requirementId}`, fieldId: requirement.resumeFieldId, originalText: requirement.resumeEvidence, finalText: input.data.suggestedText, reason: requirement.reason, evidence: requirement.jdEvidence, scoreBefore: analysis.score }) });
       return { versionId: version.id, actionId: action.id, resume, fieldId: requirement.resumeFieldId };
     });

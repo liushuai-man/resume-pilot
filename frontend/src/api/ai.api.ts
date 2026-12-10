@@ -26,7 +26,7 @@ export interface AIChatRequest {
   currentField?: string;
 }
 
-export interface ConversationMessage { id: string; role: 'user' | 'assistant'; content: string; status: 'done' | 'streaming' | 'failed'; requestId: string; }
+export interface ConversationMessage { id: string; role: 'user' | 'assistant'; content: string; status: 'done' | 'streaming' | 'failed'; requestId: string; jobScope?: { jobId: string; jobProfileId: string }; }
 export interface Conversation { id: string; title: string; resume_id: string | null; }
 export interface AIResponse {
   content: string;
@@ -53,7 +53,7 @@ export const aiApi = {
   },
 
   chatStream: async (
-    data: AIChatRequest | { requestId: string; text: string },
+    data: AIChatRequest | { requestId: string; text: string; jobId?: string; jobProfileId?: string },
     handlers: {
       onDelta: (delta: string) => void;
       onComplete?: (content: string) => void;

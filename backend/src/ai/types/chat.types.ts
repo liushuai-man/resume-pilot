@@ -8,6 +8,7 @@ export interface AIChatRequest {
   skipMemoryWrite?: boolean;
   messages: ChatMessage[];
   resumeContent?: any;
+  jobContext?: { title: string; version: number; text: string };
   currentField?: string;
   userId?: string;
   resumeId?: string;

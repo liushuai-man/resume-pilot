@@ -21,6 +21,12 @@ function fixture(invoke = async (_request: AIChatRequest, delta: (text: string) 
   const db: any = {
     $queryRawUnsafe: async () => [],
     resume: { findFirst: async ({ where }: any) => resumes.find((r) => matches(r, where)) },
+    jobProfile: { findFirst: async ({ where }: any) => {
+      assert.deepEqual(where.job_description, { user_id: where.user_id, is_deleted: false });
+      return matches({ id: 'profile-a', user_id: 'a', status: 'confirmed', job_description_id: 'job-a' }, { ...where, job_description: undefined })
+        ? { job_title: '前端开发', version: 2, job_description: { raw_text: '岗位职责' } }
+        : null;
+    } },
     chatSession: {
       findFirst: async ({ where }: any) => structuredClone(sessions.find((r) => matches(r, where))),
       create: async ({ data }: any) => { const row = { ...data, is_deleted: false }; sessions.push(row); return row; },
@@ -81,6 +87,21 @@ test('failed turn persists partial output and same request retries without dupli
   assert.equal(failed.status, 'failed'); assert.equal(failed.content, 'partial');
   assert.equal(await service.send('a', session.id, 'request', 'question', () => {}), 'recovered');
   assert.equal((await service.detail('a', session.id)).messages.length, 2);
+});
+
+test('job material is loaded from an owned confirmed profile and bound to the request', async () => {
+  const scope = { jobId: 'job-a', jobProfileId: 'profile-a' };
+  const { service } = fixture(async (request) => {
+    assert.deepEqual(request.jobContext, { title: '前端开发', version: 2, text: '岗位职责' });
+    return 'answer';
+  });
+  const session = await service.create('a');
+  const other = await service.create('b');
+  await assert.rejects(service.send('b', other.id, 'request', 'question', () => {}, scope), /不可用/);
+  await assert.rejects(service.send('a', session.id, 'request', 'question', () => {}, { ...scope, jobId: 'wrong-job' }), /不可用/);
+  assert.equal(await service.send('a', session.id, 'request', 'question', () => {}, scope), 'answer');
+  await assert.rejects(service.send('a', session.id, 'request', 'question', () => {}), /不能修改/);
+  assert.deepEqual((await service.detail('a', session.id)).messages[0].jobScope, scope);
 });
 
 test('overlap is rejected and deletion prevents an in-flight response from committing', async () => {

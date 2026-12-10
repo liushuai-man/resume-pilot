@@ -111,3 +111,88 @@ test('job reports stay scoped during resume switching and historical evidence re
   await expect(page.getByRole('button', { name: '选择目标岗位' })).toContainText('前端开发');
   await expect(page.getByRole('button', { name: '开始面试', exact: true })).toBeEnabled();
 });
+
+
+test('Chat confirms JD creation and runs structure checking through the business API', async ({ page }) => {
+  const date = '2026-01-01T00:00:00.000Z';
+  const resume = { id: 'resume-a', title: '测试简历', updated_at: date, content: {} };
+  const session = { id: '11111111-1111-4111-8111-111111111111', title: '测试会话' };
+  const jobs: Array<{ id: string; title: string; rawText: string }> = [];
+  const confirmed = { id: 'profile-ready', jobDescriptionId: 'job-ready', jobTitle: '已确认岗位', version: 1, status: 'confirmed' };
+  const readyJob = { id: 'job-ready', title: '已确认岗位', rawText: '岗位需要沟通', latestProfile: confirmed };
+  let applied = 0;
+  const match = () => ({
+    id: 'analysis', jobDescriptionId: readyJob.id, jobProfileId: confirmed.id, jobProfileVersion: 1,
+    resumeId: resume.id, resumeUpdatedAt: resume.updated_at, score: 82, dimensions: [], overallConfidence: 1,
+    modelName: 'fixture', promptVersion: 'v1', evaluatorVersion: 'v1', createdAt: date, stale: false,
+    requirements: [{ requirementId: 'communication', requirementName: '沟通', category: 'required_skill',
+      status: 'insufficient_evidence', confidence: 1, jdEvidence: '岗位需要沟通', section: 'projects' }],
+  });
+  await page.addInitScript(() => localStorage.setItem('user-storage', JSON.stringify({ state: {
+    user: { id: 'account-a', github_login: 'fixture' }, isLoggedIn: true, isGuest: false,
+  }, version: 0 })));
+  await page.route('**/api/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    if (path === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
+    if (path === '/api/resume') return ok([resume]);
+    if (path === '/api/ai/workbench/sessions') return ok([session]);
+    if (path === '/api/ai/workbench/sessions/' + session.id) return ok({ ...session, resumeId: resume.id, messages: [] });
+    if (path === '/api/jobs' && req.method() === 'POST') {
+      const job = { id: 'job-saved', ...req.postDataJSON() };
+      jobs.push(job);
+      return ok(job);
+    }
+    if (path === '/api/jobs') return ok([readyJob, ...jobs]);
+    if (path === '/api/jobs/job-ready/profiles') return ok([confirmed]);
+    if (path === '/api/jobs/job-ready/match/latest') return ok(match());
+    if (path === '/api/jobs/job-ready/match') {
+      expect(req.postDataJSON()).toMatchObject({ resumeId: resume.id });
+      return ok(match());
+    }
+    if (path === '/api/jobs/job-ready/match/optimize') return ok({
+      analysisId: 'analysis', requirementIndex: 0, fieldId: 'project-description', requirementName: '沟通',
+      jdEvidence: '岗位需要沟通', originalText: '维护后台', suggestedText: '与产品团队共同维护后台',
+      reason: '描述协作范围', usedUserFacts: [], mode: 'suggestion', suggestionToken: 'fixture',
+    });
+    if (path === '/api/jobs/job-ready/match/apply') {
+      expect(req.postDataJSON()).toMatchObject({ analysisId: 'analysis', requirementIndex: 0, suggestedText: '与产品团队共同维护后台' });
+      applied++;
+      resume.updated_at = '2026-01-02T00:00:00.000Z';
+      return ok({ resume, versionId: 'version', actionId: 'action' });
+    }
+    if (path.endsWith('/profiles')) return ok([]);
+    if (path === '/api/resume/resume-a/ats' && req.method() === 'POST') {
+      return ok({ resumeId: resume.id, resumeTitle: resume.title, resumeUpdatedAt: date, score: 71, maxScore: 100,
+        scorerVersion: 'fixture', analyzedAt: date, summary: { errors: 0, warnings: 0, suggestions: 0 },
+        dimensions: [], issues: [], limitations: [] });
+    }
+    return ok(null);
+  });
+  await page.goto('/workbench?resume=resume-a&chat=' + session.id);
+  const input = page.getByRole('textbox', { name: '向 Agent 发送消息' });
+  await input.fill('添加 JD');
+  await page.getByRole('button', { name: '发送消息' }).click();
+  const task = page.getByRole('region', { name: '添加 JD' });
+  await task.getByLabel('岗位名称').fill('真实保存路径测试');
+  await task.getByLabel('JD 原文').fill('负责前端平台的设计和维护，需要与跨职能团队共同推动需求交付和体验改进。');
+  expect(jobs).toHaveLength(0);
+  await task.getByRole('button', { name: '确认并保存 JD' }).click();
+  await expect(page.getByRole('textbox', { name: '选择目标岗位' })).toHaveValue('真实保存路径测试');
+  await page.getByRole('button', { name: '检查简历结构', exact: true }).click();
+  await page.getByRole('button', { name: '运行结构检查', exact: true }).click();
+  await expect(page.getByText('71', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: '前往岗位信息' }).click();
+  await expect(page.getByText('真实保存路径测试', { exact: true })).toBeVisible();
+  await page.goto('/workbench?resume=resume-a&chat=' + session.id + '&jobId=job-ready&jobProfileId=profile-ready');
+  await page.getByRole('button', { name: '岗位匹配', exact: true }).click();
+  await page.getByRole('button', { name: '运行岗位匹配', exact: true }).click();
+  await page.getByRole('button', { name: '审阅改动', exact: true }).click();
+  await page.getByRole('button', { name: '生成岗位定向建议' }).click();
+  await expect(page.getByRole('textbox', { name: '建议文本（可调整）' })).toHaveValue('与产品团队共同维护后台');
+  expect(applied).toBe(0);
+  await page.getByRole('button', { name: '应用建议', exact: true }).click();
+  await expect(page.getByText('已应用并创建快照', { exact: true })).toBeVisible();
+  expect(applied).toBe(1);
+});
