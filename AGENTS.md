@@ -30,6 +30,8 @@ local guides contain application-specific contracts.
   after its relevant checks pass, before starting the next independent change.
   Keep related implementation, tests, and documentation together, and avoid
   batching unrelated work at the end. Push only when explicitly authorized.
+- Use `type(scope): 中文说明` for Git commit subjects, with an English type
+  and scope and an ASCII colon. Write descriptions and commit bodies in Chinese.
 
 ## Sources of truth
 
