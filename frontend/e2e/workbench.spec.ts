@@ -245,3 +245,39 @@ test('interview recovery keeps the saved session after a transient failure', asy
   await expect(page.getByText('请介绍你的项目。', { exact: true })).toBeVisible();
   expect(restoreRequests).toBe(2);
 });
+
+test('切换简历不触发空保存，编辑后只提交当前简历及其版本', async ({ page }) => {
+  const user = { id: 'account-a', github_login: 'fixture' };
+  const version = '2026-01-01T00:00:00.000Z';
+  const writes: { path: string; version: string }[] = [];
+  await page.addInitScript(user => localStorage.setItem('user-storage', JSON.stringify({
+    state: { user, isLoggedIn: true, isGuest: false }, version: 0,
+  })), user);
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const id = path.split('/').pop();
+    if (req.method() === 'PUT') writes.push({ path, version: req.postDataJSON().expectedUpdatedAt });
+    const data = path === '/api/auth/me' ? user : path === '/api/resume' ? [] : {
+      id, title: '简历' + id, updated_at: version, user_id: user.id,
+      content: { basicInfo: { name: '测试' }, experience: [], education: [], skills: [], projects: [] },
+    };
+    await route.fulfill({ json: { code: 200, data } });
+  });
+  const title = page.getByPlaceholder('简历标题');
+  await page.goto('/resumes/A/edit');
+  await expect(title).toHaveValue('简历A');
+  const navigate = (path: string) => page.evaluate(path => {
+    history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+  await navigate('/resumes');
+  await expect(title).toHaveCount(0);
+  await navigate('/resumes/B/edit');
+  await expect(title).toHaveValue('简历B');
+  await page.waitForTimeout(2300);
+  expect(writes).toEqual([]);
+  await title.fill('修改后的简历B');
+  await title.press('Enter');
+  await expect.poll(() => writes).toEqual([{ path: '/api/resume/B', version }]);
+});

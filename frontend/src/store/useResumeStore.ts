@@ -33,8 +33,8 @@ interface ResumeState {
   updateContent: (content: Partial<ResumeContent>) => void;
   updateTitle: (title: string) => void;
   saveResume: (resumeId?: string, title?: string) => Promise<void>;
-  loadResume: (id: string) => Promise<void>;
-  loadTemplate: (templateId: string) => Promise<void>;
+  loadResume: (id: string, signal?: AbortSignal) => Promise<void>;
+  loadTemplate: (templateId: string, signal?: AbortSignal) => Promise<void>;
   createResume: (title: string) => Promise<void>;
   reset: () => void;
   updateFormatConfig: (config: Partial<ResumeState['formatConfig']>) => void;
@@ -128,6 +128,7 @@ export const useResumeStore = create<ResumeState>()(
         try {
           const response = await resumeApi.updateResume(targetId, {
             title: currentTitle,
+            expectedUpdatedAt: resume?.id === targetId ? resume.updated_at : undefined,
             content,
           });
           if (response.code === 200) {
@@ -148,10 +149,11 @@ export const useResumeStore = create<ResumeState>()(
         }
       },
 
-      loadResume: async (id) => {
+      loadResume: async (id, signal) => {
         set({ isSaving: true });
         try {
           const response = await resumeApi.getResumeById(id);
+          if (signal?.aborted) return;
           if (response.code === 200 && response.data) {
             set({
               resume: response.data,
@@ -161,22 +163,23 @@ export const useResumeStore = create<ResumeState>()(
             });
 
             if (response.data.template_id) {
-              await get().loadTemplate(response.data.template_id);
+              await get().loadTemplate(response.data.template_id, signal);
             }
           } else {
             notification.error(response.message || '加载简历失败');
           }
         } catch (error) {
-          console.error('加载简历失败:', error);
+          if (signal?.aborted) return;
           notification.error('加载失败，请稍后重试');
         } finally {
-          set({ isSaving: false });
+          if (!signal?.aborted) set({ isSaving: false });
         }
       },
 
-      loadTemplate: async (templateId) => {
+      loadTemplate: async (templateId, signal) => {
         try {
           const response = await resumeApi.getTemplateById(templateId);
+          if (signal?.aborted) return;
           if (response.code === 200 && response.data) {
             const template = response.data;
             const styleConfig = template.style_config || defaultTemplateStyle;

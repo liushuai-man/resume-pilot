@@ -13,30 +13,35 @@ import { downloadPdf } from '@/utils/downloadPdf';
 import { notification } from '@/components/common/Notification';
 import { useResumeStore } from '@/store/useResumeStore';
 import { useDocumentStore } from '@/store/useDocumentStore';
-import { contentToDocument, documentToContent } from '@/utils/resume-migration';
+import { contentToDocument } from '@/utils/resume-migration';
 import { resumeApi } from '@/api/home.api';
+import { guestWorkspace } from '@/services/guest-workspace';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import type { Resume } from '@/types/resume';
 import { useUserStore } from '@/store/useUserStore';
 
 export default function ResumeEditorPage() {
   const { id: resumeId } = useParams<{ id: string }>();
+  const owner = useUserStore((state) => state.isGuest ? 'guest' : state.user?.id);
+  return <EditorSession key={owner + ':' + resumeId} resumeId={resumeId || ''} />;
+}
+
+function EditorSession({ resumeId }: { resumeId: string }) {
   const isGuest = useUserStore((state) => state.isGuest);
   const [searchParams] = useSearchParams();
-  const { resume, template, loadResume, initStore, loadTemplate } =
+  const { resume, template, loadResume, initStore } =
     useResumeStore();
   const {
     document,
     loadDocument,
     isSaving,
     lastSaved,
-    setSaving,
     setLastSaved,
     setActiveSection,
     updateTitle,
     reset,
   } = useDocumentStore();
-  const [manualSaving, setManualSaving] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [showTemplateSettings, setShowTemplateSettings] = useState(false);
   const [editorModalOpen, setEditorModalOpen] = useState(false);
   const optimizationAnalysisId = searchParams.get('analysisId');
@@ -48,39 +53,42 @@ export default function ResumeEditorPage() {
   const showMatchOptimization = Boolean(matchJobId && matchAnalysisId) && Number.isInteger(matchRequirementIndex) && matchRequirementIndex >= 0;
   const atsIssueId = searchParams.get('atsIssue');
 
-  const { saveNow } = useAutoSave(resumeId || '');
+  const { saveNow, markSaved } = useAutoSave(resumeId);
 
   useEffect(() => {
-    if (isGuest && resumeId?.startsWith('guest-')) {
-      initStore();
-      if (!useDocumentStore.getState().document) {
-        const guestDocument = useDocumentStore.getState().createEmptyDocument('我的简历');
-        guestDocument.id = resumeId;
-        loadDocument(guestDocument);
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function open() {
+      const local = useDocumentStore.getState().document;
+      if (isGuest && !resumeId.startsWith('guest-')) return setStatus('failed');
+      if (isGuest && local?.id === resumeId) {
+        setStatus('ready');
+        return;
       }
-      return;
-    }
-    if (resumeId) {
-      localStorage.removeItem('resume-storage');
-      localStorage.removeItem('document-storage');
       reset();
+      useResumeStore.getState().reset();
+      initStore();
+      if (isGuest) {
+        const draft = (await guestWorkspace.listResumes()).find(item => item.id === resumeId);
+        if (signal.aborted) return;
+        if (draft) useResumeStore.getState().setResume(draft);
+      } else {
+        await loadResume(resumeId, signal);
+      }
+      if (signal.aborted) return;
+      const { resume: current, template: currentTemplate } = useResumeStore.getState();
+      if (!current || current.id !== resumeId) return setStatus('failed');
+      const doc = contentToDocument(current.content, currentTemplate?.style_config || null,
+        currentTemplate?.style_config?.layout || current.template_id || 'classic');
+      doc.id = current.id;
+      doc.title = current.title;
+      markSaved(doc, current.updated_at);
+      loadDocument(doc);
+      setStatus('ready');
     }
-
-    initStore();
-
-    if (resumeId) {
-      loadResume(resumeId)
-        .then(async () => {
-          const currentResume = useResumeStore.getState().resume;
-          if (currentResume?.template_id) {
-            await loadTemplate(currentResume.template_id);
-          }
-        })
-        .catch((error) => {
-          console.error('简历加载失败:', error);
-        });
-    }
-  }, [resumeId, loadResume, initStore, loadTemplate, reset, isGuest, loadDocument]);
+    void open().catch(() => { if (!signal.aborted) setStatus('failed'); });
+    return () => controller.abort();
+  }, [resumeId, loadResume, initStore, reset, isGuest, loadDocument, markSaved]);
 
   useEffect(() => {
     if (!isGuest || !document) return;
@@ -94,19 +102,6 @@ export default function ResumeEditorPage() {
     window.addEventListener('beforeunload', warnAboutLocalDraft);
     return () => window.removeEventListener('beforeunload', warnAboutLocalDraft);
   }, [isGuest, document, isSaving, lastSaved]);
-
-  useEffect(() => {
-    if (resume && !document) {
-      const doc = contentToDocument(
-        resume.content,
-        template?.style_config || null,
-        template?.style_config?.layout || resume.template_id || 'classic'
-      );
-      doc.id = resume.id;
-      doc.title = resume.title;
-      loadDocument(doc);
-    }
-  }, [resume, template, document, loadDocument]);
 
   useEffect(() => {
     const requestedSection = searchParams.get('section');
@@ -129,40 +124,10 @@ export default function ResumeEditorPage() {
   };
 
   const handleSave = async () => {
-    if (!resumeId || !document) return;
-    if (manualSaving || isSaving) return;
-
-    if (isGuest) {
-      setManualSaving(true);
-      try {
-        if (await saveNow()) notification.info('草稿已缓存到当前浏览器，登录后才能云端保存');
-        else notification.error('本机缓存失败，请重试');
-      } finally {
-        setManualSaving(false);
-      }
-      return;
-    }
-
-    setManualSaving(true);
-    setSaving(true);
-    try {
-      const content = documentToContent(document);
-      const response = await resumeApi.updateResume(resumeId, {
-        title: document.title,
-        content: content as any,
-      });
-      if (response.code === 200) {
-        setLastSaved(new Date());
-        notification.success('简历保存成功');
-      } else {
-        notification.error(response.message || '保存失败');
-      }
-    } catch (error) {
-      console.error('保存简历失败:', error);
-      notification.error('保存失败，请稍后重试');
-    } finally {
-      setSaving(false);
-      setManualSaving(false);
+    if (isSaving) return;
+    if (await saveNow()) {
+      if (isGuest) notification.info('草稿已缓存到当前浏览器，登录后才能云端保存');
+      else notification.success('简历保存成功');
     }
   };
 
@@ -188,6 +153,7 @@ export default function ResumeEditorPage() {
   };
 
   const handleOptimizedResume = (updatedResume: Resume) => {
+    if (updatedResume.id !== resumeId || useDocumentStore.getState().document?.id !== resumeId) return;
     useResumeStore.getState().setResume(updatedResume);
     const updatedDocument = contentToDocument(
       updatedResume.content,
@@ -196,6 +162,7 @@ export default function ResumeEditorPage() {
     );
     updatedDocument.id = updatedResume.id;
     updatedDocument.title = updatedResume.title;
+    markSaved(updatedDocument, updatedResume.updated_at);
     loadDocument(updatedDocument);
     setLastSaved(new Date());
   };
@@ -212,6 +179,9 @@ export default function ResumeEditorPage() {
     if (hours < 24) return `${hours}小时前`;
     return lastSavedDate.toLocaleDateString();
   };
+
+  if (status === 'failed') return <p>简历加载失败，请返回列表重试。</p>;
+  if (status !== 'ready' || document?.id !== resumeId) return <p>正在加载简历…</p>;
 
   const leftPanelContent = (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

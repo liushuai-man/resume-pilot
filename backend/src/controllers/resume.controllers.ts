@@ -400,12 +400,20 @@ export const updateResume = async (req: Request, res: Response) => {
       return error(res, '无权操作', 403);
     }
 
+    const expected = req.body.expectedUpdatedAt;
+    if (expected !== undefined && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected)))) {
+      return error(res, '无效的简历版本', 400);
+    }
+    const version = expected ? new Date(expected) : existingResume.updated_at;
+    if (version.getTime() !== existingResume.updated_at.getTime()) {
+      return error(res.status(409), '简历已在别处更新，请刷新后重试', 409);
+    }
     const resume = await prisma.resume.update({
-      where: { id },
+      where: { id, user_id: userId, is_deleted: false, updated_at: version },
       data: {
         title,
         content,
-        updated_at: new Date(),
+        updated_at: new Date(Math.max(Date.now(), version.getTime() + 1)),
       },
     });
 
@@ -416,7 +424,8 @@ export const updateResume = async (req: Request, res: Response) => {
 
     return res.json({ code: 200, message: '更新成功', data: resume });
   } catch (err: any) {
-    console.error('更新简历失败:', err);
+    if (err?.code === 'P2025') return error(res.status(409), '简历已在别处更新，请刷新后重试', 409);
+    console.error('更新简历失败');
     return error(res, '更新失败');
   }
 };

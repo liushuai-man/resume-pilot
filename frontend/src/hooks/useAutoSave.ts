@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useEffect, useRef, useCallback } from 'react';
 import { useDocumentStore } from '@/store/useDocumentStore';
 import { documentToContent } from '@/utils/resume-migration';
@@ -5,18 +6,37 @@ import { resumeApi } from '@/api/home.api';
 import { useUserStore } from '@/store/useUserStore';
 import { guestWorkspace } from '@/services/guest-workspace';
 import { useResumeStore } from '@/store/useResumeStore';
+import { notification } from '@/components/common/Notification';
+
+type Document = NonNullable<ReturnType<typeof useDocumentStore.getState>['document']>;
 
 export function useAutoSave(resumeId: string) {
   const isGuest = useUserStore((state) => state.isGuest);
   const { document, isSaving, lastSaved, setSaving, setLastSaved } =
     useDocumentStore();
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastSavedDocRef = useRef<string>('');
+  const baseline = useRef<{ snapshot: string; version?: string } | null>(null);
+  const failed = useRef<Document | null>(null);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+
+  const markSaved = useCallback((doc: Document, version?: string) => {
+    failed.current = null;
+    baseline.current = { snapshot: JSON.stringify(doc), version };
+  }, []);
 
   const save = useCallback(async () => {
-    if (!document || isSaving) return false;
-    if (JSON.stringify(document) === lastSavedDocRef.current) return true;
-
+    const state = useDocumentStore.getState();
+    if (!active.current || !document || document.id !== resumeId ||
+        state.document !== document || state.isSaving) return false;
+    const previous = baseline.current;
+    if (!isGuest && !previous?.version) {
+      notification.error('缺少简历版本，请刷新后再保存');
+      return false;
+    }
+    if (JSON.stringify(document) === previous?.snapshot) return true;
     setSaving(true);
     try {
       if (isGuest) {
@@ -32,51 +52,40 @@ export function useAutoSave(resumeId: string) {
           updated_at: timestamp,
           is_deleted: false,
         });
-        lastSavedDocRef.current = JSON.stringify(document);
+        if (!active.current) return false;
+        markSaved(document);
         setLastSaved(new Date());
         return true;
       }
       const content = documentToContent(document);
-      await resumeApi.updateResume(document.id || resumeId, {
+      const response = await resumeApi.updateResume(resumeId, {
+        expectedUpdatedAt: previous?.version,
         title: document.title,
         content: content as any,
       });
-      lastSavedDocRef.current = JSON.stringify(document);
+      if (!active.current || previous !== baseline.current) return false;
+      if (response.code !== 200 || !response.data) throw new Error('SAVE_FAILED');
+      markSaved(document, response.data.updated_at);
+      useResumeStore.getState().setResume(response.data);
       setLastSaved(new Date());
       return true;
     } catch (err) {
-      console.error('自动保存失败:', err);
+      failed.current = document;
+      if (active.current) notification.error(isAxiosError(err) && err.response?.status === 409
+        ? '简历已在别处更新。请先复制本页修改，再刷新核对。'
+        : '保存失败，请稍后重试');
       return false;
     } finally {
-      setSaving(false);
+      if (active.current) setSaving(false);
     }
-  }, [document, resumeId, isSaving, isGuest, setSaving, setLastSaved]);
+  }, [document, resumeId, isGuest, setSaving, setLastSaved, markSaved]);
 
   useEffect(() => {
-    if (!document) return;
+    if (!document || isSaving || failed.current === document || document.id !== resumeId) return;
+    if (baseline.current?.snapshot === JSON.stringify(document)) return;
+    const timeout = setTimeout(() => { void save(); }, 2000);
+    return () => clearTimeout(timeout);
+  }, [document, resumeId, isSaving, save]);
 
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-
-    saveTimeoutRef.current = setTimeout(() => {
-      save();
-    }, 2000);
-
-    return () => {
-      if (saveTimeoutRef.current) {
-        clearTimeout(saveTimeoutRef.current);
-      }
-    };
-  }, [document, save]);
-
-  const saveNow = useCallback(async () => {
-    return await save();
-  }, [save]);
-
-  return {
-    isSaving,
-    lastSaved,
-    saveNow,
-  };
+  return { isSaving, lastSaved, saveNow: save, markSaved };
 }

@@ -54,7 +54,7 @@ export const resumeApi = {
 
   updateResume: async (
     id: string,
-    data: { title?: string; content?: Resume['content'] }
+    data: { title?: string; content?: Resume['content']; expectedUpdatedAt?: string }
   ): Promise<ApiResponse<Resume>> => {
     return await request.put(`/resume/${id}`, data);
   },
