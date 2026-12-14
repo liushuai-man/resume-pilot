@@ -664,7 +664,7 @@ resume-pilot
 ├── docker-compose.yml
 │
 ├── .gitignore
-├── .env.example
+├── config/env/.env.example
 └── README.md
 ```
 

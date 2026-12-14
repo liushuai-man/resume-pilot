@@ -6,7 +6,7 @@
 ## 首次部署
 
 1. 在 ECS 安装 Docker Engine 和 Docker Compose Plugin。
-2. 将 `.env.production.example` 复制为 `.env.production`，填写强随机密码、模型配置
+2. 将 `config/env/.env.production.example` 复制为 `.env.production`，填写强随机密码、模型配置
    加密密钥和 OAuth 配置。不要提交 `.env.production`。
 3. 如果宿主机的 80 端口已被其他服务占用，将 `APP_PORT` 改为其他端口，例如
    `APP_PORT=8081`，并在所有公网 URL 中包含该端口。

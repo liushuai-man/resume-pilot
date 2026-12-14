@@ -101,7 +101,7 @@ ResumePilot/
 pnpm run setup
 ```
 
-该命令分别安装前后端锁定依赖、生成 Prisma Client，并在不存在时从 `.env.example` 创建根目录 `.env`。已有配置不会被覆盖。登录前需配置 GitHub OAuth；模型仍由登录用户在模型管理中添加。
+该命令分别安装前后端锁定依赖、生成 Prisma Client，并在不存在时从 `config/env/.env.example` 创建根目录 `.env`。已有配置不会被覆盖。登录前需配置 GitHub OAuth；模型仍由登录用户在模型管理中添加。
 
 ### 2. 启动基础服务并迁移数据库
 

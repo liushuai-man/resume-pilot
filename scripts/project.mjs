@@ -59,7 +59,7 @@ try {
       if (existsSync(`${root}/backend/.env`) || existsSync(`${root}/frontend/.env`) || existsSync(`${root}/frontend/.env.local`)) {
         throw new Error('Legacy environment files found. Merge them into the root .env before running setup.');
       }
-      copyFileSync(`${root}/.env.example`, `${root}/.env`);
+      copyFileSync(`${root}/config/env/.env.example`, `${root}/.env`);
       console.log('Created root .env for local development; configure GitHub OAuth before login.');
     }
     for (const app of applications) await run(app, ['install', '--frozen-lockfile']);

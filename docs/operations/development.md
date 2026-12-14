@@ -16,10 +16,10 @@ pnpm dev
 ```
 
 初始化不会覆盖已有根目录 `.env`，也不会自动迁移或改写数据库。默认数据库密码仅供本机开发，切勿用于生产。若修改它，同时修改该文件的 `DATABASE_URL` 和 `LOCAL_POSTGRES_PASSWORD`。
-`JWT_SECRET` 与 OAuth 配置供后端使用；登录前填入 GitHub 应用的 ID、密钥和回调地址。AI 配置加密密钥按 `.env.production.example` 的格式配置；不把真实凭据放入版本库。
+`JWT_SECRET` 与 OAuth 配置供后端使用；登录前填入 GitHub 应用的 ID、密钥和回调地址。AI 配置加密密钥按 `config/env/.env.production.example` 的格式配置；不把真实凭据放入版本库。
 
 前端在 5173 运行，代理 `/api`、`/uploads` 到 3001；`VITE_API_BASE_URL` 留空使用同源 API。
-后端改端口时，在根目录 `.env` 配置 `DEV_API_TARGET`，示例见 `.env.example`。Vite 只将 `VITE_` 前缀变量暴露给前端应用，凭据不得使用该前缀。
+后端改端口时，在根目录 `.env` 配置 `DEV_API_TARGET`，示例见 `config/env/.env.example`。Vite 只将 `VITE_` 前缀变量暴露给前端应用，凭据不得使用该前缀。
 共享的开发 `.env` 省略 `NODE_ENV`，由应用命令决定运行模式，后端开发默认值为 `development`。
 Vite 使用严格端口，端口占用会明确失败。根 `pnpm dev` 在一个应用退出时停止另一个应用；Ctrl+C 结束整组进程。
 前端组件由 Vite 更新，后端导入的源码和根目录 `.env` 改动由 `tsx watch` 重启。依赖、生成客户端变化后重启开发进程；新增测试文件后重启测试监听。
@@ -64,14 +64,14 @@ HMR 测试在 4174 启动 Vite，更新并清理一个临时模块，确认页�
 
 ```bash
 pnpm test:services:up
-cp .env.test.example .env.test
+cp -n config/env/.env.test.example .env.test
 pnpm --dir backend prisma:deploy:test
 pnpm --dir backend build
 pnpm --dir backend test:integration
 pnpm test:services:down
 ```
 
-PowerShell 可用 `Copy-Item .env.test.example .env.test`。复制前确认目标不存在。测试迁移和集成测试都要求数据库名以 `_test` 结尾。外部注入的同名变量优先于文件配置，运行前确认调用环境。
+PowerShell 可用 `Copy-Item config/env/.env.test.example .env.test`。复制前确认目标不存在。测试迁移和集成测试都要求数据库名以 `_test` 结尾。外部注入的同名变量优先于文件配置，运行前确认调用环境。
 测试 Compose 使用独立项目名、15432/16379 本地端口、临时 PostgreSQL 存储，不触碰本地开发卷。
 测试只允许数据库名以 `_test` 结尾，写入随机 ID 的专属记录并清理它们。
 CI 对全新数据库执行两次 `migrate deploy`，随后检查认证、简历所有权隔离、软删除和编译后服务器启动。
