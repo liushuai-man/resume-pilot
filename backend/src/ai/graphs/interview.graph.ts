@@ -119,7 +119,7 @@ workflow.addNode('record_answer', async (state) => {
 workflow.addNode('generate_report', async (state) => {
   const existingEvaluations = state.session.evaluations;
   const evaluated = existingEvaluations.length
-    ? { evaluations: existingEvaluations, profile: existingEvaluations.reduce(
+    ? { modelCallCount: 0, evaluations: existingEvaluations, profile: existingEvaluations.reduce(
         (profile, evaluation) => supervisor.updateProfile(profile, evaluation),
         { skills: {}, overallLevel: 0 } as CandidateProfile
       ) }
@@ -139,7 +139,7 @@ workflow.addNode('generate_report', async (state) => {
     profile,
     state.session.rubricSnapshot
   );
-  return { report, session: { ...state.session, evaluations, profile, report } };
+  return { report, session: { ...state.session, evaluationCalls: evaluated.modelCallCount, evaluations, profile, report } };
 });
 
 workflow.addNode('complete_answer', async (state) => ({

@@ -312,7 +312,7 @@ export async function finishInterview(userId: string, sessionId: string) {
         modelVersion: evaluationModel?.model_name || 'unknown',
         promptVersion: 'interview-batch-evaluation-v1',
         rubricVersion: state.rubricSnapshot.version,
-        modelCallCount: checkpointValid ? 0 : 1,
+        modelCallCount: evaluatedState.evaluationCalls,
         reusedCheckpoint: checkpointValid,
         durationMs: Date.now() - reportStartedAt,
       },

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { StringOutputParser } from '@langchain/core/output_parsers';
+import { structuredOutput } from '../ai/providers/structured-output';
 import {
   createUserLLM,
   getUserModelClientConfig,
@@ -231,21 +231,22 @@ export async function evaluateResumeContent(
   const fields = extractResumeQualityFields(content);
   if (fields.length === 0) throw new Error('简历没有可评价的文本字段');
   const config = await getUserModelClientConfig(userId);
-  const llm = await createUserLLM(userId, {
-    temperature: 0.1,
-    maxTokens: 3500,
-    maxRetries: options?.maxRetries,
-    timeout: options?.timeout,
-    modelKwargs: {
-      response_format: { type: 'json_object' },
-      thinking_budget: 512,
-    },
-  });
-  const output = await llm
-    .pipe(new StringOutputParser())
-    .invoke(buildContentQualityPrompt(fields));
+  const prompt = buildContentQualityPrompt(fields);
+  const result = await structuredOutput(async attempt => {
+    const llm = await createUserLLM(userId, {
+      temperature: 0.1,
+      maxTokens: attempt ? 7000 : 3500,
+      maxRetries: options?.maxRetries,
+      timeout: options?.timeout,
+      modelKwargs: {
+        response_format: { type: 'json_object' },
+        thinking_budget: 512,
+      },
+    });
+    return llm.invoke(prompt);
+  }, output => parseContentQualityOutput(output, fields), options?.maxRetries !== 0);
   return {
-    ...parseContentQualityOutput(output, fields),
+    ...result,
     modelName: config.model_name,
   };
 }

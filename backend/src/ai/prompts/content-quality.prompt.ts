@@ -1,4 +1,4 @@
-export const CONTENT_QUALITY_PROMPT_VERSION = 'content-quality-v1';
+export const CONTENT_QUALITY_PROMPT_VERSION = 'content-quality-v2';
 export const CONTENT_QUALITY_EVALUATOR_VERSION = '1.1.0';
 
 export interface ResumeQualityField {
@@ -46,6 +46,8 @@ export const buildContentQualityPrompt = (fields: ResumeQualityField[]) => `
 6. 每个问题必须绑定一个真实 fieldId，evidence 必须是对应 content 的连续原文。
 7. confidence 在 0 到 1 之间。低置信度问题仍可输出，但不得使用确定性措辞。
 8. 不评价实体真实性，不得声称某学校或公司不存在。
+9. 各维度的 reason 必须填写具体理由。字段齐全、语句通顺不代表信息充分。若全文只有笼统自评和泛化职责，没有可识别的具体任务、方法或成果，信息价值和证据具体性均应接近零，夸大用语也应影响专业性。
+10. issues 每项只引用一个字段的一段连续文本。evidence 必须是非空字符串，禁止数组、对象、null 或拼接多段。没有可定位的原文时只在维度理由中说明。severity 仅可取 error、warning、suggestion，避免重复报告同一问题。
 
 <resume_fields>
 ${JSON.stringify(fields)}

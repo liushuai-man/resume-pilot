@@ -1,5 +1,4 @@
-import { RunnableSequence } from '@langchain/core/runnables';
-import { StringOutputParser } from '@langchain/core/output_parsers';
+import { structuredOutput } from '../../providers/structured-output';
 import { createUserLLM } from '../../providers/llm.provider';
 import { BATCH_EVALUATE_INTERVIEW_PROMPT } from '../../prompts/interview/evaluate.prompt';
 import { Question, Evaluation, Answer } from '../../types/interview.types';
@@ -17,29 +16,39 @@ export class EvaluationAgent {
   async evaluateBatch(
     questions: Question[], answers: Answer[], resumeText: string,
     targetPosition: string, rubricSnapshot: unknown, userId?: string
-  ): Promise<Evaluation[]> {
-    const llm = await createUserLLM(userId, { temperature: 0.2, maxTokens: 4000 });
-    const chain = RunnableSequence.from([BATCH_EVALUATE_INTERVIEW_PROMPT, llm, new StringOutputParser()]);
+  ): Promise<{ evaluations: Evaluation[]; modelCallCount: number }> {
     const transcript = questions.map((question) => ({
       questionId: question.id, question: question.content, type: question.type,
       dimensionKeys: question.dimensionKeys,
       answer: answers.find((item) => item.questionId === question.id)?.content ?? null,
     }));
-    const result = await chain.invoke({ targetPosition, rubricSnapshot: JSON.stringify(rubricSnapshot),
-      resumeContent: resumeText.slice(0, 6000), transcript: JSON.stringify(transcript) });
-    const parsed = JSON.parse(cleanJson(result));
-    return validateBatchEvaluations(parsed.evaluations, transcript.filter((item) => item.answer !== null).map((item) => item.questionId));
+    const prompt = await BATCH_EVALUATE_INTERVIEW_PROMPT.format({
+      targetPosition, rubricSnapshot: JSON.stringify(rubricSnapshot),
+      resumeContent: resumeText.slice(0, 6000), transcript: JSON.stringify(transcript),
+    });
+    const expected = transcript.filter(item => item.answer !== null).map(item => item.questionId);
+    const skipped = questions.filter(q => q.isIntroduction && answers.some(
+      a => a.questionId === q.id && ['跳过', 'skip'].includes(a.content.trim().toLowerCase())
+    )).map(q => q.id);
+    let modelCallCount = 0;
+    const evaluations = await structuredOutput(async attempt => {
+      const llm = await createUserLLM(userId, { temperature: 0.2, maxTokens: attempt ? 8000 : 4000 });
+      modelCallCount++;
+      return llm.invoke(prompt);
+    }, text => validateBatchEvaluations(JSON.parse(cleanJson(text)).evaluations, expected, skipped));
+    return { evaluations, modelCallCount };
   }
 }
 
-export function validateBatchEvaluations(input: unknown, expectedIds: string[]): Evaluation[] {
+export function validateBatchEvaluations(input: unknown, expectedIds: string[], skippedIntroIds: string[] = []): Evaluation[] {
   if (!Array.isArray(input)) throw new Error('BATCH_EVALUATION_INVALID');
   const seen = new Set<string>();
   const evaluations = input.map((item: any) => {
     if (!expectedIds.includes(item.questionId) || seen.has(item.questionId)) throw new Error('BATCH_EVALUATION_QUESTION_MISMATCH');
     seen.add(item.questionId);
-    const score = Number(item.score);
-    if (!Number.isInteger(score) || score < 0 || score > 10) throw new Error('BATCH_EVALUATION_SCORE_INVALID');
+    const score = item.score;
+    const minimum = skippedIntroIds.includes(item.questionId) ? 0 : 1;
+    if (!Number.isInteger(score) || score < minimum || score > 10) throw new Error('BATCH_EVALUATION_SCORE_INVALID');
     return { questionId: item.questionId, score, feedback: String(item.feedback || ''),
       knowledgeLevel: item.knowledgeLevel, strengths: Array.isArray(item.strengths) ? item.strengths.map(String) : [],
       weaknesses: Array.isArray(item.weaknesses) ? item.weaknesses.map(String) : [],
@@ -53,12 +62,13 @@ export function validateBatchEvaluations(input: unknown, expectedIds: string[]):
 
 const DIMENSION_KEYS = new Set(['technical_depth', 'project_articulation', 'communication', 'problem_solving']);
 function validateDimensionEvaluations(input: unknown): NonNullable<Evaluation['dimensionEvaluations']> {
-  if (!Array.isArray(input)) return [];
+  if (input == null) return [];
+  if (!Array.isArray(input)) throw new Error('BATCH_EVALUATION_DIMENSION_INVALID');
   const seen = new Set<string>();
   return input.map((item: any) => {
     const key = String(item?.key || '');
-    const score = Number(item?.score);
-    const rationale = String(item?.rationale || '').trim();
+    const score = item?.score;
+    const rationale = typeof item?.rationale === 'string' ? item.rationale.trim() : '';
     if (!DIMENSION_KEYS.has(key) || seen.has(key)) throw new Error('BATCH_EVALUATION_DIMENSION_INVALID');
     if (!Number.isInteger(score) || score < 1 || score > 10 || !rationale) throw new Error('BATCH_EVALUATION_DIMENSION_INVALID');
     seen.add(key);

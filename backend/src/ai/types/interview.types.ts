@@ -105,6 +105,7 @@ export interface LangGraphInterviewState {
   questions: Question[];
   answers: Answer[];
   evaluations: Evaluation[];
+  evaluationCalls?: number;
   currentQuestionIndex: number;
   isFinished: boolean;
   report?: any;

@@ -34,13 +34,13 @@ export class InterviewSupervisorAgent {
   async evaluateInterview(
     questions: Question[], answers: Answer[], resumeText: string,
     targetPosition: string, rubricSnapshot: unknown, userId?: string
-  ): Promise<{ evaluations: Evaluation[]; profile: CandidateProfile }> {
-    const evaluations = await this.evaluationAgent.evaluateBatch(
+  ): Promise<{ evaluations: Evaluation[]; modelCallCount: number; profile: CandidateProfile }> {
+    const { evaluations, modelCallCount } = await this.evaluationAgent.evaluateBatch(
       questions, answers, resumeText, targetPosition, rubricSnapshot, userId
     );
     let profile: CandidateProfile = { skills: {}, overallLevel: 0 };
     for (const evaluation of evaluations) profile = this.memoryAgent.updateProfile(profile, evaluation);
-    return { evaluations, profile };
+    return { evaluations, modelCallCount, profile };
   }
 
   updateProfile(profile: CandidateProfile, evaluation: Evaluation): CandidateProfile {
