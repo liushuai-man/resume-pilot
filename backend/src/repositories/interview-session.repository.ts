@@ -5,6 +5,10 @@ export async function loadInterviewState(
   userId: string,
   sessionId: string
 ): Promise<LangGraphInterviewState> {
+  return (await loadInterviewSnapshot(userId, sessionId)).state;
+}
+
+export async function loadInterviewSnapshot(userId: string, sessionId: string) {
   const session = await prisma.chatSession.findFirst({
     where: {
       id: sessionId,
@@ -41,7 +45,7 @@ export async function loadInterviewState(
         { key: 'project', label: '项目深度', weight: 0.3 },
       ],
     };
-    return state;
+    return { state, summary: session.summary as string };
   } catch {
     throw new Error('Interview session state is invalid');
   }
@@ -49,17 +53,13 @@ export async function loadInterviewState(
 
 export async function saveInterviewState(
   sessionId: string,
-  state: LangGraphInterviewState
-): Promise<void> {
-  await prisma.chatSession.update({
-    where: { id: sessionId },
+  state: LangGraphInterviewState,
+  expectedSummary: string | null = null
+): Promise<boolean> {
+  // Compare the original bytes, before legacy state normalization.
+  const result = await prisma.chatSession.updateMany({
+    where: { id: sessionId, session_type: 'interview', is_deleted: false, summary: expectedSummary },
     data: { summary: JSON.stringify(state) },
   });
-}
-
-export async function clearInterviewState(sessionId: string): Promise<void> {
-  await prisma.chatSession.update({
-    where: { id: sessionId },
-    data: { summary: null },
-  });
+  return result.count === 1;
 }

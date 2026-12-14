@@ -68,7 +68,9 @@ export const getNextQuestionHandler = async (req: Request, res: Response) => {
     const question = await generateInterviewNextQuestion(userId, sessionId);
     return success(res, { question });
   } catch (err) {
-    console.error('生成下一题失败:', err);
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') {
+      return error(res.status(409), '面试进度已更新，请刷新后核对', 409);
+    }
     return error(res, '生成下一题失败');
   }
 };
@@ -137,8 +139,10 @@ export const submitAnswerHandler = async (req: Request, res: Response) => {
 
     return success(res, result, '答案已提交');
   } catch (err) {
-    console.error('提交答案失败:', err);
-    if (err instanceof Error && err.message === 'INTERVIEW_QUESTION_UNAVAILABLE') return error(res, '当前问题不可用，请刷新会话', 409);
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') {
+      return error(res.status(409), '面试进度已更新，请刷新后核对', 409);
+    }
+    if (err instanceof Error && err.message === 'INTERVIEW_QUESTION_UNAVAILABLE') return error(res.status(409), '当前问题不可用，请刷新会话', 409);
     return error(res, '提交答案失败');
   }
 };

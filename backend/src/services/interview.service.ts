@@ -9,7 +9,7 @@ import { Question } from '../ai/types/interview.types';
 import type { Evaluation } from '../ai/types/interview.types';
 import type { InterviewPlanItem } from '../ai/types/interview.types';
 import {
-  clearInterviewState,
+  loadInterviewSnapshot,
   loadInterviewState,
   saveInterviewState,
 } from '../repositories/interview-session.repository';
@@ -139,7 +139,7 @@ export async function startInterview(
       interviewPlan,
     }
   );
-  await saveInterviewState(chatSession.id, session);
+  if (!await saveInterviewState(chatSession.id, session)) throw new Error('INTERVIEW_STATE_CONFLICT');
   return {
     sessionId: chatSession.id,
     firstQuestion,
@@ -165,10 +165,11 @@ export async function submitAnswer(
   answer: string,
   submissionId: string
 ) {
-  const state = await loadInterviewState(userId, sessionId);
+  const { state, summary } = await loadInterviewSnapshot(userId, sessionId);
   const existing = state.answers.find(
     (item) => item.submissionId === submissionId
   );
+  if (existing && existing.content.trim() !== answer.trim()) throw new Error('INTERVIEW_STATE_CONFLICT');
   if (existing)
     return {
       isFinished: state.isFinished,
@@ -178,7 +179,12 @@ export async function submitAnswer(
   const currentQuestion = state.questions[state.currentQuestionIndex];
   if (!currentQuestion) throw new Error('INTERVIEW_QUESTION_UNAVAILABLE');
   const result = await runAnswerGraph(state, answer, submissionId);
-  await saveInterviewState(sessionId, result.session);
+  if (!await saveInterviewState(sessionId, result.session, summary)) {
+    const latest = await loadInterviewState(userId, sessionId);
+    const replay = latest.answers.find(item => item.submissionId === submissionId);
+    if (!replay || replay.content.trim() !== answer.trim()) throw new Error('INTERVIEW_STATE_CONFLICT');
+    return { isFinished: latest.isFinished, questionId: replay.questionId, duplicate: true };
+  }
   return {
     isFinished: result.session.isFinished,
     questionId: currentQuestion.id,
@@ -190,24 +196,31 @@ export async function generateInterviewNextQuestion(
   userId: string,
   sessionId: string
 ) {
-  const state = await loadInterviewState(userId, sessionId);
+  const { state, summary } = await loadInterviewSnapshot(userId, sessionId);
   if (state.isFinished) return null;
   // 上次已生成并保存、但响应在网络中丢失时，直接返回同一题，避免重复调用模型。
   const existingQuestion = state.questions[state.currentQuestionIndex];
   if (existingQuestion) return existingQuestion;
   const result = await runNextQuestionGraph(state);
-  await saveInterviewState(sessionId, result.session);
+  if (!await saveInterviewState(sessionId, result.session, summary)) {
+    const latest = await loadInterviewState(userId, sessionId);
+    const saved = latest.questions[state.currentQuestionIndex];
+    if (!saved) throw new Error('INTERVIEW_STATE_CONFLICT');
+    return saved;
+  }
   return result.nextQuestion;
 }
 
 export async function finishInterview(userId: string, sessionId: string) {
   const reportStartedAt = Date.now();
-  const state = await loadInterviewState(userId, sessionId);
-  const inputHash = evaluationInputHash(state);
   let pending = await prisma.interviewResult.findFirst({
     where: { user_id: userId, session_id: sessionId, is_deleted: false },
   });
   if (pending?.status === 'completed') return pending;
+  const { state, summary } = await loadInterviewSnapshot(userId, sessionId);
+  const inputHash = evaluationInputHash(state);
+  const checkpointValid = pending?.evaluation_input_hash === inputHash &&
+    Array.isArray(pending.evaluation_checkpoint) && pending.evaluation_checkpoint.length > 0;
   pending = pending
     ? await prisma.interviewResult.update({
         where: { id: pending.id },
@@ -217,6 +230,7 @@ export async function finishInterview(userId: string, sessionId: string) {
           failed_node: null,
           current_node: 'transcript_validation',
           evaluation_input_hash: inputHash,
+          evaluation_checkpoint: checkpointValid ? undefined : [],
         },
       })
     : await prisma.interviewResult.create({
@@ -241,9 +255,6 @@ export async function finishInterview(userId: string, sessionId: string) {
     !Array.isArray(pending.pipeline_state)
       ? (pending.pipeline_state as Record<string, string>)
       : {};
-  const checkpointValid =
-    pending.evaluation_input_hash === inputHash &&
-    Array.isArray(pending.evaluation_checkpoint);
   const evaluationModel = await getDefaultModelConfig(userId);
   const pipelineState: Record<string, string> = checkpointValid
     ? { ...storedPipeline }
@@ -270,11 +281,11 @@ export async function finishInterview(userId: string, sessionId: string) {
           evaluations: pending.evaluation_checkpoint as unknown as Evaluation[],
           report: undefined,
         }
-      : state;
+      : { ...state, evaluations: [], report: undefined };
     const graphResult = await runReportGraph(checkpointState);
     const evaluatedState = graphResult.session;
     // 评价成功后先保存 checkpoint；后续汇总或发布失败时无需再次调用模型。
-    await saveInterviewState(sessionId, evaluatedState);
+    if (!await saveInterviewState(sessionId, evaluatedState, summary)) throw new Error('INTERVIEW_STATE_CONFLICT');
     await prisma.interviewResult.update({
       where: { id: pending.id },
       data: {
@@ -323,25 +334,35 @@ export async function finishInterview(userId: string, sessionId: string) {
 
     if (report && report.overallScore == null) report.overallScore = score;
 
-    const result = await prisma.interviewResult.update({
-      where: { id: pending.id },
-      data: {
-        score,
-        report,
-        status: 'completed',
-        error_message: null,
-        failed_node: null,
-        current_node: 'report_published',
-        pipeline_state: { ...pipelineState, report_publication: 'succeeded' },
-        completed_at: new Date(),
-      },
+    return await prisma.$transaction(async (tx: any) => {
+      const cleared = await tx.chatSession.updateMany({
+        where: { id: sessionId, user_id: userId, summary: JSON.stringify(evaluatedState) },
+        data: { summary: null },
+      });
+      if (cleared.count !== 1) throw new Error('INTERVIEW_STATE_CONFLICT');
+      return tx.interviewResult.update({
+        where: { id: pending.id },
+        data: {
+          score,
+          report,
+          status: 'completed',
+          error_message: null,
+          failed_node: null,
+          current_node: 'report_published',
+          pipeline_state: { ...pipelineState, report_publication: 'succeeded' },
+          completed_at: new Date(),
+        },
+      });
     });
-    await clearInterviewState(sessionId);
-    return result;
   } catch (error) {
-    const message = error instanceof Error ? error.message : '报告生成失败';
+    const message = error instanceof Error && /^[A-Z_]+$/.test(error.message)
+      ? error.message : '报告生成失败，请重试';
+    const published = await prisma.interviewResult.findFirst({
+      where: { user_id: userId, session_id: sessionId, status: 'completed', is_deleted: false },
+    });
+    if (published) return published;
     return prisma.interviewResult.update({
-      where: { id: pending.id },
+      where: { id: pending.id, status: 'generating' },
       data: {
         status: 'failed',
         error_message: message.slice(0, 500),
