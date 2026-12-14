@@ -39,13 +39,6 @@ async function assertChatSessionOwnership(sessionId: string, userId: string) {
 
 export const completeText = async (req: any, res: Response) => {
   try {
-    console.log('=== AI补全请求 ===');
-    console.log('使用用户默认模型');
-    console.log('请求体:', {
-      ...req.body,
-      text: req.body.text?.substring(0, 50) + '...',
-    });
-
     const { text, context, targetField }: AICompleteRequest = req.body;
     const userId = req.user?.id;
 
@@ -54,31 +47,16 @@ export const completeText = async (req: any, res: Response) => {
     }
 
     const result = await aiComplete({ text, context, targetField, userId });
-    console.log('AI补全成功:', result?.substring(0, 50) + '...');
 
     return success(res, { content: result }, '补全成功');
   } catch (err: any) {
-    console.error('=== AI补全失败 ===');
-    console.error('错误名称:', err.name);
-    console.error('错误消息:', err.message);
-    console.error('错误堆栈:', err.stack);
-    if (err.response) {
-      console.error('API响应状态:', err.response.status);
-      console.error('API响应数据:', err.response.data);
-    }
-    return error(res, `补全失败: ${err.message}`, 500);
+    console.error('AI补全失败');
+    return error(res, '补全失败，请稍后重试', 500);
   }
 };
 
 export const polishText = async (req: any, res: Response) => {
   try {
-    console.log('=== AI润色请求 ===');
-    console.log('使用用户默认模型');
-    console.log('请求体:', {
-      ...req.body,
-      text: req.body.text?.substring(0, 50) + '...',
-    });
-
     const { text, targetField, tone }: AIPolishRequest = req.body;
     const userId = req.user?.id;
 
@@ -87,28 +65,16 @@ export const polishText = async (req: any, res: Response) => {
     }
 
     const result = await aiPolish({ text, targetField, tone, userId });
-    console.log('AI润色成功:', result?.substring(0, 50) + '...');
 
     return success(res, { content: result }, '润色成功');
   } catch (err: any) {
-    console.error('=== AI润色失败 ===');
-    console.error('错误名称:', err.name);
-    console.error('错误消息:', err.message);
-    console.error('错误堆栈:', err.stack);
-    if (err.response) {
-      console.error('API响应状态:', err.response.status);
-      console.error('API响应数据:', err.response.data);
-    }
-    return error(res, `润色失败: ${err.message}`, 500);
+    console.error('AI润色失败');
+    return error(res, '润色失败，请稍后重试', 500);
   }
 };
 
 export const chat = async (req: Request, res: Response) => {
   try {
-    console.log('=== AI对话请求 ===');
-    console.log('使用用户默认模型');
-    console.log('消息数量:', req.body.messages?.length);
-
     const { messages, resumeContent, currentField, sessionId, userId, resumeId } = await legacyRequest(req);
 
     if (!messages || messages.length === 0) {
@@ -124,18 +90,10 @@ export const chat = async (req: Request, res: Response) => {
       resumeId,
       skipMemoryWrite: true,
     });
-    console.log('AI对话成功:', response?.substring(0, 50) + '...');
 
     return success(res, { content: response }, '对话成功');
   } catch (err: any) {
-    console.error('=== AI对话失败 ===');
-    console.error('错误名称:', err.name);
-    console.error('错误消息:', err.message);
-    console.error('错误堆栈:', err.stack);
-    if (err.response) {
-      console.error('API响应状态:', err.response.status);
-      console.error('API响应数据:', err.response.data);
-    }
+    console.error('AI对话失败');
     return res.status(err instanceof z.ZodError ? 400 : err.statusCode || 500).json({ code: err instanceof z.ZodError ? 400 : err.statusCode || 500, message: '对话请求失败', data: null });
   }
 };
@@ -169,11 +127,11 @@ export const chatStream = async (req: Request, res: Response) => {
     writeEvent('completed', { type: 'completed', content });
     res.end();
   } catch (err: any) {
-    console.error('=== AI流式对话失败 ===', err);
+    console.error('=== AI流式对话失败 ===');
     if (!res.headersSent) {
-      return error(res, `对话失败: ${err.message}`, 500);
+      return error(res, '对话失败，请稍后重试', 500);
     }
-    writeEvent('failed', { type: 'failed', message: err.message || 'AI 对话失败' });
+    writeEvent('failed', { type: 'failed', message: 'AI 对话失败' });
     res.end();
   }
 };
@@ -191,8 +149,8 @@ export const getChatSummary = async (req: Request, res: Response) => {
     const summary = await getSessionSummary(sessionId, userId);
     return success(res, { summary }, '获取摘要成功');
   } catch (err: any) {
-    console.error('获取对话摘要失败:', err);
-    return error(res, `获取摘要失败: ${err.message}`, 500);
+    console.error('获取对话摘要失败');
+    return error(res, '获取摘要失败，请稍后重试', 500);
   }
 };
 
@@ -209,37 +167,13 @@ export const clearChatSession = async (req: Request, res: Response) => {
     await workbenchChatService.remove(userId, sessionId);
     return success(res, null, '清除会话成功');
   } catch (err: any) {
-    console.error('清除会话失败:', err);
-    return error(res, `清除会话失败: ${err.message}`, 500);
+    console.error('清除会话失败');
+    return error(res, '清除会话失败，请稍后重试', 500);
   }
 };
 
 export const testAIConnection = async (req: Request, res: Response) => {
   try {
-    console.log('=== AI连接测试 ===');
-    console.log('原始配置:', aiConfig.originalProvider);
-    console.log('使用配置:', aiConfig.provider);
-    console.log('完整配置:', {
-      provider: aiConfig.provider,
-      model:
-        aiConfig.provider === 'mimo'
-          ? aiConfig.mimo.model
-          : aiConfig.provider === 'deepseek'
-            ? aiConfig.deepseek.model
-            : aiConfig.openai.model,
-      baseURL:
-        aiConfig.provider === 'mimo'
-          ? aiConfig.mimo.baseURL
-          : aiConfig.provider === 'deepseek'
-            ? 'https://api.deepseek.com'
-            : 'OpenAI 默认',
-      hasApiKey: !!(aiConfig.provider === 'mimo'
-        ? aiConfig.mimo.apiKey
-        : aiConfig.provider === 'deepseek'
-          ? aiConfig.deepseek.apiKey
-          : aiConfig.openai.apiKey),
-    });
-
     // 列出可能的 API 路径供参考
     const possiblePaths = [
       'https://token-plan-cn.xiaomimimo.com/v1',
@@ -262,8 +196,8 @@ export const testAIConnection = async (req: Request, res: Response) => {
       '测试成功'
     );
   } catch (err: any) {
-    console.error('AI连接测试失败:', err);
-    return error(res, `测试失败: ${err.message}`, 500);
+    console.error('AI连接测试失败');
+    return error(res, '测试失败，请稍后重试', 500);
   }
 };
 
@@ -286,8 +220,8 @@ export const polishSection = async (req: any, res: Response) => {
 
     return success(res, { result }, '润色成功');
   } catch (err: any) {
-    console.error('Section润色失败:', err);
-    return error(res, `润色失败: ${err.message}`, 500);
+    console.error('Section润色失败');
+    return error(res, '润色失败，请稍后重试', 500);
   }
 };
 
@@ -306,7 +240,7 @@ export const completeSection = async (req: any, res: Response) => {
 
     return success(res, { result }, '补全成功');
   } catch (err: any) {
-    console.error('Section补全失败:', err);
-    return error(res, `补全失败: ${err.message}`, 500);
+    console.error('Section补全失败');
+    return error(res, '补全失败，请稍后重试', 500);
   }
 };

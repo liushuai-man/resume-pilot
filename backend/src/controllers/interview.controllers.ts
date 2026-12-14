@@ -106,7 +106,7 @@ export const startInterviewHandler = async (req: Request, res: Response) => {
     );
     return success(res, result, '面试已开始');
   } catch (err) {
-    console.error('开始面试失败:', err);
+    console.error('开始面试失败');
     if (err instanceof Error && err.message === 'RESUME_NOT_FOUND') {
       return error(res, '所选简历不存在或已被删除', 404);
     }
@@ -158,7 +158,7 @@ export const finishInterviewHandler = async (req: Request, res: Response) => {
 
     return success(res, result, '面试已完成');
   } catch (err) {
-    console.error('完成面试失败:', err);
+    console.error('完成面试失败');
     return error(res, '完成面试失败');
   }
 };
@@ -177,7 +177,7 @@ export const getInterviewResultsHandler = async (
     const results = await getInterviewResults(userId);
     return success(res, results, '获取成功');
   } catch (err) {
-    console.error('获取面试结果失败:', err);
+    console.error('获取面试结果失败');
     return error(res, '获取面试结果失败');
   }
 };
@@ -202,7 +202,7 @@ export const getInterviewResultHandler = async (
 
     return success(res, result, '获取成功');
   } catch (err) {
-    console.error('获取面试结果失败:', err);
+    console.error('获取面试结果失败');
     return error(res, '获取面试结果失败');
   }
 };
@@ -227,7 +227,7 @@ export const deleteInterviewResultHandler = async (
 
     return success(res, null, '删除成功');
   } catch (err) {
-    console.error('删除面试结果失败:', err);
+    console.error('删除面试结果失败');
     return error(res, '删除面试结果失败');
   }
 };

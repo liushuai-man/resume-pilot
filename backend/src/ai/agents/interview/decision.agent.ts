@@ -94,7 +94,7 @@ export class InterviewDecisionAgent {
         dimensionKeys: [nextPlanItem?.dimensionKey || (parsed.type === 'project' ? 'project' : 'technical')],
       };
     } catch (error) {
-      console.error('InterviewDecisionAgent 生成下一题失败:', error);
+      console.error('InterviewDecisionAgent 生成下一题失败');
       return {
         id: `q-${Date.now()}-default`,
         content: '请谈谈你在工作中遇到的最大技术挑战以及你是如何解决的。',

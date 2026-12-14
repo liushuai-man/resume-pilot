@@ -79,7 +79,7 @@ export const analyzeResumeContentQuality = async (req: Request, res: Response) =
     });
     return res.status(201).json({ code: 200, message: '内容质量评价完成', data: contentAnalysisData(analysis, resume.updated_at) });
   } catch (cause: any) {
-    console.error('内容质量评价失败:', cause);
+    console.error('内容质量评价失败');
     const message = cause?.message?.includes('默认模型') || cause?.message?.includes('可评价')
       ? cause.message
       : '内容质量评价失败，请检查模型配置或稍后重试';
@@ -102,7 +102,7 @@ export const getLatestResumeContentQuality = async (req: Request, res: Response)
     });
     return success(res, analysis ? contentAnalysisData(analysis, resume.updated_at) : null);
   } catch (cause) {
-    console.error('获取内容质量评价失败:', cause);
+    console.error('获取内容质量评价失败');
     return error(res, '获取内容质量评价失败', 500);
   }
 };
@@ -125,7 +125,7 @@ export const optimizeResumeContentIssue = async (req: Request, res: Response) =>
     const suggestionToken = result.mode === 'suggestion' ? createSuggestionToken({ userId, resumeId: resume.id, source: 'content_quality', targetId: `${latest.id}:${input.data.issueIndex}`, fieldId: issue.fieldId, originalText: result.originalText, suggestedText: result.suggestedText, reason: result.reason, evidence: issue.evidence }) : undefined;
     return success(res, { analysisId: latest.id, issueIndex: input.data.issueIndex, fieldId: issue.fieldId, ...result, suggestionToken });
   } catch (cause) {
-    console.error('生成局部优化建议失败:', cause);
+    console.error('生成局部优化建议失败');
     return error(res, '生成局部优化建议失败，请稍后重试', 500);
   }
 };
@@ -178,7 +178,7 @@ export const applyResumeContentOptimization = async (req: Request, res: Response
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('应用局部优化建议失败:', cause);
+    console.error('应用局部优化建议失败');
     return error(res, cause?.message || '应用局部优化建议失败', cause?.statusCode || 500);
   }
 };
@@ -200,7 +200,7 @@ export const optimizeResumeAtsIssue = async (req: Request, res: Response) => {
     const result = await generateResumeOptimization(userId, atsContentIssue(issue, field), input.data.userFacts);
     const suggestionToken = result.mode === 'suggestion' ? createSuggestionToken({ userId, resumeId: resume.id, source: 'ats', targetId: issue.id, fieldId: field.fieldId, originalText: result.originalText, suggestedText: result.suggestedText, reason: result.reason, evidence: issue.message }) : undefined;
     return success(res, { issueId: issue.id, fieldId: field.fieldId, ...result, suggestionToken });
-  } catch (cause) { console.error('生成 ATS 优化建议失败:', cause); return error(res, '生成 ATS 优化建议失败，请稍后重试', 500); }
+  } catch (cause) { console.error('生成 ATS 优化建议失败'); return error(res, '生成 ATS 优化建议失败，请稍后重试', 500); }
 };
 
 export const applyResumeAtsOptimization = async (req: Request, res: Response) => {
@@ -227,7 +227,7 @@ export const applyResumeAtsOptimization = async (req: Request, res: Response) =>
       return { versionId: version.id, actionId: action.id, resume: updatedResume, fieldId: field.fieldId, previousScore: before.score, ats: after };
     });
     return success(res, result);
-  } catch (cause: any) { console.error('应用 ATS 优化建议失败:', cause); return error(res, cause?.message || '应用 ATS 优化建议失败', cause?.statusCode || 500); }
+  } catch (cause: any) { console.error('应用 ATS 优化建议失败'); return error(res, cause?.message || '应用 ATS 优化建议失败', cause?.statusCode || 500); }
 };
 
 export const restoreResumeVersion = async (req: Request, res: Response) => {
@@ -245,7 +245,7 @@ export const restoreResumeVersion = async (req: Request, res: Response) => {
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('恢复简历版本失败:', cause);
+    console.error('恢复简历版本失败');
     return error(res, cause?.message || '恢复简历版本失败', cause?.statusCode || 500);
   }
 };
@@ -269,7 +269,7 @@ export const getResumeOptimizationHistory = async (req: Request, res: Response) 
     const items = actions.slice(0, limit);
     return success(res, { items: items.map(optimizationActionDataView), nextCursor: hasMore ? items.at(-1)?.id ?? null : null });
   } catch (cause) {
-    console.error('获取优化历史失败:', cause);
+    console.error('获取优化历史失败');
     return error(res, '获取优化历史失败', 500);
   }
 };
@@ -299,7 +299,7 @@ export const revertResumeOptimizationAction = async (req: Request, res: Response
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('撤销优化失败:', cause);
+    console.error('撤销优化失败');
     return error(res, cause?.message || '撤销优化失败', cause?.statusCode || 500);
   }
 };
@@ -329,7 +329,7 @@ export const completeResumeOptimizationAction = async (req: Request, res: Respon
       return success(res, updated);
     }
     return error(res, '该优化记录无需异步回填', 400);
-  } catch (cause) { console.error('回填优化结果失败:', cause); return error(res, '回填优化结果失败', 500); }
+  } catch (cause) { console.error('回填优化结果失败'); return error(res, '回填优化结果失败', 500); }
 };
 
 export const rejectResumeOptimizationSuggestion = async (req: Request, res: Response) => {
@@ -342,7 +342,7 @@ export const rejectResumeOptimizationSuggestion = async (req: Request, res: Resp
     if (payload.userId !== userId || payload.resumeId !== req.params.id) return error(res, '建议凭证与当前用户或简历不匹配', 403);
     const action = await prisma.resumeOptimizationAction.create({ data: { user_id: userId, resume_id: payload.resumeId, source: payload.source, action_type: 'suggestion', target_id: payload.targetId, field_id: payload.fieldId, original_text: payload.originalText, final_text: payload.suggestedText, reason: payload.reason, evidence: payload.evidence, status: 'rejected' } });
     return success(res, { actionId: action.id });
-  } catch (cause) { console.error('拒绝优化建议失败:', cause); return error(res, '建议凭证无效或已过期', 400); }
+  } catch (cause) { console.error('拒绝优化建议失败'); return error(res, '建议凭证无效或已过期', 400); }
 };
 
 export const createResume = async (req: Request, res: Response) => {
@@ -373,7 +373,7 @@ export const createResume = async (req: Request, res: Response) => {
       .status(201)
       .json({ code: 200, message: '创建成功', data: resume });
   } catch (err: any) {
-    console.error('创建简历失败:', err);
+    console.error('创建简历失败');
     return error(res, '创建失败');
   }
 };
@@ -449,7 +449,7 @@ export const deleteResume = async (req: Request, res: Response) => {
 
     return res.json({ code: 200, message: '删除成功', data: null });
   } catch (err: any) {
-    console.error('删除简历失败:', err);
+    console.error('删除简历失败');
     return error(res, '删除失败');
   }
 };
@@ -521,7 +521,7 @@ export const exportResumePdf = async (req: Request, res: Response) => {
       await browser.close();
     }
   } catch (err) {
-    console.error('导出 PDF 失败:', err);
+    console.error('导出 PDF 失败');
     return error(res, '导出 PDF 失败');
   }
 };
@@ -563,7 +563,7 @@ export const getResumeById = async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    console.error('获取简历失败:', err);
+    console.error('获取简历失败');
     return error(res, '获取失败');
   }
 };
@@ -605,7 +605,7 @@ export const getUserResumes = async (req: Request, res: Response) => {
 
     return res.json({ code: 200, message: 'Success', data: result });
   } catch (err: any) {
-    console.error('获取简历列表失败:', err);
+    console.error('获取简历列表失败');
     return error(res, '获取失败');
   }
 };
@@ -617,7 +617,7 @@ export const getTemplates = async (req: Request, res: Response) => {
     );
     return res.json({ code: 200, message: 'Success', data: templates });
   } catch (err: any) {
-    console.error('获取模板列表失败:', err);
+    console.error('获取模板列表失败');
     return error(res, '获取失败');
   }
 };
@@ -652,7 +652,7 @@ export const getTemplateById = async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    console.error('获取模板失败:', err);
+    console.error('获取模板失败');
     return error(res, '获取失败');
   }
 };
@@ -667,7 +667,7 @@ async function generateResumeThumbnail(resumeId: string, content: any) {
 
     console.log(`缩略图已生成: ${thumbnailPath}`);
   } catch (error) {
-    console.error('生成缩略图失败:', error);
+    console.error('生成缩略图失败');
   }
 }
 

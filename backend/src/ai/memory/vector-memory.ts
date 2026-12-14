@@ -164,7 +164,7 @@ export class VectorMemoryManager {
         k
       );
     } catch (error) {
-      console.warn('Keyword memory retrieval unavailable:', error);
+      console.warn('Keyword memory retrieval unavailable');
       return { context: '', mode: 'none', count: 0 };
     }
   }
@@ -246,7 +246,7 @@ export class VectorMemoryManager {
       if (vectorResult.count > 0) return vectorResult;
       return await this.keywordMemory(userId, query, excludedHashes, k, sessionId, resumeId);
     } catch (error) {
-      console.warn('Vector memory retrieval failed; using keyword memory:', error);
+      console.warn('Vector memory retrieval failed; using keyword memory');
       return await this.keywordMemory(userId, query, excludedHashes, k, sessionId, resumeId);
     }
   }
@@ -274,7 +274,7 @@ export class VectorMemoryManager {
       }
     } catch (error) {
       // Text memory remains useful for keyword fallback even when embeddings fail.
-      console.warn('Unable to embed memory; saving text memory only:', error);
+      console.warn('Unable to embed memory; saving text memory only');
     }
 
     await prisma.$transaction(async (tx: any) => {

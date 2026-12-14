@@ -112,28 +112,16 @@ export const useResumeStore = create<ResumeState>()(
 
       saveResume: async (resumeId?: string, title?: string) => {
         const { resume, content, isSaving } = get();
-        console.log('saveResume 被调用:', {
-          resumeId,
-          title,
-          resume,
-          contentLength: JSON.stringify(content).length,
-        });
 
         if (isSaving) return;
 
         const targetId = resumeId || resume?.id;
         if (!targetId) {
-          console.warn('无法保存：没有简历数据', { resumeId, resume });
+          console.warn('无法保存：没有简历数据');
           return;
         }
 
         const currentTitle = title || resume?.title || '我的简历';
-
-        console.log('准备保存简历:', {
-          targetId,
-          currentTitle,
-          contentLength: JSON.stringify(content).length,
-        });
 
         set({ isSaving: true });
 
@@ -142,24 +130,18 @@ export const useResumeStore = create<ResumeState>()(
             title: currentTitle,
             content,
           });
-          console.log('API 响应:', response);
           if (response.code === 200) {
             set({
               resume: response.data,
               content: response.data.content,
               lastSaved: new Date(),
             });
-            setTimeout(() => {
-              const storage = localStorage.getItem('resume-storage');
-              console.log('保存后 localStorage:', storage);
-            }, 100);
             notification.success('简历保存成功');
-            console.log('简历保存成功:', response.data);
           } else {
             notification.error(response.message || '保存失败');
           }
         } catch (error) {
-          console.error('保存简历失败:', error);
+          console.error('保存简历失败');
           notification.error('保存失败，请稍后重试');
         } finally {
           set({ isSaving: false });
@@ -171,10 +153,6 @@ export const useResumeStore = create<ResumeState>()(
         try {
           const response = await resumeApi.getResumeById(id);
           if (response.code === 200 && response.data) {
-            console.log('准备设置状态:', {
-              resume: response.data,
-              content: response.data.content,
-            });
             set({
               resume: response.data,
               content: response.data.content,
@@ -209,10 +187,9 @@ export const useResumeStore = create<ResumeState>()(
               templateStyle: styleConfig,
               templateLayout: layout,
             });
-            console.log('模板加载成功:', { templateId, styleConfig, layout });
           }
         } catch (error) {
-          console.error('加载模板失败:', error);
+          console.error('加载模板失败');
         }
       },
 
@@ -241,7 +218,7 @@ export const useResumeStore = create<ResumeState>()(
             notification.error('创建失败');
           }
         } catch (error) {
-          console.error('创建简历失败:', error);
+          console.error('创建简历失败');
           notification.error('创建失败，请稍后重试');
         } finally {
           set({ isSaving: false });

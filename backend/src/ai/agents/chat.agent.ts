@@ -140,12 +140,12 @@ export class ChatAgent {
           resumeId
         )
         .catch((memoryError) => {
-          console.warn('Unable to save long-term conversation memory:', memoryError);
+          console.warn('Unable to save long-term conversation memory');
         });
 
       return response.trim();
     } catch (error) {
-      console.error('AI 对话失败:', error);
+      console.error('AI 对话失败');
       throw error;
     }
   }

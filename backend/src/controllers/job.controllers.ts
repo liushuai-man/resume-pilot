@@ -104,7 +104,7 @@ export const listJobs = async (req: AuthRequest, res: Response) => {
     });
     return success(res, jobs.map(jobData));
   } catch (cause) {
-    console.error('获取目标岗位失败:', cause);
+    console.error('获取目标岗位失败');
     return error(res, '获取目标岗位失败', 500);
   }
 };
@@ -126,7 +126,7 @@ export const createJob = async (req: AuthRequest, res: Response) => {
     });
     return created(res, jobData(job), 'JD 保存成功');
   } catch (cause) {
-    console.error('保存 JD 失败:', cause);
+    console.error('保存 JD 失败');
     return error(res, '保存 JD 失败', 500);
   }
 };
@@ -156,7 +156,7 @@ export const listJobProfiles = async (req: AuthRequest, res: Response) => {
     });
     return success(res, profiles.map(profileData));
   } catch (cause) {
-    console.error('获取岗位画像版本失败:', cause);
+    console.error('获取岗位画像版本失败');
     return error(res, '获取岗位画像版本失败', 500);
   }
 };
@@ -207,7 +207,7 @@ export const analyzeJob = async (req: AuthRequest, res: Response) => {
     });
     return created(res, profileData(profile), '岗位画像生成成功');
   } catch (cause: any) {
-    console.error('岗位画像生成失败:', cause);
+    console.error('岗位画像生成失败');
     const message = cause?.message?.includes('默认模型')
       ? cause.message
       : '岗位画像生成失败，请检查模型配置或稍后重试';
@@ -252,7 +252,7 @@ export const updateJobProfile = async (req: AuthRequest, res: Response) => {
     });
     return success(res, profileData(profile), '岗位画像已保存');
   } catch (cause) {
-    console.error('保存岗位画像失败:', cause);
+    console.error('保存岗位画像失败');
     return error(res, '保存岗位画像失败', 500);
   }
 };
@@ -324,7 +324,7 @@ export const analyzeJobResumeAts = async (req: AuthRequest, res: Response) => {
       ...analyzeResumeForAts(resume.content),
     }, 'ATS 基础分析完成');
   } catch (cause) {
-    console.error('ATS 基础分析失败:', cause);
+    console.error('ATS 基础分析失败');
     return error(res, 'ATS 基础分析失败', 500);
   }
 };
@@ -370,7 +370,7 @@ export const analyzeJobResumeMatch = async (req: AuthRequest, res: Response) => 
     }, include: { job_profile: true } });
     return success(res, matchData(analysis, resume.updated_at, profile.id), '岗位匹配完成');
   } catch (cause: any) {
-    console.error('岗位匹配失败:', cause);
+    console.error('岗位匹配失败');
     return error(res, cause?.message?.includes('默认模型') ? cause.message : '岗位匹配失败，请检查模型配置或稍后重试', 500);
   }
 };
@@ -399,7 +399,7 @@ const readJobResumeMatches = async (req: AuthRequest, res: Response, history: bo
       ...(index > 0 ? { stale: true } : {}),
     }));
     return success(res, history ? results : results[0] ?? null);
-  } catch (cause) { console.error('获取岗位匹配报告失败:', cause); return error(res, '获取岗位匹配报告失败', 500); }
+  } catch (cause) { console.error('获取岗位匹配报告失败'); return error(res, '获取岗位匹配报告失败', 500); }
 };
 
 export const getLatestJobResumeMatch = (req: AuthRequest, res: Response) => readJobResumeMatches(req, res, false);
@@ -426,7 +426,7 @@ export const optimizeJobMatchRequirement = async (req: AuthRequest, res: Respons
     const suggestionToken = result.mode === 'suggestion' ? createSuggestionToken({ userId, resumeId: analysis.resume_id, source: 'job_match', targetId: `${analysis.id}:${requirement.requirementId}`, fieldId: requirement.resumeFieldId, originalText: result.originalText, suggestedText: result.suggestedText, reason: result.reason, evidence: requirement.jdEvidence }) : undefined;
     return success(res, { analysisId: analysis.id, requirementIndex: input.data.requirementIndex, fieldId: requirement.resumeFieldId, requirementName: requirement.requirementName, jdEvidence: requirement.jdEvidence, ...result, suggestionToken });
   } catch (cause) {
-    console.error('生成岗位匹配优化建议失败:', cause);
+    console.error('生成岗位匹配优化建议失败');
     return error(res, '生成岗位匹配优化建议失败，请稍后重试', 500);
   }
 };
@@ -460,7 +460,7 @@ export const applyJobMatchOptimization = async (req: AuthRequest, res: Response)
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('应用岗位匹配优化建议失败:', cause);
+    console.error('应用岗位匹配优化建议失败');
     return error(res, cause?.message || '应用岗位匹配优化建议失败', cause?.statusCode || 500);
   }
 };

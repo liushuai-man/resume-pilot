@@ -25,7 +25,7 @@ export class ResumeAgent {
       });
       return result.trim();
     } catch (error) {
-      console.error('AI 补全失败:', error);
+      console.error('AI 补全失败');
       throw new Error('AI 补全服务暂时不可用，请稍后重试');
     }
   }
@@ -50,7 +50,7 @@ export class ResumeAgent {
       });
       return result.trim();
     } catch (error) {
-      console.error('AI 润色失败:', error);
+      console.error('AI 润色失败');
       throw new Error('AI 润色服务暂时不可用，请稍后重试');
     }
   }
