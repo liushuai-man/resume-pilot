@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Drawer, Tooltip } from '@mantine/core';
-import { FileText, LogIn, LogOut, Mail, Menu, PanelLeftClose, PanelLeftOpen, Settings, UserRound, X } from 'lucide-react';
+import Brand from '@/components/common/Brand';
+import { LogIn, LogOut, Mail, Menu, PanelLeftClose, PanelLeftOpen, Settings, UserRound, X } from 'lucide-react';
 import { primaryItems } from './navigation';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useUserStore } from '@/store/useUserStore';
@@ -22,7 +23,7 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
 
   const navigation = (compact: boolean) => <div className="flex h-full flex-col overflow-y-auto gap-1 p-3 md:gap-1.5 md:p-3.5">
     <div className={`mb-1 flex h-10 items-center ${compact ? 'justify-center' : 'justify-between px-1'}`}>
-      <Link to="/" aria-label="AI 简历助手展示页" className="flex min-w-0 items-center gap-2.5 text-ink"><FileText size={23} strokeWidth={1.7}/>{!compact && <span className="text-[15px] font-semibold tracking-tight">AI 简历助手</span>}</Link>
+      <Link to="/" aria-label="AI 简历助手展示页" className="flex min-w-0 items-center gap-2.5 text-ink"><Brand compact={compact}/></Link>
       {!compact && <button type="button" aria-label="收起导航" onClick={toggle} className="sidebar-toggle hidden rounded-md p-1.5 text-subtle hover:bg-surface-muted md:block"><PanelLeftClose size={17}/></button>}
     </div>
     {compact && <Tooltip label="展开导航" position="right"><button type="button" aria-label="展开导航" onClick={toggle} className="mb-3 flex h-9 items-center justify-center rounded-lg text-muted hover:bg-surface-muted"><PanelLeftOpen size={18}/></button></Tooltip>}
@@ -59,7 +60,7 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
     <aside aria-label="主导航" className={`hidden shrink-0 border-r border-border bg-canvas transition-[width] duration-200 motion-reduce:transition-none md:block ${collapsed ? 'w-[72px]' : 'w-[224px]'}`}>{navigation(collapsed)}</aside>
     <Drawer.Root opened={mobileOpen} onClose={() => setMobileOpen(false)} size={264} padding={0}><Drawer.Overlay/><Drawer.Content aria-label="主导航"><Drawer.Body><button aria-label="关闭导航" onClick={() => setMobileOpen(false)} className="absolute right-3 top-3 z-10 rounded-md p-2 text-muted"><X size={18}/></button><div className="h-dvh">{navigation(false)}</div></Drawer.Body></Drawer.Content></Drawer.Root>
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4 md:hidden"><button type="button" aria-label="打开导航" onClick={() => setMobileOpen(true)} className="rounded-md p-1.5 text-muted"><Menu size={20}/></button><span className="text-sm font-medium">AI 简历助手</span></div>
+      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4 md:hidden"><button type="button" aria-label="打开导航" onClick={() => setMobileOpen(true)} className="rounded-md p-1.5 text-muted"><Menu size={20}/></button><Brand/></div>
       <main id="app-content" className="relative min-h-0 flex-1 overflow-auto">{children}</main>
     </div>
   </div>;

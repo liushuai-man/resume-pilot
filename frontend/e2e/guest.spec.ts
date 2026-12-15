@@ -39,7 +39,9 @@ test('landing uses the same-origin API when no API base URL is configured', asyn
   const session = page.waitForRequest((request) => new URL(request.url()).pathname === '/api/auth/me');
   await page.goto('/');
   expect(new URL((await session).url()).origin).toBe(new URL(baseURL!).origin);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('求职证据');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('写好简历');
+  await page.getByRole('button', { name: '模拟面试', exact: true }).click();
+  await expect(page.getByText('你为什么决定删掉这两步？')).toBeVisible();
 });
 
 test('guest can create, cache, and reload a local resume without a cloud write', async ({ page }) => {
