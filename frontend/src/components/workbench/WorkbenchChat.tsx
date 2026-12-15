@@ -104,24 +104,25 @@ export default function WorkbenchChat({ resume, conversationId, onOpenTool, onTa
     } finally { if (abortRef.current === controller) { abortRef.current = null; setRunning(false); } }
   };
 
-  return <div className="flex h-full min-h-0 flex-col">
-    {isLoggedIn && <div className="flex items-center gap-3 border-b border-border px-5 py-2 text-xs">
+  const empty = messages.length === 0 && !taskPanel;
+  return <div className={`chat-layout flex h-full min-h-0 flex-col ${empty ? 'overflow-y-auto' : ''}`}>
+    {isLoggedIn && <div className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-2 text-xs">
       <select aria-label="会话历史" disabled={running || loading} value={sessionId || ''} className="min-w-0 flex-1 bg-surface text-ink" onChange={(event) => setParams((current) => { const next = new URLSearchParams(current); next.set('chat', event.target.value); return next; })}><option value="" disabled>{loading ? '正在加载会话…' : '新对话'}</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}</select>
       <CrudButton disabled={running || loading} onClick={() => setReload((value) => value + 1)}>刷新会话</CrudButton>
       {sessionId && <CrudButton disabled={running || loading} onClick={() => { if (!window.confirm('删除这段会话及其记忆？')) return; void aiApi.deleteConversation(sessionId).then(() => { setParams((current) => { const next = new URLSearchParams(current); next.delete('chat'); return next; }); setReload((value) => value + 1); }).catch((cause) => setError(getApiErrorMessage(cause, '删除失败'))); }}>删除</CrudButton>}
     </div>}
-    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 md:px-9" aria-label="Agent 对话">
-      {messages.length === 0 && !taskPanel ? <div className="mx-auto flex h-full min-h-[220px] max-w-2xl flex-col justify-center pb-8">
-        <span className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl border border-border text-ink"><MessageSquare size={21} strokeWidth={1.5}/></span>
-        <h1 className="text-[27px] font-semibold leading-snug tracking-tight sm:text-[32px]">{resume ? '一起打磨这份简历。' : '今天，想从哪里开始？'}</h1>
-        <p className="mt-3 max-w-md text-sm leading-7 text-muted">{resume ? '聊聊你的修改目标，或添加工具查看简历、岗位和评估。' : '聊聊求职准备与新的想法。选择一份简历，进入它的工作区。'}</p>
-        <div className="mt-7 flex flex-wrap gap-2"><button onClick={() => setInput(resume ? '帮我检查这份简历的表达，指出最值得改进的地方，不要新增事实。' : '帮我梳理下一阶段的求职准备计划。')} className="suggestion-chip"><MessageSquare size={14}/>{resume ? '检查简历表达' : '梳理求职计划'}</button><button onClick={() => onOpenTool('jd')} className="suggestion-chip"><FileSearch size={14}/>整理目标岗位</button></div>
-      </div> : <div className="mx-auto max-w-2xl space-y-8 md:space-y-9">{messages.map((message) => <article key={message.id} className="flex gap-3 md:gap-4"><span className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${message.role === 'assistant' ? 'bg-ink text-surface' : 'bg-surface-muted text-muted'}`}>{message.role === 'assistant' ? <MessageSquare size={15}/> : <UserRound size={15}/>}</span><div className="min-w-0 flex-1 text-sm leading-7"><p className="mb-1 text-xs font-medium text-muted">{message.role === 'user' ? '你' : 'Resume Pilot'}</p>{message.content ? <MarkdownContent content={message.content}/> : message.status === 'streaming' ? <span className="animate-pulse text-subtle">正在思考…</span> : null}{message.status === 'stopped' && <p className="mt-2 text-xs text-subtle">已停止接收，服务端可能继续生成，请刷新会话查看</p>}{message.status === 'failed' && <p className="mt-2 text-xs text-danger">这次回复未完成{message.id === messages[messages.length - 1]?.id && <button className="ml-3 underline" onClick={() => { const original = messages.find((item) => item.role === 'user' && item.requestId === message.requestId); if (original && message.requestId) { pending.current = { id: message.requestId, text: original.content, scope: jobScopeKey(original.jobScope) }; setInput(original.content); } }}>重试这条消息</button>}</p>}</div></article>)}</div>}
+    <div className={empty ? 'mt-auto shrink-0 pb-7 pt-8' : 'min-h-0 flex-1 overflow-y-auto py-8'} aria-label="Agent 对话">
+      {empty ? <div className="chat-column flex flex-col items-center text-center">
+        <span className="mb-5 flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand"><MessageSquare size={21} strokeWidth={1.5}/></span>
+        <h1 className="text-[clamp(24px,3cqi,40px)] font-semibold leading-snug tracking-tight">{resume ? '一起打磨这份简历。' : '今天，想从哪里开始？'}</h1>
+        <p className="mt-3 text-sm leading-7 text-muted 2xl:text-base">{resume ? '聊聊你的修改目标，或添加工具查看简历、岗位和评估。' : '聊聊求职准备与新的想法。选择一份简历，进入它的工作区。'}</p>
+        <div className="mt-6 flex flex-wrap justify-center gap-2"><button onClick={() => setInput(resume ? '帮我检查这份简历的表达，指出最值得改进的地方，不要新增事实。' : '帮我梳理下一阶段的求职准备计划。')} className="suggestion-chip"><MessageSquare size={14}/>{resume ? '检查简历表达' : '梳理求职计划'}</button><button onClick={() => onOpenTool('jd')} className="suggestion-chip"><FileSearch size={14}/>整理目标岗位</button></div>
+      </div> : <div className="chat-column space-y-8 [overflow-wrap:anywhere] md:space-y-9">{messages.map((message) => <article key={message.id} className="flex gap-3 md:gap-4"><span className={`mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${message.role === 'assistant' ? 'bg-ink text-surface' : 'bg-surface-muted text-muted'}`}>{message.role === 'assistant' ? <MessageSquare size={15}/> : <UserRound size={15}/>}</span><div className="min-w-0 flex-1 text-sm leading-7"><p className="mb-1 text-xs font-medium text-muted">{message.role === 'user' ? '你' : 'AI 简历助手'}</p>{message.content ? <MarkdownContent content={message.content}/> : message.status === 'streaming' ? <span className="animate-pulse text-subtle">正在思考…</span> : null}{message.status === 'stopped' && <p className="mt-2 text-xs text-subtle">已停止接收，服务端可能继续生成，请刷新会话查看</p>}{message.status === 'failed' && <p className="mt-2 text-xs text-danger">这次回复未完成{message.id === messages[messages.length - 1]?.id && <button className="ml-3 underline" onClick={() => { const original = messages.find((item) => item.role === 'user' && item.requestId === message.requestId); if (original && message.requestId) { pending.current = { id: message.requestId, text: original.content, scope: jobScopeKey(original.jobScope) }; setInput(original.content); } }}>重试这条消息</button>}</p>}</div></article>)}</div>}
       {taskPanel}
-      <div ref={bottomRef}/>
+      {!empty && <div ref={bottomRef}/>}
     </div>
-    <div className="mx-auto w-full max-w-[800px] shrink-0 px-4 pb-4 sm:px-7 sm:pb-6 md:px-8 md:pb-7">
-      <div className="mb-2 flex flex-wrap gap-2">
+    <div className={`chat-column shrink-0 pb-5 sm:pb-8 ${empty ? 'mb-auto' : ''}`}>
+      <div className={`mb-3 flex flex-wrap gap-2 ${empty ? 'justify-center' : ''}`}>
         <button type="button" className="suggestion-chip" onClick={() => onTask('jd')}>添加 JD</button>
         <button type="button" className="suggestion-chip" onClick={() => onTask('ats')}>检查简历结构</button>
         <button type="button" className="suggestion-chip" onClick={() => onTask('match')}>岗位匹配</button>

@@ -258,3 +258,18 @@ test('appearance follows system changes until explicitly overridden', async ({ p
   await expect(field).toHaveCSS('background-color', 'rgb(68, 71, 72)');
   await expect(field).toHaveCSS('color', 'rgb(239, 239, 236)');
 });
+
+test('Chat keeps the welcome and composer together on large displays and phones', async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 2560, height: 1440 });
+  await enterGuest(page);
+  await navigateFromSidebar(page, 'Chat');
+  const heading = page.getByRole('heading', { name: '今天，想从哪里开始？' });
+  const composer = page.getByRole('textbox', { name: '向 Agent 发送消息' });
+  await expect(heading).toBeVisible();
+  await expect(composer).toBeInViewport();
+  const title = (await heading.boundingBox())!;
+  const input = (await composer.boundingBox())!;
+  expect(Math.abs(title.x + title.width / 2 - input.x - input.width / 2)).toBeLessThan(3);
+  expect(input.y - title.y).toBeLessThan(360);
+  if (!isMobile) expect(input.width).toBeGreaterThan(800);
+});
