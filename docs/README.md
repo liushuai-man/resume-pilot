@@ -18,9 +18,9 @@
 
 当前 3.0 集中发布门禁见 [3.0 验收清单](./testing/v3-acceptance-checklist.md)。3.0 尚未完成验收前，V2.0 文档仍是已实现行为的事实来源；3.0 文档描述目标状态和实施约束。
 
-2026-12-10 起，本轮方向以 [3.0 产品范围](./product/v3-product-spec.md) 和 [模块边界决策](./decisions/ADR-003-product-module-boundaries.md) 为准。侧栏顺序为我的简历、模拟面试、岗位信息、Chat；Chat 集成业务能力，模拟面试独立管理场次。现状与字段见 [模块核对](./testing/v3-module-alignment-review.md)。
+2026-12-10 起，本轮方向以 [3.0 产品范围](./product/v3-product-spec.md) 和 [模块边界决策](./decisions/ADR-003-product-module-boundaries.md) 为准。当前应用侧栏依次为我的简历、Chat、模拟面试、岗位信息，与早期文档顺序有差异。Chat 集成业务能力，模拟面试独立管理场次。现状与字段见 [模块核对](./testing/v3-module-alignment-review.md)。
 
-[单文件原型快照](./design/prototypes/resume-pilot-prototype-v2-refined.html) 可离线打开，原样保留评审时的顺序（我的简历、Chat、模拟面试、岗位信息）。实施以上述产品决定为准，原型的固定 AI 内容和临时数据为演示。
+[当前离线原型](../resume-pilot-prototype-v2-refined.html) 用于演示界面和交互。[历史评审快照](./design/prototypes/resume-pilot-prototype-v2-refined.html) 保留评审时的版本。两者使用示例数据，不能用于验证真实 AI 或登录。
 
 ## 维护规则
 

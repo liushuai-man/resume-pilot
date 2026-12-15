@@ -3,27 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Resume Pilot · 交互修订版</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzE3NmI1MiIvPgogIDxwYXRoIGQ9Ik05IDZoMTBsNSA1djE1SDl6IE0xOCA2djZoNiBNMTMgMTZoNyBNMTMgMjBoNSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==">
+<title>AI 简历助手 · 交互修订版</title>
 <style>
 .history-wrap .iv-welcome{max-width:none;margin:0 0 24px;padding:20px}.history-wrap .iv-welcome h1{margin:0}.history-wrap .iv-welcome .route-actions{padding-left:0}.history-wrap .history-head h2{margin-right:auto;font-size:18px;color:rgb(var(--ink))}
 .chat-task{display:grid;gap:8px;margin:8px 0;padding:12px;border:1px solid rgb(var(--border));border-radius:10px}.chat-task label{display:grid;gap:4px}.chat-task input,.chat-task textarea,#iv-welcome select{color:rgb(var(--ink));background:rgb(var(--surface));border:1px solid rgb(var(--border-strong));border-radius:6px;padding:7px}.chat-task button{justify-self:start}.chat-task .route-actions{padding:0}#iv-jd-note{white-space:pre-wrap;max-height:130px;overflow:auto}#chat-job-details{display:grid}#chat-job-details pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .route-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;font-size:13px}.route-actions h1{font-size:20px;margin-right:auto}
-/* ============ 设计令牌（取自 frontend/src/styles/global.css） ============ */
+/* ============ 设计令牌（取自 frontend/src/theme/colors.css） ============ */
 :root{
   --canvas:247 247 246; --surface:255 255 255; --surface-muted:241 241 240;
   --surface-raised:255 255 255; --border:229 229 227; --border-strong:204 204 201;
   --ink:31 31 30; --muted:106 106 103; --subtle:125 125 121;
-  --brand:33 33 32; --brand-hover:0 0 0; --brand-soft:240 240 239;
+  --brand:23 107 82; --brand-hover:16 86 63; --brand-soft:228 240 235;
   --brand-contrast:255 255 255; --danger:181 71 71; --warning:138 90 38;
   --ok:21 122 79; --info:37 99 235;
   --shadow:24 24 24; --font:'Noto Sans SC','Microsoft YaHei UI','Segoe UI',sans-serif;
 }
 html[data-theme='dark']{
-  --canvas:24 24 24; --surface:30 30 30; --surface-muted:39 39 39;
-  --surface-raised:45 45 45; --border:58 58 58; --border-strong:82 82 82;
-  --ink:239 239 236; --muted:183 183 179; --subtle:149 149 145;
-  --brand:236 236 234; --brand-hover:255 255 255; --brand-soft:56 56 56;
-  --brand-contrast:18 18 18; --danger:235 139 139; --warning:221 173 105;
+  --canvas:42 44 45; --surface:49 51 52; --surface-muted:61 64 65;
+  --surface-raised:68 71 72; --border:79 82 83; --border-strong:105 109 110;
+  --ink:239 239 236; --muted:183 183 179; --subtle:177 181 180;
+  --brand:90 190 151; --brand-hover:116 209 172; --brand-soft:27 63 49;
+  --brand-contrast:8 31 23; --danger:235 139 139; --warning:221 173 105;
   --ok:104 199 158; --info:147 180 250;
   --shadow:0 0 0;
 }
@@ -146,46 +147,21 @@ img{max-width:100%;display:block}
 .landing-nav-links{display:flex;align-items:center;gap:20px;font-size:12px}
 .landing-nav-links a{color:rgb(var(--muted))}
 .landing-nav-links a:hover{color:rgb(var(--ink))}
-.landing-hero{max-width:1320px;margin:0 auto;padding:48px 48px 80px}
-.hero-copy{max-width:780px;margin:0 auto;text-align:center;animation:rise .65s ease both}
-.hero-kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:500;color:rgb(var(--muted));margin-bottom:24px}
-.hero-kicker i{width:6px;height:6px;border-radius:50%;background:rgb(var(--brand))}
-.hero-title{font-size:64px;line-height:1.28;letter-spacing:-.035em;font-weight:600}
-.hero-sub{max-width:520px;margin:24px auto 0;font-size:16px;line-height:1.9;color:rgb(var(--muted))}
-.hero-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:32px}
-.hero-actions .btn{height:48px;padding:0 22px;border-radius:12px;font-size:14px}
-.hero-note{margin-top:16px;font-size:11px;color:rgb(var(--subtle))}
-.workspace-demo{max-width:1200px;margin:56px auto 0;border:1px solid rgb(var(--border));border-radius:16px;background:rgb(var(--surface));overflow:hidden;box-shadow:0 24px 80px -32px rgb(var(--shadow)/.18);animation:rise .8s .15s ease both}
-.demo-chrome{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid rgb(var(--border));background:rgb(var(--canvas));font-size:10px;color:rgb(var(--subtle))}
-.demo-dots{display:flex;gap:6px}
-.demo-dots i{width:8px;height:8px;border-radius:50%;border:1px solid rgb(var(--border-strong))}
-.demo-body{display:flex;min-height:440px}
-.demo-side{width:176px;flex-shrink:0;border-right:1px solid rgb(var(--border));background:rgb(var(--canvas));padding:16px;display:flex;flex-direction:column;font-size:12px}
-.demo-side .brand-link{font-size:12px;font-weight:600;margin-bottom:34px;gap:8px}
-.demo-side .brand-link .icon{width:17px;height:17px}
-.demo-nav{display:flex;align-items:center;gap:8px;padding:8px;border-radius:6px;color:rgb(var(--muted));margin-bottom:4px}
-.demo-nav.is-active{background:rgb(var(--surface-muted));color:rgb(var(--ink));font-weight:600}
-.demo-nav .icon{width:14px;height:14px}
-.demo-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.demo-top{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid rgb(var(--border));font-size:12px}
-.demo-chat{flex:1;display:flex;flex-direction:column;padding:26px 32px}
-.demo-hello{margin:auto 0;max-width:420px}
-.demo-hello h2{font-size:24px;letter-spacing:-.01em}
-.demo-hello p{margin-top:12px;font-size:12px;line-height:1.9;color:rgb(var(--muted))}
-.demo-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
-.demo-chip{display:inline-flex;align-items:center;gap:6px;border:1px solid rgb(var(--border));border-radius:8px;padding:8px 10px;font-size:11px;color:rgb(var(--muted));background:rgb(var(--surface))}
-.demo-chip.is-on{border-color:rgb(var(--border-strong));background:rgb(var(--surface-muted));color:rgb(var(--ink))}
-.demo-chip .icon{width:13px;height:13px}
-.demo-composer{display:flex;align-items:center;justify-content:space-between;border:1px solid rgb(var(--border));border-radius:12px;padding:12px 16px;font-size:12px;color:rgb(var(--subtle));margin-top:20px}
-.demo-preview{display:none;width:38%;border-left:1px solid rgb(var(--border));background:rgb(var(--canvas));padding:24px}
-.demo-paper-panel{height:100%;border:1px solid rgb(var(--border));border-radius:8px;background:rgb(var(--surface));padding:26px}
-.demo-paper-panel .label{font-size:10px;color:rgb(var(--muted))}
-.demo-paper-panel h3{font-size:16px;margin-top:20px}
-.demo-paper-panel .sub{font-size:11px;line-height:1.8;color:rgb(var(--muted));margin-top:8px}
-.demo-lines{margin-top:30px;display:grid;gap:18px}
-.demo-lines p{font-size:11px;font-weight:500}
-.demo-lines i{display:block;height:4px;border-radius:4px;background:rgb(var(--surface-muted));margin-top:8px}
-.demo-lines i.s{width:62%}
+.landing-hero{max-width:1320px;margin:auto;padding:80px 48px;display:grid;grid-template-columns:1fr 1fr;gap:40px;align-items:center}
+.hero-title{font-size:clamp(32px,4.3vw,64px);line-height:1.3;letter-spacing:-.035em}
+.hero-title span,.demo-chip[aria-pressed=true],.demo-note{color:rgb(var(--brand))}
+.hero-sub{max-width:450px;margin-top:24px;font-size:16px;line-height:2;color:rgb(var(--muted))}
+.hero-actions{display:flex;gap:12px;margin:32px 0 14px}
+.hero-actions .btn{height:46px;padding:0 20px;border-radius:12px}
+.hero-note,.demo-note{font-size:12px}
+.hero-note{color:rgb(var(--muted))}
+.example{width:100%;max-width:512px;margin:auto;padding:32px 8px;background:radial-gradient(rgb(var(--brand)/.32) 1px, transparent 1px) 0 0/16px 16px}
+.example article{padding:26px;border:1px solid rgb(var(--border));border-radius:16px;box-shadow:0 8px 20px rgb(var(--shadow)/.09);line-height:2;background:rgb(var(--surface));margin:0 18px 0 0}
+.example .annotation{margin:-24px 0 0 32px;background:rgb(var(--brand-soft));border-color:rgb(var(--brand)/.3);min-height:192px}
+.demo-chip{font-size:12px;padding:8px 0;margin:12px 12px 22px 0;border-bottom:2px solid transparent}
+.demo-chip[aria-pressed=true]{border-color:currentColor}
+.demo-note{margin-top:12px}
+@media(max-width:960px){.landing-hero{grid-template-columns:1fr;padding-block:40px}.example article{padding:16px}.example .annotation{margin-left:14px}}
 .landing-features{max-width:1320px;margin:0 auto;padding:64px 48px;border-top:1px solid rgb(var(--border));display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
 .landing-feature .icon{width:23px;height:23px;stroke-width:1.5;color:rgb(var(--ink));margin-bottom:20px}
 .landing-feature h2{font-size:16px;font-weight:600}
@@ -743,6 +719,27 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   .wb-context .wb-select,.wb-job-picker{flex:1;width:auto}
   .wb-head{gap:8px}
 }
+  :root{--crud:#176b52}
+  .btn-brand,#chat-new,.wb-sessionbar button:last-child{background:var(--crud);color:white;border-color:var(--crud)}
+  .sidebar{overflow-y:auto}
+  [data-theme=dark] .sidebar{background:#171818}
+  [data-theme=dark] :is(input,textarea,select){background:rgb(var(--surface-raised));color:rgb(var(--ink))}
+  .sidebar-secondary,.account-row{display:flex;gap:5px;align-items:center}
+  .sidebar-secondary{flex-direction:column;align-items:flex-start}
+  .sidebar :is(.sidebar-secondary,.account-row) .nav-item{width:36px;height:36px;min-height:36px;padding:0;justify-content:center}
+  .sidebar .account-row .nav-item{border:1px solid rgb(var(--border-strong));border-radius:50%}
+  .account-row button:last-child{padding:8px;font-size:12px}
+  @media(min-width:768px){.is-collapsed :is(.account-row,.sidebar-secondary){align-items:center;flex-direction:column}}
+  .side-tip{position:fixed;z-index:9999;pointer-events:none;background:rgb(218 244 231/.88);color:rgb(24 83 63/.9);backdrop-filter:blur(6px);filter:blur(.25px);padding:6px 10px;border-radius:8px;font-size:13px;transform:translateY(-50%)}
+  @media(min-width:641px){.theme-grid{grid-template-columns:repeat(3,1fr);max-width:560px}}
+  .wb-chat-col{container-type:inline-size}
+  .wb-chat-col:has(.wb-empty:not([hidden])){overflow-y:auto}
+  .wb-scroll:has(.wb-empty:not([hidden])){flex:none;margin-top:auto;padding-bottom:0}
+  .wb-scroll:has(.wb-empty:not([hidden])) + .wb-composer-wrap{margin-bottom:auto}
+  .wb-empty{align-items:center;text-align:center;min-height:0;height:auto}
+  .wb-empty h1{font-size:clamp(24px,3cqi,40px)}
+  .suggestion-row{justify-content:center}
+  .wb-composer-wrap,.msg-list{max-width:clamp(760px,54cqi,1000px)}
 </style>
 </head>
 <body>
@@ -818,66 +815,19 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
 <section class="view view-landing" data-view="landing">
   <main class="landing">
     <nav class="landing-nav" aria-label="产品导航">
-      <a href="#" class="brand-link" data-go="landing"><svg class="icon"><use href="#i-file-text"/></svg>Resume Pilot</a>
-      <div class="landing-nav-links">
-        <a href="#workspace-demo" class="hide-sm">工作方式</a>
-        <button class="tool-btn" data-go="login">登录<svg class="icon"><use href="#i-arrow-up-right"/></svg></button>
-      </div>
+      <a href="#" class="brand-link" data-go="landing"><img width="26" height="26" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzE3NmI1MiIvPgogIDxwYXRoIGQ9Ik05IDZoMTBsNSA1djE1SDl6IE0xOCA2djZoNiBNMTMgMTZoNyBNMTMgMjBoNSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==">AI 简历助手</a>
+      <button class="tool-btn" data-go="login">登录</button>
     </nav>
     <section class="landing-hero">
-      <div class="hero-copy">
-        <p class="hero-kicker"><i></i>给每一份经历，一个更好的表达</p>
-        <h1 class="hero-title">把求职证据，<br>变成下一步的底气。</h1>
-        <p class="hero-sub">从一份简历出发，在同一个工作台里对话、分析岗位、准备面试。</p>
-        <div class="hero-actions">
-          <button class="btn btn-brand" data-go="home">不登录，直接使用<svg class="icon"><use href="#i-arrow-right"/></svg></button>
-          <button class="btn" data-go="login">登录并同步<svg class="icon"><use href="#i-arrow-up-right"/></svg></button>
-        </div>
-        <p class="hero-note">先在本机整理简历，连接账号后使用 AI。</p>
+      <div>
+        <h1 class="hero-title">写好简历，<br>也讲好<span>你的经历</span>。</h1>
+        <p class="hero-sub">从一段项目经历开始，结合目标岗位修改简历，再用模拟面试练习回答追问。</p>
+        <div class="hero-actions"><button class="btn btn-brand" data-go="home">不登录，直接使用</button><button class="btn" data-go="login">登录</button></div>
+        <p class="hero-note">游客可在本机编辑和导出简历。使用 AI 需登录并连接模型。</p>
       </div>
-      <div class="workspace-demo" id="workspace-demo">
-        <div class="demo-chrome">
-          <span class="demo-dots"><i></i><i></i><i></i></span>
-          <span>工作台 · 界面示意</span>
-          <svg class="icon" style="width:12px;height:12px"><use href="#i-chevron-down"/></svg>
-        </div>
-        <div class="demo-body">
-          <div class="demo-side">
-            <span class="brand-link"><svg class="icon"><use href="#i-file-text"/></svg>Resume Pilot</span>
-            <span class="demo-nav"><svg class="icon"><use href="#i-home"/></svg>首页</span>
-            <span class="demo-nav is-active"><svg class="icon"><use href="#i-dashboard"/></svg>工作台</span>
-            <div class="grow"></div>
-            <span class="demo-nav"><svg class="icon"><use href="#i-user"/></svg>个人中心</span>
-            <span class="demo-nav"><svg class="icon"><use href="#i-settings"/></svg>设置</span>
-          </div>
-          <div class="demo-main">
-            <div class="demo-top"><span class="row gap-6"><svg class="icon" style="width:13px;height:13px"><use href="#i-file-text"/></svg>我的求职简历</span><span class="muted">工作区</span></div>
-            <div class="demo-chat">
-              <div class="demo-hello">
-                <h2>一起打磨这份简历。</h2>
-                <p>经历、岗位和下一场面试，都从这里开始。</p>
-                <div class="demo-chips">
-                  <button class="demo-chip is-on" data-demo="0"><svg class="icon"><use href="#i-file-text"/></svg>简历预览</button>
-                  <button class="demo-chip" data-demo="1"><svg class="icon"><use href="#i-scan"/></svg>JD 与岗位</button>
-                  <button class="demo-chip" data-demo="2"><svg class="icon"><use href="#i-user"/></svg>模拟面试</button>
-                </div>
-              </div>
-              <div class="demo-composer"><span>描述你想调整的地方…</span><svg class="icon" style="width:14px;height:14px"><use href="#i-plus"/></svg></div>
-            </div>
-          </div>
-          <div class="demo-preview">
-            <div class="demo-paper-panel">
-              <p class="label" id="demo-label">简历预览</p>
-              <h3 id="demo-title">产品经理 · 求职简历</h3>
-              <p class="sub" id="demo-sub">经历与成果，放在一起看。</p>
-              <div class="demo-lines" id="demo-lines">
-                <div><p>项目经历</p><i></i><i class="s"></i></div>
-                <div><p>工作经历</p><i></i><i class="s"></i></div>
-                <div><p>技能与方法</p><i></i><i class="s"></i></div>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="example">
+        <article><strong>产品经理 · 项目经历</strong>　示例<hr><p>负责新用户注册流程优化，提升用户体验。</p><div id="demo-tabs"></div></article>
+        <article class="annotation" aria-live="polite"><h2 id="demo-title"></h2><p id="demo-sub"></p><p class="demo-note"></p></article>
       </div>
     </section>
     <section class="landing-features">
@@ -885,7 +835,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
       <div class="landing-feature"><svg class="icon"><use href="#i-scan"/></svg><h2>围绕目标岗位准备</h2><p>整理 JD、确认岗位画像，检查结构、内容与匹配度。</p></div>
       <div class="landing-feature"><svg class="icon"><use href="#i-user"/></svg><h2>把经历讲清楚</h2><p>带着简历进入模拟面试，复盘问答与练习报告。</p></div>
     </section>
-    <footer class="landing-footer"><span>Resume Pilot · 为真实经历找到表达</span><button data-go="home">打开我的简历<svg class="icon" style="width:13px;height:13px"><use href="#i-arrow-right"/></svg></button></footer>
+    <footer class="landing-footer"><span>AI 简历助手 · 为真实经历找到表达</span><button data-go="home">打开我的简历</button></footer>
   </main>
 </section>
 
@@ -897,7 +847,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
       <span class="login-logo"><svg class="icon" style="width:20px;height:20px"><use href="#i-file-check"/></svg></span>
       <h1>进入工作台</h1>
       <p class="sub">登录可云端保存；也可以先以游客身份完整编辑</p>
-      <button class="login-github" data-go="home"><svg class="icon" style="width:18px;height:18px"><use href="#i-github"/></svg>使用 GitHub 登录</button>
+      <button class="login-github" data-go="home"><svg class="icon" style="width:18px;height:18px"><use href="#i-github"/></svg>使用 GitHub 登录（演示）</button>
       <button class="login-guest" data-go="home"><svg class="icon"><use href="#i-cloud-off"/></svg>不登录，先以游客身份使用</button>
       <p class="login-note">游客可创建、编辑和预览简历，草稿只留在当前浏览器；清理数据或更换设备后无法恢复。AI、岗位、面试和云端历史需要登录。</p>
     </section>
@@ -908,7 +858,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
 <div class="shell" id="shell">
   <aside class="sidebar" aria-label="主导航">
     <div class="sidebar-brand">
-      <a href="#" class="brand-link" data-go="landing" aria-label="AI 简历助手展示页"><svg class="icon"><use href="#i-file-text"/></svg><span class="sidebar-label">AI 简历助手</span></a>
+      <a href="#" class="brand-link" data-go="landing" aria-label="AI 简历助手展示页"><img width="26" height="26" alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzE3NmI1MiIvPgogIDxwYXRoIGQ9Ik05IDZoMTBsNSA1djE1SDl6IE0xOCA2djZoNiBNMTMgMTZoNyBNMTMgMjBoNSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg=="><span class="sidebar-label">AI 简历助手</span></a>
       <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="收起导航"><svg class="icon" style="width:17px;height:17px"><use href="#i-panel-left-close"/></svg></button>
     </div>
     <div class="sidebar-divider"></div>
@@ -917,22 +867,20 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     <button class="nav-item" data-nav="history" data-go="history" type="button" aria-label="模拟面试"><svg class="icon"><use href="#i-history"/></svg><span class="sidebar-label">模拟面试</span></button>
     <button class="nav-item" data-nav="jobs" data-go="jobs" type="button" aria-label="岗位信息"><svg class="icon"><use href="#i-briefcase"/></svg><span class="sidebar-label">岗位信息</span></button>
     <div class="sidebar-spacer"></div>
-    <div class="sidebar-divider"></div>
-    <div class="sidebar-secondary" aria-label="辅助导航">
-      <button class="nav-item" id="contact-author" type="button" aria-label="联系作者" title="联系作者"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg><span class="sidebar-label">联系作者</span></button>
-      <button class="nav-item" data-nav="settings" data-go="settings" type="button" aria-label="设置" title="设置"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span class="sidebar-label">设置</span></button>
+    <div class="sidebar-secondary">
+      <button class="nav-item" id="contact-author" aria-label="联系作者"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/></svg></button>
+      <button class="nav-item" data-nav="settings" data-go="settings" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
     </div>
     <div class="sidebar-divider"></div>
-    <button class="user-mini nav-item" data-nav="profile" data-go="profile" type="button" aria-label="个人中心" title="个人中心">
-      <span class="avatar" aria-hidden="true">游</span>
-      <span class="user-mini-text"><strong>个人中心</strong><span>游客</span></span>
-      <svg class="icon" aria-hidden="true" style="width:13px;height:13px;margin-left:auto"><use href="#i-arrow-up-right"/></svg>
-    </button>
+    <div class="account-row">
+      <button class="nav-item" data-nav="profile" data-go="profile" aria-label="个人中心"><svg class="icon"><use href="#i-user"/></svg></button>
+      <button data-go="login">登录</button>
+    </div>
   </aside>
   <div class="shell-main">
     <div class="mobile-bar">
       <button type="button" id="mobile-menu" aria-label="打开导航"><svg class="icon" style="width:20px;height:20px"><use href="#i-menu"/></svg></button>
-      <span style="font-size:13px;font-weight:500">Resume Pilot</span>
+      <span style="font-size:13px;font-weight:500">AI 简历助手</span>
     </div>
     <main class="app-main" id="app-content">
 
@@ -1208,7 +1156,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
               </div>
               <div class="wb-composer-wrap">
                 <form class="composer" id="composer-form">
-                  <textarea id="chat-input" aria-label="给 Chat 发送消息" rows="2" placeholder="描述你想调整的地方…" aria-label="向 Agent 发送消息"></textarea>
+                  <textarea id="chat-input" rows="2" placeholder="描述你想调整的地方…" aria-label="向 Agent 发送消息"></textarea>
                   <div class="composer-foot">
                     <span class="composer-scope" id="composer-scope">当前简历 · 我的求职简历 · 本页演示会话</span>
                     <button class="composer-send" id="chat-send" type="submit" aria-label="发送消息"><svg class="icon" style="width:18px;height:18px"><use href="#i-arrow-up"/></svg></button>
@@ -1711,6 +1659,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
             <section class="settings-section" id="settings-appearance">
               <div class="settings-title"><svg class="icon"><use href="#i-palette"/></svg><div><h2>界面外观</h2><p>中性色界面，绿色强调重要操作。简历纸张始终为白色打印稿。</p></div></div>
               <div class="theme-grid">
+                <button class="theme-card" data-theme-set="system">跟随系统</button>
                 <button class="theme-card is-active" type="button" data-theme-set="light"><svg class="icon" style="width:20px;height:20px"><use href="#i-sun"/></svg>浅色</button>
                 <button class="theme-card" type="button" data-theme-set="dark"><svg class="icon" style="width:20px;height:20px"><use href="#i-moon"/></svg>深色</button>
               </div>
@@ -1855,7 +1804,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     });
   }
 
-  const routes = { landing: '/', login: '/login', home: '/resumes', jobs: '/jobs', history: '/interviews', interview: '/interviews/new', report: '/interviews/sample/report', profile: '/profile', settings: '/settings', optimizations: '/resumes/optimizations' };
+  const routes = { landing: '/', login: '/auth/login', home: '/resumes', jobs: '/jobs', history: '/interviews', interview: '/interviews/new', report: '/interviews/sample/report', profile: '/profile', settings: '/settings', optimizations: '/resumes/optimizations' };
   const resumeIds = { sample: '我的求职简历', product: '产品经理 · 求职简历', campus: '校招 · 前端开发' };
   const jobNames = { senior: '高级产品经理', ai: 'AI 产品经理' };
   const addedJobs = new Map();
@@ -1923,17 +1872,37 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   }
 
   /* ---------- 主题 ---------- */
-  const storedTheme = localStorage.getItem('resume-pilot-color-scheme');
-  const initialTheme = storedTheme === 'dark' || storedTheme === 'light'
-    ? storedTheme
-    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  function setTheme(theme) {
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  let preference = localStorage.getItem('prototype-theme') || 'system';
+  function setTheme(value) {
+    preference = value;
+    const theme = value === 'system' ? (system.matches ? 'dark' : 'light') : value;
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    localStorage.setItem('resume-pilot-color-scheme', theme);
-    $$('[data-theme-set]').forEach((button) => button.classList.toggle('is-active', button.dataset.themeSet === theme));
+    localStorage.setItem('prototype-theme', value);
+    $$('[data-theme-set]').forEach(button => button.classList.toggle('is-active', button.dataset.themeSet === value));
   }
-  setTheme(initialTheme);
+  setTheme(preference);
+  system.addEventListener('change', () => { if (preference === 'system') setTheme(preference); });
+
+  const tip = document.createElement('div');
+  tip.className = 'side-tip';
+  tip.role = 'tooltip';
+  tip.hidden = true;
+  document.body.append(tip);
+  $$('.sidebar button[aria-label]').forEach(button => {
+    const show = () => {
+      if (button.innerText.trim()) return;
+      const box = button.getBoundingClientRect();
+      tip.textContent = button.getAttribute('aria-label');
+      tip.style.left = box.right + 8 + 'px';
+      tip.style.top = box.top + box.height / 2 + 'px';
+      tip.hidden = false;
+    };
+    button.onmouseenter = show;
+    button.onfocus = show;
+    button.onmouseleave = button.onblur = button.onclick = () => { tip.hidden = true; };
+  });
 
   /* ---------- 简历纸张 ---------- */
   const paperBody = `
@@ -2030,18 +1999,23 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
 
   /* ---------- 落地页演示 ---------- */
   const demos = [
-    { label: '简历预览', title: '产品经理 · 求职简历', sub: '经历与成果，放在一起看。', lines: ['项目经历', '工作经历', '技能与方法'] },
-    { label: 'JD 与岗位', title: '目标岗位 · 产品经理', sub: '从岗位职责，到具体能力。', lines: ['核心职责', '必备能力', '岗位关键词'] },
-    { label: '模拟面试', title: '介绍一个你主导的项目', sub: '说清背景、行动与结果。', lines: ['项目背景', '你的关键行动', '结果与复盘'] }
-  ];
-  $$('.demo-chip').forEach((chip) => chip.addEventListener('click', () => {
-    const demo = demos[Number(chip.dataset.demo)];
-    $$('.demo-chip').forEach((item) => item.classList.toggle('is-on', item === chip));
-    $('#demo-label').textContent = demo.label;
-    $('#demo-title').textContent = demo.title;
-    $('#demo-sub').textContent = demo.sub;
-    $('#demo-lines').innerHTML = demo.lines.map((line, index) => `<div><p>${line}</p><i></i><i class="s" style="width:${85 - index * 12}%"></i></div>`).join('');
-  }));
+  { label: '简历改写', title: '把自己的贡献写清楚', detail: '访谈 12 位新用户，发现注册表单过长。与研发一起将注册流程从 5 步精简到 3 步。', note: '只填写能核实的数据。' },
+  { label: '岗位匹配', title: '岗位要求有用户研究经验', detail: '这段经历体现了用户访谈和流程优化。可以补充你如何筛选访谈对象、归纳反馈。', note: '用具体经历回应岗位要求。' },
+  { label: '模拟面试', title: '你为什么决定删掉这两步？', detail: '先说用户在哪一步遇到了困难，再讲你如何判断哪些信息可以留到注册后收集。', note: '准备好解释取舍的依据。' },
+];
+  demos.forEach((demo, index) => {
+    const chip = document.createElement('button');
+    chip.className = 'demo-chip';
+    chip.textContent = demo.label;
+    $('#demo-tabs').append(chip);
+    chip.onclick = () => {
+      $$('.demo-chip').forEach(item => item.setAttribute('aria-pressed', String(item === chip)));
+      $('#demo-title').textContent = demo.title;
+      $('#demo-sub').textContent = demo.detail;
+      $('.demo-note').textContent = demo.note;
+    };
+  });
+  $('.demo-chip').click();
 
   /* ---------- 简历列表搜索 ---------- */
   const searchInput = $('#resume-search');
@@ -2249,7 +2223,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     message.className = 'msg';
     message.innerHTML = `
       <span class="msg-avatar ${role === 'assistant' ? 'bot' : 'me'}"><svg class="icon" style="width:15px;height:15px"><use href="#${role === 'assistant' ? 'i-message' : 'i-user'}"/></svg></span>
-      <div class="msg-body"><p class="who">${role === 'assistant' ? 'Resume Pilot' : '你'}</p>${html}${extra || ''}</div>`;
+      <div class="msg-body"><p class="who">${role === 'assistant' ? 'AI 简历助手' : '你'}</p>${html}${extra || ''}</div>`;
     chatSession().messages.push(message);
     chatMessages.appendChild(message);
     scrollChat();
@@ -2397,10 +2371,10 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     const request = chatRequest(text);
     const typing = appendMessage('assistant', '<span class="typing"><i></i><i></i><i></i> 正在思考…</span>');
     setTimeout(() => {
-      typing.querySelector('.msg-body').innerHTML = `<p class="who">Resume Pilot</p>${reply}<p class="msg-status">示例回复 · 刚刚</p>`;
+      typing.querySelector('.msg-body').innerHTML = `<p class="who">AI 简历助手</p>${reply}<p class="msg-status">示例回复 · 刚刚</p>`;
       if (request) {
         const body = $('.msg-body', typing);
-        body.innerHTML = '<p class="who">Resume Pilot</p>';
+        body.innerHTML = '<p class="who">AI 简历助手</p>';
         renderChatTask(body, request);
       }
       session.pending = false;
@@ -2796,7 +2770,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   }));
   $$('[data-theme-set]').forEach((button) => button.addEventListener('click', () => {
     setTheme(button.dataset.themeSet);
-    toast(button.dataset.themeSet === 'dark' ? '已切换为深色外观' : '已切换为浅色外观');
+    toast('当前外观 · ' + button.textContent.trim());
   }));
 
   /* ---------- 键盘 ---------- */
