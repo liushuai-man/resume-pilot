@@ -1,199 +1,119 @@
-# Resume Pilot v2.0
+# Resume Pilot · AI 简历助手
 
-智能简历领航是一套面向求职者的 AI 简历优化平台，覆盖简历创建、结构化编辑、职位匹配、ATS 分析、AI 润色、版本追踪和模拟面试等核心流程。
+用一份简历准备一个目标岗位。先写下项目经历，再对照职位描述找出缺少的细节，最后在模拟面试里练习回答追问。
 
-在线地址：http://120.55.2.225/（服务器已经过期，后续会找别的服务器重新部署）
+[离线交互原型](./resume-pilot-prototype-v2-refined.html) · [启动项目](#本地启动) · [配置登录与模型](#登录与模型配置) · [开发与测试](#开发与测试) · [文档中心](./docs/README.md)
 
-## v2.0 亮点
+## 选一种体验方式
 
-- 简历从“编辑器”升级为“优化工作台”，支持内容质量、ATS、职位匹配和优化建议闭环。
-- 新增简历版本与优化历史，便于回看、比较和追踪每次修改。
-- 强化 AI 面试流程，支持基于简历与目标岗位的追问、评分和报告生成。
-- 支持 OpenAI 兼容模型配置，聊天模型和向量模型可分开管理。
-- 长期记忆基于 PostgreSQL + pgvector，Embedding 不可用时自动降级为关键词召回。
+| 想做什么 | 从哪里开始 | 数据与限制 |
+| --- | --- | --- |
+| 快速浏览界面 | 下载根目录的单文件 HTML，用浏览器打开 | 无需安装。登录、对话和分析均为演示 |
+| 写简历、预览、导出 PDF | 启动应用，点击「不登录，直接使用」 | 游客草稿留在当前浏览器。清除站点数据前请导出备份 |
+| 保存到账号、使用自己的材料分析 | 配置 GitHub 登录，在「设置」中添加聊天模型 | 真实 AI 请求会将相关材料发送到你选择的服务，可能产生费用 |
 
-## 功能特性
+## 从一段经历开始
 
-- **简历编辑**：基于 Tiptap 的富文本编辑器，支持格式工具栏、模块增删、拖拽排序和实时预览。
-- **模板管理**：内置多套简历模板，支持缩略图预览和模板初始化。
-- **PDF 导出**：通过独立打印页导出简历，保证跨屏幕和跨浏览器的一致性。
-- **AI 润色与补全**：针对工作经历、项目经历、技能描述生成更专业的表达。
-- **内容质量分析**：检查表达清晰度、量化成果、行动动词、重复内容和可读性。
-- **ATS 分析**：评估关键词覆盖、结构完整性、格式风险和招聘系统可读性。
-- **职位匹配**：结合目标岗位分析匹配度，给出差距和优化优先级。
-- **优化建议闭环**：生成可执行建议，支持跟踪处理状态与历史记录。
-- **AI 对话记忆**：短期上下文 + pgvector 长期记忆，支持跨会话语义召回。
-- **模拟面试**：基于简历和岗位生成问题、评估回答并沉淀面试报告。
-- **账号与认证**：JWT 鉴权，支持用户级简历、模型配置和历史数据隔离。
+例如，简历中只有一句「负责新用户注册流程优化」。面试官可能会问，你发现了什么问题，为什么要改，怎么知道改动有效？
 
-## 技术栈
-
-**前端**
-
-| 技术 | 用途 |
+| 入口 | 可以尝试的操作 |
 | --- | --- |
-| React 18 + TypeScript | UI 框架 |
-| Vite | 构建工具 |
-| Zustand | 状态管理 |
-| React Router | 路由 |
-| Tiptap | 富文本编辑器 |
-| Mantine + Tailwind CSS | UI 组件与样式 |
-| html2canvas + jsPDF | PDF 导出 |
+| 我的简历 | 补充你亲自做过的工作，调整模块顺序，检查分页。应用建议后，可在优化历史里查看记录、撤销符合条件的改动 |
+| Chat | 选中简历，问「这段项目经历还缺哪些事实？请先提问」。可以添加岗位描述（JD），也可以不选简历直接讨论求职计划 |
+| 模拟面试 | 围绕同一段经历逐题作答，中途可恢复场次。完成后查看逐题评价和报告 |
+| 岗位信息 | 保存 JD，确认岗位画像，分别检查简历结构、内容质量与岗位匹配。结构检查（ATS）分数不能预测录用结果 |
 
-**后端**
+在「设置 → 外观」中可以选择跟随系统、浅色或深色。简历预览保留白纸效果。
 
-| 技术 | 用途 |
-| --- | --- |
-| Express + TypeScript | Web 服务 |
-| Prisma ORM | 数据访问 |
-| PostgreSQL + pgvector | 业务数据与向量检索 |
-| Redis | 缓存与扩展能力 |
-| LangChain + LangGraph | AI 工作流 |
-| OpenAI Compatible API | 模型接入 |
-| JWT | 身份认证 |
+## 本地启动
 
-## 项目结构
+准备 Node.js 22.13+（22 系列）或 24、pnpm 10.33.2，以及支持 Compose 的 Docker。Windows 可用 Docker Desktop。以下命令从仓库根目录运行。
 
-```text
-ResumePilot/
-├── frontend/                  # 前端应用
-│   └── src/
-│       ├── api/               # API 封装
-│       ├── components/        # 通用与业务组件
-│       ├── hooks/             # 自定义 Hooks
-│       ├── layouts/           # 页面布局
-│       ├── pages/             # 页面入口
-│       ├── router/            # 路由配置
-│       ├── store/             # Zustand 状态管理
-│       ├── styles/            # 全局样式
-│       ├── types/             # 类型定义
-│       └── utils/             # 工具函数
-├── backend/                   # 后端服务
-│   └── src/
-│       ├── ai/                # AI Agent、Prompt、Provider 与类型
-│       ├── config/            # 环境、认证、数据库、存储配置
-│       ├── controllers/       # 控制器
-│       ├── middlewares/       # 中间件
-│       ├── routes/            # 路由
-│       ├── services/          # 业务服务
-│       └── utils/             # 工具函数
-├── docker/                    # Docker 相关配置
-├── docs/                      # 项目文档
-├── uploads/                   # 本地上传目录
-├── docker-compose.yml         # 默认 Compose 配置
-├── docker-compose.local.yml   # 本地开发 Compose 配置
-└── docker-compose.production.yml
-```
-
-## 快速开始
-
-### 环境要求
-
-- Node.js 22（推荐）或 24
-- pnpm 10.33.2
-- Docker / Docker Compose
-- PostgreSQL >= 14，并启用 pgvector
-- Redis（后端启动时需要）
-
-### 1. 初始化本地开发环境
+### 1. 安装依赖并启动基础服务
 
 ```bash
 pnpm run setup
-```
-
-该命令分别安装前后端锁定依赖、生成 Prisma Client，并在不存在时从 `config/env/.env.example` 创建根目录 `.env`。已有配置不会被覆盖。登录前需配置 GitHub OAuth；模型仍由登录用户在模型管理中添加。
-
-### 2. 启动基础服务并迁移数据库
-
-```bash
 pnpm infra:up
-pnpm --dir backend prisma:deploy
 ```
 
-本地使用 `docker-compose.local.yml`，仅启动 PostgreSQL + pgvector 和 Redis，数据保存在独立本地卷中。默认 `docker-compose.yml` 是完整容器构建配置，不用于源码热更新。
+请写完整的 `pnpm run setup`，避免调用 pnpm 自带的 setup。脚本按前后端各自的锁文件安装依赖，生成 Prisma Client。根目录缺少 `.env` 时，会从[开发模板](./config/env/.env.example)创建。若检测到旧版应用目录中的配置，请先将其合并到根目录。
+
+[本地 Compose](./docker-compose.local.yml) 提供 PostgreSQL 17（含 pgvector）和 Redis 8，默认端口为 5432 和 6379。
+
+### 2. 应用迁移并运行
+
+**先确认根目录 `.env` 的 `DATABASE_URL` 指向本地开发库。** 迁移命令会修改目标数据库。
 
 ```bash
+pnpm --dir backend prisma:deploy
 pnpm dev
 ```
 
-前端使用 Vite HMR，后端使用 `tsx watch`（也监听根目录 `.env`）。前端固定使用 5173，默认代理到后端 3001；自定义后端端口时，在根目录 `.env` 中配置 `DEV_API_TARGET`。
+打开 [应用首页](http://localhost:5173/)，点「不登录，直接使用」创建一份简历。访问 [后端健康接口](http://localhost:3001/health) 应看到 `"status": "ok"`。
 
-### 3. 可选：初始化模板
+- 需要内置模板时，迁移后另开终端执行 `pnpm --dir backend init:templates`。生成缩略图需要 Puppeteer 浏览器环境。
+- 日常启动只需在基础服务运行时执行 `pnpm dev`。依赖或 Prisma schema 改动后重跑 setup，有新迁移时再执行部署迁移命令。
+- 按 Ctrl+C 停止开发进程。执行 `pnpm infra:down` 可停止基础服务并保留数据卷。
 
-```bash
-pnpm --dir backend init:templates
-```
+## 登录与模型配置
 
-模板缩略图依赖 Puppeteer 浏览器环境，不属于基础单元测试前置条件。缺失实现的 `prisma:seed` 脚本已移除。
+1. 在 GitHub 注册 OAuth 应用。默认本地回调地址为 `http://localhost:3001/api/auth/github/callback`，须与服务端配置一致。
+2. 在根目录 `.env` 填写 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`GITHUB_REDIRECT_URI`，核对 `FRONTEND_URL` 后重启服务。未配置授权时仍可使用游客模式。
+3. 登录后进入 [设置 → AI 模型](http://localhost:5173/settings?tab=models)，添加 OpenAI 兼容服务的地址、模型名和 API Key，设为默认聊天模型。在 Chat 发送普通问题验证连接。诊断脚本使用的 Key 不会自动成为账号的默认模型。
 
-默认端口：
+聊天模型用于问答、润色、分析和面试。向量模型用于长期记忆检索，可选配。向量服务不可用时可回退到关键词检索。
 
-- 后端：http://localhost:3001
-- 前端：http://localhost:5173
+### 保存与数据安全
 
-## 常用命令
+- 登录后，编辑器在停止修改约 2 秒后自动保存。出现版本冲突时，先复制尚未保存的内容，再刷新核对。撤销与后续手动编辑冲突时会保留新内容。
+- 建议先用合成材料测试。简历、岗位描述和面试回答可能随请求发送给模型服务。部分分析遇到截断或格式错误会重试，可能额外计费。运行真实模型评测前需确认目标与授权，详见 [AI 评测与校准](./docs/evals/README.md)。
+- 密钥只放在服务端配置或账号的模型设置中。不要提交本地环境文件，也不要在 `VITE_` 变量中存放密钥。
 
-从仓库根目录执行：
+## 常见问题
 
-```bash
-pnpm dev             # 同时启动前后端监听
-pnpm check           # 两端 lint、类型检查、所有单元测试、生产构建
-pnpm test:coverage   # 覆盖率与原始 V8 报告
-pnpm test:e2e        # 先执行 pnpm build，再运行桌面/移动游客冒烟测试
-pnpm test:hmr        # 验证 Vite 热更新
-```
+| 现象 | 排查方法 |
+| --- | --- |
+| Windows 上 `node -v` 正常，`pnpm` 却提示找不到 Node 22 | 在 PowerShell 运行 `Get-Command node,pnpm -All` 查看命令来源。若多套版本管理器冲突，可临时用 `npm exec --yes --package=pnpm@10.33.2 -- pnpm dev` 启动 |
+| 拉取镜像时出现 `auth.docker.io/token` 或 `EOF` | 检查 Docker Desktop 的代理设置。使用系统代理，或仅填写代理软件实际监听的 URL。用 `docker compose --env-file .env -f docker-compose.local.yml pull` 单独重试下载 |
+| Prisma 报 `P1001` | 运行 `docker compose --env-file .env -f docker-compose.local.yml ps`，确认 `db` 和 `redis` 健康，核对 `DATABASE_URL` 的主机和端口后再执行迁移 |
+| 首页能打开，API 请求失败 | 先检查后端健康接口。Vite 默认把 `/api` 和 `/uploads` 转发到 `http://localhost:3001`。更改后端 `PORT` 时同步调整根目录 `.env` 的 `DEV_API_TARGET`，重启开发进程 |
 
-首次运行浏览器测试需 `pnpm --dir frontend exec playwright install chromium`。监听测试可在任一应用目录执行 `pnpm test:watch`。独立应用命令、数据库集成测试与故障排查见 [开发与验证流程](./docs/operations/development.md)。
+## 开发与测试
 
-## Agent 开发指引
+前后端独立维护 `package.json` 和 `pnpm-lock.yaml`。根目录的 [package.json](./package.json) 通过 [scripts/project.mjs](./scripts/project.mjs) 统一调度命令。添加依赖时使用 `pnpm --dir frontend add <包名>` 或 `pnpm --dir backend add <包名>`。
 
-- 仓库通用规则：[AGENTS.md](./AGENTS.md)。修改应用前还需读取对应的 [前端规则](./frontend/AGENTS.md) 或 [后端规则](./backend/AGENTS.md)。
-- 产品与文档权威范围见 [文档中心](./docs/README.md)；V3 目标状态与 V2 已实现行为需按该索引区分。
-- 仓库自带 [frontend-design 技能](./.codex/skills/frontend-design/SKILL.md)，适用于新 UI 或较大视觉调整。仓库外的个人技能不随项目分发，也不会因此自动启用变更记录工作流。
+| 目录 | 职责 |
+| --- | --- |
+| [frontend/src](./frontend/src/) | React 18、TypeScript、Vite。页面和组件位于 `pages/`、`components/`，Zustand 状态位于 `store/`，请求封装位于 `api/` |
+| [backend/src](./backend/src/) | Express、TypeScript。路由、控制器和业务逻辑分别位于 `routes/`、`controllers/`、`services/` |
+| [backend/src/ai](./backend/src/ai/) | LangChain 与 LangGraph 工作流、提示词、模型接入和记忆检索 |
+| [backend/prisma](./backend/prisma/) | 数据模型和数据库迁移 |
+| [config/env](./config/env/) | 开发、测试和生产配置模板。实际使用的 `.env`、`.env.test`、`.env.production` 放在根目录，不提交凭据 |
+| [frontend/e2e](./frontend/e2e/) · [backend/src/evals](./backend/src/evals/) | 浏览器回归用例和 AI 固定评测样本 |
 
-前后端分别维护锁文件，根脚本负责统一编排。CI 在发布镜像前运行质量检查；依赖漏洞审计目前只生成报告，尚未作为阻断门禁。检查范围和限制见 [CI/CD](./docs/operations/ci-cd.md)，本次实际检查结果见 [开发流程检查报告](./docs/testing/2026-11-02-development-audit.md)。
-
-## AI 与记忆机制
-
-用户可添加兼容 OpenAI 协议的模型，并分别配置：
-
-- **聊天模型**：用于 AI 对话、补全、润色、分析和模拟面试。
-- **向量模型**：用于生成 Embedding，并通过 pgvector 召回长期会话记忆。
-
-分层记忆流程：
-
-1. 当前简历以结构化数据直接注入 Prompt，不进行分块或向量检索。
-2. 最近消息作为短期记忆按原始顺序传入模型，保证连续追问的上下文完整。
-3. 已完成问答异步持久化，避免 Embedding 延迟阻塞主响应。
-4. 当前问题生成查询向量后，通过 pgvector 召回相关长期记忆。
-5. 系统自动排除短期窗口中的重复消息。
-6. 未配置向量模型或 Embedding 服务不可用时，自动降级为关键词上下文检索。
-
-## 生产部署
-
-1. 准备 `.env.production` 或生产环境变量。
-2. 构建前后端：
+### 验证改动
 
 ```bash
-cd backend
-pnpm build
-
-cd ../frontend
-pnpm build
+pnpm check
+pnpm --dir frontend exec playwright install chromium
+pnpm test:e2e
+pnpm test:hmr
 ```
 
-3. 使用生产 Compose 启动：
+- `pnpm check` 依次运行两端的 lint、类型检查、单元测试和生产构建。只跑单测可用 `pnpm test`，查看覆盖率可用 `pnpm test:coverage`。
+- 首次运行浏览器测试前安装 Chromium。`pnpm test:e2e` 使用前端构建产物，覆盖桌面和移动端的游客流程、Chat、简历切换和保存等场景。测试拦截 API，真实数据库与模型需分别验证。
+- `pnpm test:hmr` 验证 Vite 热更新。隔离数据库测试使用独立的 `.env.test` 和以 `_test` 结尾的数据库，操作见[开发与验证流程](./docs/operations/development.md)。
 
-```bash
-docker-compose -f docker-compose.production.yml up -d --build
-```
+### 修改界面
 
-4. 检查服务状态、数据库迁移、上传目录权限和前端 API 地址。
+共享组件位于 [components/common](./frontend/src/components/common/)。增删查改使用 [CrudButton](./frontend/src/components/common/CrudButton.tsx)，悬浮提示使用 [AppTooltip](./frontend/src/components/common/AppTooltip.tsx)。主题和组件颜色集中在 [colors.css](./frontend/src/theme/colors.css)。修改实际界面后，记得同步根目录原型，保留历史评审快照。
 
-## 版本
+## 部署与贡献
 
-当前版本：**2.0.0**
+- **生产部署**　从[生产模板](./config/env/.env.production.example)准备根目录 `.env.production`，按[部署指南](./docs/operations/deployment.md)构建容器、执行迁移并检查服务。勿复用开发密钥或将凭据写入 `VITE_` 变量。
+- **产品范围**　[文档中心](./docs/README.md)区分已实现行为和后续目标。3.0 的发布条件见[集中验收清单](./docs/testing/v3-acceptance-checklist.md)。
+- **参与开发**　先阅读[仓库约定](./AGENTS.md)及对应的[前端指南](./frontend/AGENTS.md)或[后端指南](./backend/AGENTS.md)。提交与发布检查见 [CI/CD](./docs/operations/ci-cd.md)。
 
-## License
+## 使用范围
 
 仅用于学习、研究与项目展示。正式商用前请补充许可证、隐私政策和模型服务合规说明。
