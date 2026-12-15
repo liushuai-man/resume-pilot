@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useEffect, useState } from 'react';
 import { Badge, Button, Input, Loader } from '@mantine/core';
 import { Download, Save } from 'lucide-react';
@@ -37,7 +38,7 @@ export default function EditorHeaderToolbar({ title, onSave, onExport, lastModif
       </Badge>
     </div>
     <div className="flex shrink-0 items-center gap-2">
-      <Button size="xs" radius="md" color="teal" className="h-8 px-3" onClick={onSave} disabled={isSaving} loading={isSaving} leftSection={<Save size={14} />}>{isGuest ? '缓存到本机' : '保存'}</Button>
+      <CrudButton size="xs" radius="md" onClick={onSave} disabled={isSaving} loading={isSaving} leftSection={<Save size={14} />}>{isGuest ? '缓存到本机' : '保存'}</CrudButton>
       <Button variant="outline" size="xs" radius="md" color="teal" className="h-8 px-3" onClick={onExport} disabled={isSaving} leftSection={<Download size={14} />}>导出 PDF</Button>
     </div>
   </div>;

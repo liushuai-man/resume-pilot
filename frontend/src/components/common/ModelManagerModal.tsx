@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useState, useEffect } from 'react';
 import {
   Modal,
@@ -399,13 +400,13 @@ export default function ModelManagerModal({
               )}
 
               <Group justify="flex-end" gap="sm">
-                <Button size="sm" onClick={handleSubmit} loading={loading}>
+                <CrudButton size="sm" onClick={handleSubmit} loading={loading}>
                   {saveError
                     ? '重新测试并保存'
                     : editingId
                       ? '保存修改'
                       : '保存模型'}
-                </Button>
+                </CrudButton>
               </Group>
             </Stack>
           </Paper>

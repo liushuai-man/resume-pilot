@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useState, useRef, useEffect } from 'react';
 import { useDocumentStore } from '@/store/useDocumentStore';
 import { SECTION_TYPE_CONFIGS } from '@/types/resume-document';
@@ -299,22 +300,11 @@ export function SectionList({ onSectionClick }: SectionListProps) {
         })}
 
         <div style={{ position: 'relative', marginTop: '8px' }} ref={addBtnRef}>
-          <button
+          <CrudButton fullWidth
             onClick={() => setShowAddMenu(!showAddMenu)}
-            style={{
-              width: '100%',
-              padding: '10px',
-              border: '2px dashed #d1d5db',
-              borderRadius: '6px',
-              backgroundColor: 'transparent',
-              color: 'rgb(var(--color-muted))',
-              fontSize: '13px',
-              cursor: 'pointer',
-              transition: 'all 0.2s',
-            }}
           >
             + 添加模块
-          </button>
+          </CrudButton>
 
           {showAddMenu && (
             <div

@@ -52,7 +52,9 @@ test('guest can create, cache, and reload a local resume without a cloud write',
     }
   });
   await enterGuest(page);
-  await page.getByRole('button', { name: '创建简历', exact: true }).click();
+  const create = page.getByRole('button', { name: '创建简历', exact: true });
+  await expect(create).toHaveCSS('background-color', 'rgb(23, 107, 82)');
+  await create.click();
   await expect(page).toHaveURL(/\/resumes\/guest-[^/]+\/edit$/);
   const title = page.getByPlaceholder('简历标题');
   await title.fill('浏览器测试草稿');
@@ -249,6 +251,9 @@ test('appearance follows system changes until explicitly overridden', async ({ p
   await page.getByRole('button', { name: '跟随系统' }).click();
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await navigateFromSidebar(page, '岗位信息');
+  for (const name of ['添加 JD', '删除岗位']) {
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCSS('background-color', 'rgb(23, 107, 82)');
+  }
   const field = page.locator('input:disabled').first();
   await expect(field).toHaveCSS('background-color', 'rgb(68, 71, 72)');
   await expect(field).toHaveCSS('color', 'rgb(239, 239, 236)');

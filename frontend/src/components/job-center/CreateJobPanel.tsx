@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { Check, Loader2, X } from 'lucide-react';
 
 export type CreateProgress = 'idle' | 'saving' | 'analyzing' | 'error';
@@ -102,10 +103,10 @@ export default function CreateJobPanel(props: CreateJobPanelProps) {
         <button disabled={props.busy} onClick={props.onCancel} className="rounded-lg border px-4 py-2 disabled:opacity-50">
           {props.savedJobId ? '查看已保存 JD' : '取消'}
         </button>
-        <button disabled={props.busy} onClick={props.onSubmit} className="flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white disabled:opacity-50">
-          {props.busy && <Loader2 size={16} className="animate-spin" />}
+        <CrudButton disabled={props.busy} onClick={props.onSubmit}>
+          {props.busy && <Loader2 size={16} />}
           {props.guest ? '保存到本机' : props.savedJobId ? '重新分析' : '保存并分析'}
-        </button>
+        </CrudButton>
       </div>
     </div>
   );

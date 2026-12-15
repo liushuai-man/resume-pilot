@@ -1,3 +1,5 @@
+:root { --crud-color: #176b52; }
+
 :root,
 html[data-theme='light'] {
   --color-sidebar: 247 247 246;

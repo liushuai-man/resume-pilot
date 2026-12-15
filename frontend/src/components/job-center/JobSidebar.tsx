@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { Check, Plus } from 'lucide-react';
 import type { JobDescription } from '@/types/job';
 
@@ -14,7 +15,7 @@ export default function JobSidebar({ jobs, selectedId, onSelect, onCreate, disab
     <aside className="w-72 shrink-0 overflow-y-auto rounded-xl border border-border bg-surface p-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <div><h2 className="text-base font-semibold">目标岗位</h2><p className="text-xs text-muted">{jobs.length} 个 JD</p></div>
-        <button type="button" onClick={onCreate} disabled={disabled} aria-label="添加 JD" title="添加 JD" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-contrast transition hover:bg-brand-hover disabled:opacity-50"><Plus size={17}/></button>
+        <CrudButton iconOnly type="button" onClick={onCreate} disabled={disabled} aria-label="添加 JD" title="添加 JD"><Plus size={17}/></CrudButton>
       </div>
       <div className="space-y-2">
         {jobs.map((job) => (

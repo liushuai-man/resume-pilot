@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useState } from 'react';
 import { Button, Loader, Modal } from '@mantine/core';
 import { ChevronLeft, ChevronRight, Eye, FileImage, FileText, MoreHorizontal, Trash2 } from 'lucide-react';
@@ -80,9 +81,9 @@ export default function ImportedResume({ resume, onDelete }: ImportedResumeProps
             </Menu.Dropdown>
           </Menu>
         </div>
-        <button type="button" onClick={openPreview} className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#AEBBD3] bg-[#EDF1F8] px-4 text-sm font-semibold text-[#435B8E] transition hover:border-[#526A9E] hover:bg-[#E4EAF5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526A9E]">
+        <CrudButton fullWidth mt="sm" type="button" onClick={openPreview}>
           <Eye size={15} />查看原简历
-        </button>
+        </CrudButton>
       </div>
     </article>
 

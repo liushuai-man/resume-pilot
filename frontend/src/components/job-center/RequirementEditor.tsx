@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { X } from 'lucide-react';
 import type { JobRequirement } from '@/types/job';
 
@@ -25,13 +26,12 @@ export default function RequirementEditor({
       <div className="flex items-center justify-between">
         <h3 className="font-semibold text-gray-800">{title}</h3>
         {!disabled && (
-          <button
+          <CrudButton
             type="button"
-            className="text-sm text-blue-600 hover:text-blue-700"
             onClick={() => onChange([...value, emptyRequirement()])}
           >
             + 添加
-          </button>
+          </CrudButton>
         )}
       </div>
       {value.length === 0 && (
@@ -61,14 +61,13 @@ export default function RequirementEditor({
               placeholder="要求摘要"
             />
             {!disabled && (
-              <button
+              <CrudButton iconOnly
                 type="button"
                 aria-label="删除"
                 onClick={() => onChange(value.filter((_, itemIndex) => itemIndex !== index))}
-                className="text-gray-400 hover:text-red-500"
               >
                 <X size={17} />
-              </button>
+              </CrudButton>
             )}
           </div>
           <textarea

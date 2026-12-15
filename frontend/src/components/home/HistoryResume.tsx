@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useMemo, useState } from 'react';
 import { Button, Menu, Modal, Tooltip } from '@mantine/core';
 import { Download, Edit3, Eye, History, MessageSquare, MoreHorizontal, Trash2 } from 'lucide-react';
@@ -94,14 +95,14 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
         </div>
         <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
           <Tooltip label="在 Chat 中修改">
-            <button type="button" className="tool-icon-button" aria-label="在 Chat 中修改" onClick={() => navigate({ pathname: '/workbench', search: new URLSearchParams({ resume: id }).toString() })}>
+            <CrudButton iconOnly type="button" aria-label="在 Chat 中修改" onClick={() => navigate({ pathname: '/workbench', search: new URLSearchParams({ resume: id }).toString() })}>
               <MessageSquare size={17} aria-hidden="true" />
-            </button>
+            </CrudButton>
           </Tooltip>
           <Tooltip label="手动编辑">
-            <button type="button" className="tool-icon-button" aria-label="手动编辑" onClick={() => navigate(`/resumes/${id}/edit`)}>
+            <CrudButton iconOnly type="button" aria-label="手动编辑" onClick={() => navigate(`/resumes/${id}/edit`)}>
               <Edit3 size={17} aria-hidden="true" />
-            </button>
+            </CrudButton>
           </Tooltip>
         </div>
       </div>
@@ -111,7 +112,7 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
       <div className="overflow-hidden border-t border-[#D8E1DD]">
         <div className="max-h-[70vh] overflow-auto bg-[#EDF2F0]"><DocumentPreview document={document} className="min-h-full" /></div>
         <div className="flex justify-end gap-3 border-t border-[#D8E1DD] bg-white p-4">
-          <Button variant="outline" color="teal" onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</Button>
+          <CrudButton onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</CrudButton>
           <Button color="teal" loading={isExporting} onClick={() => void handleExport()}>导出 PDF</Button>
         </div>
       </div>

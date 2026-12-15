@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { aiApi, type ChatReviewDraft } from '@/api/ai.api';
 import { notification } from '@/components/common/Notification';
@@ -136,14 +137,14 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
         <label className="grid gap-1 text-sm">岗位名称<input className="rounded-md border border-border bg-surface p-2" value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={120} /></label>
         <label className="grid gap-1 text-sm">JD 原文<textarea className="rounded-md border border-border bg-surface p-2" value={rawText} onChange={(event) => setRawText(event.target.value)} required minLength={30} maxLength={50000} rows={4} /></label>
       </>}
-      <button type="submit" className="tool-button" disabled={busy}>{busy ? '正在处理…' : task === 'jd' ? '确认并保存 JD' : task === 'ats' ? '运行结构检查' : '运行岗位匹配'}</button>
+      <CrudButton type="submit" disabled={busy}>{busy ? '正在处理…' : task === 'jd' ? '确认并保存 JD' : task === 'ats' ? '运行结构检查' : '运行岗位匹配'}</CrudButton>
     </form>}
     {savedReview && <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
       <p>此会话有已保存的审阅草稿。</p>
       <details><summary>查看草稿文本</summary><p className="whitespace-pre-wrap break-words">{savedReview.text}</p></details>
       <div className="flex flex-wrap gap-2">
-        {savedReview.jobId === job?.id && savedReview.jobProfileId === profile?.id && <button type="button" className="tool-button" disabled={busy} onClick={() => void restoreReview()}>恢复审阅草稿</button>}
-        <button type="button" className="tool-button" disabled={busy} onClick={() => void discardReview()}>删除已保存草稿</button>
+        {savedReview.jobId === job?.id && savedReview.jobProfileId === profile?.id && <CrudButton type="button" disabled={busy} onClick={() => void restoreReview()}>恢复审阅草稿</CrudButton>}
+        <CrudButton type="button" disabled={busy} onClick={() => void discardReview()}>删除已保存草稿</CrudButton>
       </div>
     </div>}
     {error && <p role="alert" className="text-sm text-danger">{error}</p>}

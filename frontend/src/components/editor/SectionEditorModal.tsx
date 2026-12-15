@@ -1,4 +1,5 @@
-import { Button, Drawer } from '@mantine/core';
+import CrudButton from '@/components/common/CrudButton';
+import { Drawer } from '@mantine/core';
 import { useDocumentStore } from '@/store/useDocumentStore';
 import { SectionTitleInput } from './editors/EditorCommon';
 import { ProfileEditor } from './editors/ProfileEditor';
@@ -33,8 +34,8 @@ export function SectionEditorModal({ isOpen, onClose }: SectionEditorModalProps)
       {section.type !== 'profile' && <SectionTitleInput title={section.title} onChange={(title) => updateSectionTitle(section.id, title)}/>}
       {EditorComponent && <EditorComponent sectionId={section.id} data={section.data} onChange={(data: any) => updateSectionData(section.id, data)}/>}
       <div className="sticky bottom-0 mt-5 flex items-center justify-between gap-3 border-t border-border bg-surface py-4">
-        {section.type !== 'profile' ? <button className="text-xs text-danger" onClick={() => { if (window.confirm(`确定删除「${section.title}」模块吗？`)) { removeSection(section.id); onClose(); } }}>删除此模块</button> : <span/>}
-        <Button color="teal" onClick={onClose}>完成编辑</Button>
+        {section.type !== 'profile' ? <CrudButton onClick={() => { if (window.confirm(`确定删除「${section.title}」模块吗？`)) { removeSection(section.id); onClose(); } }}>删除此模块</CrudButton> : <span/>}
+        <CrudButton onClick={onClose}>完成编辑</CrudButton>
       </div>
     </>}
   </Drawer>;

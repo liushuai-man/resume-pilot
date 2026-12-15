@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Check, FileText, Loader2, RefreshCw, Save, Sparkles, Trash2 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -573,9 +574,9 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                   ? <div className="space-y-4">
                       {!isGuest && selectedResumeId && (
                         <div className="flex flex-wrap items-center gap-2">
-                          <button type="button" className="tool-button" disabled={historyLoading} onClick={() => void loadMatchHistory()}>
+                          <CrudButton type="button" disabled={historyLoading} onClick={() => void loadMatchHistory()}>
                             {historyLoading ? '正在加载记录…' : historyError ? '重试加载记录' : '查看匹配历史'}
-                          </button>
+                          </CrudButton>
                           {matchHistory !== null && (
                             <select aria-label="选择匹配记录" className="max-w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-ink" value={historySelection} onChange={(event) => setHistorySelection(event.target.value)}>
                               <option value="">最近一次匹配</option>
@@ -601,7 +602,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
             <div className="min-w-0 border-r border-gray-100 pr-6">
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="text-xl font-bold">JD 原文</h2><p className="mt-1 text-sm text-gray-500">{selected.company || '未填写公司'}</p></div>
-                <button onClick={removeJob} className="text-gray-400 hover:text-red-500"><Trash2 size={18} /></button>
+                <CrudButton iconOnly aria-label="删除岗位" onClick={removeJob}><Trash2 size={18} /></CrudButton>
               </div>
               <pre className="mt-5 max-h-[570px] overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-4 font-sans text-sm leading-7 text-gray-700">{selected.rawText}</pre>
             </div>
@@ -630,8 +631,8 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                 </div>
                 <div className="flex gap-2">
                   {profile && <button disabled={busy} onClick={analyze} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm">{busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}重新分析</button>}
-                  {profile && editable && <button disabled={busy} onClick={saveProfile} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm"><Save size={15} />保存</button>}
-                  {profile && editable && <button disabled={busy} onClick={confirmProfile} className="flex items-center gap-1 rounded-lg bg-green-600 px-3 py-2 text-sm text-white"><Check size={15} />确认画像</button>}
+                  {profile && editable && <CrudButton disabled={busy} onClick={saveProfile}><Save size={15} />保存</CrudButton>}
+                  {profile && editable && <CrudButton disabled={busy} onClick={confirmProfile}><Check size={15} />确认画像</CrudButton>}
                 </div>
               </div>
 
@@ -655,7 +656,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
             )}
           </div>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center text-center"><h2 className="text-xl font-bold">建立你的目标岗位</h2><p className="mt-2 text-gray-500">从粘贴一份真实 JD 开始。</p><button onClick={openCreate} className="mt-5 rounded-lg bg-[#176B52] px-4 py-2 text-white transition hover:bg-[#10563F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52]">添加 JD</button></div>
+          <div className="flex h-full flex-col items-center justify-center text-center"><h2 className="text-xl font-bold">建立你的目标岗位</h2><p className="mt-2 text-gray-500">从粘贴一份真实 JD 开始。</p><CrudButton className="mt-5" onClick={openCreate}>添加 JD</CrudButton></div>
         )}
       </section>
       </div>

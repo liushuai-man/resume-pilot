@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { ActionIcon, Input, Select } from '@mantine/core';
 import { ArrowDownAZ, ArrowUpAZ, Plus, Search, Upload, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
@@ -119,8 +120,8 @@ export default function HomePage() {
             <Select aria-label="简历排序方式" value={sortBy} onChange={(value) => value && setSortBy(value as typeof sortBy)} data={[{ value: 'updated', label: '最近更新' }, { value: 'created', label: '最近创建' }, { value: 'name', label: '按名称' }]} className="w-32" styles={{ input: { borderColor: '#D8E1DD', borderRadius: 8, height: 40 } }} />
             <ActionIcon variant="default" size={40} aria-label={sortOrder === 'asc' ? '切换为降序' : '切换为升序'} title={sortOrder === 'asc' ? '当前升序' : '当前降序'} onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')} styles={{ root: { borderColor: '#D8E1DD', borderRadius: 8 } }}>{sortOrder === 'asc' ? <ArrowDownAZ size={17} /> : <ArrowUpAZ size={17} />}</ActionIcon>
             <input ref={fileInputRef} type="file" accept=".pdf,image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(event) => void importResume(event)} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading} className="flex h-10 items-center gap-2 whitespace-nowrap rounded-lg border border-[#B9CAC3] bg-white px-4 text-sm font-semibold text-[#176B52] transition hover:border-[#176B52] hover:bg-[#F3F8F6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52] disabled:opacity-60"><Upload size={16} />{isUploading ? '导入中…' : '导入简历'}</button>
-            <button type="button" onClick={() => void createResume('classic-blue')} disabled={isCreating} className="flex h-10 items-center gap-2 whitespace-nowrap rounded-lg bg-[#176B52] px-4 text-sm font-semibold text-white transition hover:bg-[#10563F] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#176B52] disabled:opacity-60"><Plus size={16} />{isCreating ? '创建中…' : '创建简历'}</button>
+            <CrudButton h={40} type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading}><Upload size={16} />{isUploading ? '导入中…' : '导入简历'}</CrudButton>
+            <CrudButton h={40} type="button" onClick={() => void createResume('classic-blue')} disabled={isCreating}><Plus size={16} />{isCreating ? '创建中…' : '创建简历'}</CrudButton>
           </div>
         </div>
 

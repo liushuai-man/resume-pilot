@@ -1,4 +1,5 @@
-import { ActionIcon, Badge, Button, Group, Loader, Paper, Text } from '@mantine/core';
+import CrudButton from '@/components/common/CrudButton';
+import { Badge, Group, Loader, Paper, Text } from '@mantine/core';
 import { Pencil, Plus, Star, StarOff, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ModelManagerModal from '@/components/common/ModelManagerModal';
@@ -59,7 +60,7 @@ export default function ProfileModelsPage() {
   return <>
     <div className="mb-5 flex min-h-12 items-start justify-between gap-4 border-b border-[#D8E1DD] pb-4">
       <p className="text-sm text-[#66736D]">管理模拟面试使用的模型配置、连接信息和默认模型。</p>
-      <Button size="sm" leftSection={<Plus size={15} />} onClick={() => openForm()}>添加模型</Button>
+      <CrudButton size="sm" leftSection={<Plus size={15} />} onClick={() => openForm()}>添加模型</CrudButton>
     </div>
       {loading ? <div className="flex min-h-64 items-center justify-center"><Loader color="#176B52" /></div> :
       <div className="space-y-3">
@@ -72,9 +73,9 @@ export default function ProfileModelsPage() {
                 <Text size="xs" c="dimmed" mt={3}>{config.baseUrl || '使用服务商默认地址'}</Text>
               </div>
               <Group gap="xs" wrap="nowrap">
-                <ActionIcon variant="subtle" color="gray" title="编辑模型" onClick={() => openForm(config)}><Pencil size={16} /></ActionIcon>
-                {config.purpose === 'chat' && <ActionIcon variant="subtle" color={config.isDefault ? 'teal' : 'yellow'} title={config.isDefault ? '当前默认模型' : '设为默认'} disabled={config.isDefault} onClick={() => void setDefault(config.id)}>{config.isDefault ? <Star size={16} fill="currentColor" /> : <StarOff size={16} />}</ActionIcon>}
-                <ActionIcon variant="subtle" color="red" title="删除模型" onClick={() => void remove(config.id)}><Trash2 size={16} /></ActionIcon>
+                <CrudButton iconOnly title="编辑模型" onClick={() => openForm(config)}><Pencil size={16} /></CrudButton>
+                {config.purpose === 'chat' && <CrudButton iconOnly title={config.isDefault ? '当前默认模型' : '设为默认'} disabled={config.isDefault} onClick={() => void setDefault(config.id)}>{config.isDefault ? <Star size={16} fill="currentColor" /> : <StarOff size={16} />}</CrudButton>}
+                <CrudButton iconOnly title="删除模型" onClick={() => void remove(config.id)}><Trash2 size={16} /></CrudButton>
               </Group>
             </Group>
           </Paper>)}

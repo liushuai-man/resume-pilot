@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useEffect, useState } from 'react';
 import { AlertCircle, Check, Loader2, RotateCcw, Sparkles, X } from 'lucide-react';
 import { jobApi } from '@/api/job.api';
@@ -159,7 +160,7 @@ export default function JobMatchOptimizationPanel({
         {(result?.mode === 'suggestion' || restoredDraft !== undefined) && <section className="space-y-3 rounded-lg border border-violet-200 bg-violet-50 p-4">
           <label className="block text-xs font-medium text-violet-700">建议文本（可调整）<textarea value={draft} disabled={Boolean(versionId)} onChange={(event) => setDraft(event.target.value)} className="mt-2 min-h-32 w-full rounded-lg border bg-white p-3 text-sm font-normal text-gray-900 disabled:bg-gray-100" /></label>
           <p className="text-sm text-gray-700">{result?.mode === 'suggestion' ? result.reason : '已恢复账号草稿。请核对简历和报告后再应用。'}</p>
-          {onSaveDraft && !versionId && !rejected && <button type="button" className="tool-button" disabled={loading || !draft.trim()} onClick={() => { setLoading(true); void onSaveDraft(draft).catch((cause) => notification.error(getApiErrorMessage(cause, '保存草稿失败'))).finally(() => setLoading(false)); }}>保存审阅草稿</button>}
+          {onSaveDraft && !versionId && !rejected && <CrudButton type="button" disabled={loading || !draft.trim()} onClick={() => { setLoading(true); void onSaveDraft(draft).catch((cause) => notification.error(getApiErrorMessage(cause, '保存草稿失败'))).finally(() => setLoading(false)); }}>保存审阅草稿</CrudButton>}
           {versionId ? <div className="space-y-3 rounded border border-emerald-200 bg-white p-3"><div className="flex items-center justify-between"><span className="flex items-center gap-1 text-xs text-emerald-700"><Check size={14} />已应用并创建快照</span><button disabled={loading} onClick={() => void restore()} className="flex items-center gap-1 text-sm text-emerald-700"><RotateCcw size={14} />撤销应用</button></div>
             {rematching && <p className="flex items-center gap-2 text-xs text-gray-600"><Loader2 size={14} className="animate-spin" />正在基于当前岗位画像重新匹配…</p>}
             {rematchFailed && !rematching && <div className="flex items-center justify-between rounded border border-amber-200 p-2"><span className="text-xs text-amber-700">重新匹配失败，不影响已应用内容。</span><button onClick={() => void rerunMatch()} className="text-xs font-medium text-violet-700">重试匹配</button></div>}

@@ -1,4 +1,5 @@
-import { Card, Text, Button, Modal, Badge } from '@mantine/core';
+import CrudButton from '@/components/common/CrudButton';
+import { Card, Text, Modal, Badge } from '@mantine/core';
 import { Eye, Plus } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { LAYOUT_TEMPLATES } from '@/utils/template-demo-data';
@@ -64,32 +65,28 @@ export default function ResumeTemplate({
 
             {/* Hover 操作层 */}
             <div className="absolute inset-x-0 bottom-[65px] top-0 z-10 flex items-center justify-center gap-3 bg-[#17211D]/32 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
-              <Button
-                variant="filled"
+              <CrudButton
                 size="xs"
-                className="bg-white text-gray-700 hover:bg-gray-100 h-8 px-4"
                 onClick={(e) => {
                   e.stopPropagation();
                   handlePreview(template);
                 }}
                 disabled={loading}
               >
-                <Eye size={13} className="mr-1" />
+                <Eye size={13} />
                 预览
-              </Button>
-              <Button
-                variant="filled"
+              </CrudButton>
+              <CrudButton
                 size="xs"
-                className="bg-[#176B52] hover:bg-[#10563F] text-white h-8 px-4"
                 onClick={(e) => {
                   e.stopPropagation();
                   onSelect(template.layout);
                 }}
                 disabled={loading}
               >
-                <Plus size={13} className="mr-1" />
+                <Plus size={13} />
                 新建
-              </Button>
+              </CrudButton>
             </div>
           </Card>
         ))}
@@ -154,13 +151,12 @@ function TemplatePreviewModal({
       </div>
 
       <div className="p-4 border-t-2 flex justify-end">
-        <Button
+        <CrudButton
           onClick={onSelect}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-8 h-10"
           size="md"
         >
           使用此模板
-        </Button>
+        </CrudButton>
       </div>
     </div>
   );

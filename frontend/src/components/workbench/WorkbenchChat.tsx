@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, FileSearch, LogIn, MessageSquare, Square, UserRound } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -106,8 +107,8 @@ export default function WorkbenchChat({ resume, conversationId, onOpenTool, onTa
   return <div className="flex h-full min-h-0 flex-col">
     {isLoggedIn && <div className="flex items-center gap-3 border-b border-border px-5 py-2 text-xs">
       <select aria-label="会话历史" disabled={running || loading} value={sessionId || ''} className="min-w-0 flex-1 bg-surface text-ink" onChange={(event) => setParams((current) => { const next = new URLSearchParams(current); next.set('chat', event.target.value); return next; })}><option value="" disabled>{loading ? '正在加载会话…' : '新对话'}</option>{sessions.map((session) => <option key={session.id} value={session.id}>{session.title}</option>)}</select>
-      <button disabled={running || loading} onClick={() => setReload((value) => value + 1)}>刷新会话</button>
-      {sessionId && <button disabled={running || loading} onClick={() => { if (!window.confirm('删除这段会话及其记忆？')) return; void aiApi.deleteConversation(sessionId).then(() => { setParams((current) => { const next = new URLSearchParams(current); next.delete('chat'); return next; }); setReload((value) => value + 1); }).catch((cause) => setError(getApiErrorMessage(cause, '删除失败'))); }}>删除</button>}
+      <CrudButton disabled={running || loading} onClick={() => setReload((value) => value + 1)}>刷新会话</CrudButton>
+      {sessionId && <CrudButton disabled={running || loading} onClick={() => { if (!window.confirm('删除这段会话及其记忆？')) return; void aiApi.deleteConversation(sessionId).then(() => { setParams((current) => { const next = new URLSearchParams(current); next.delete('chat'); return next; }); setReload((value) => value + 1); }).catch((cause) => setError(getApiErrorMessage(cause, '删除失败'))); }}>删除</CrudButton>}
     </div>}
     <div className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 md:px-9" aria-label="Agent 对话">
       {messages.length === 0 && !taskPanel ? <div className="mx-auto flex h-full min-h-[220px] max-w-2xl flex-col justify-center pb-8">
