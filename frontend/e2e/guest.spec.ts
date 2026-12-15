@@ -79,8 +79,15 @@ test('sidebar separates primary modules from settings and profile', async ({ pag
   const profile = await page.getByRole('button', { name: '个人中心', exact: true }).boundingBox();
   const settings = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
   expect(profile).not.toBeNull();
-  expect(settings).not.toBeNull();
-  const labels = ['我的简历', '模拟面试', '岗位信息', 'Chat', '联系作者', '设置', '个人中心'];
+  expect(settings!.y).toEqual(profile!.y);
+  const login = page.getByRole('button', { name: '登录', exact: true });
+  expect((await login.boundingBox())!.y).toEqual(profile!.y);
+  await expect(login).toHaveText('登录');
+  if (!isMobile) {
+    await page.getByRole('button', { name: '联系作者' }).hover();
+    await expect(page.getByRole('tooltip')).toHaveText('联系作者');
+  }
+  const labels = ['我的简历', 'Chat', '模拟面试', '岗位信息', '个人中心'];
   const positions = await Promise.all(labels.map(async (name) => {
     const button = page.getByRole('button', { name, exact: true });
     return (await button.boundingBox())!.y;
