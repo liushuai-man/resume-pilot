@@ -41,6 +41,10 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
     })}
     <div className="flex-1" />
     <div className={`flex items-center gap-1 border-t border-border pt-3 ${compact ? 'flex-col' : ''}`}>
+      <SidebarAction label="联系作者" onClick={() => notification.info('联系作者的方式尚未配置')}><Mail size={17}/></SidebarAction>
+      <SidebarAction label="设置" active={matches('/settings')} onClick={() => go('/settings')}><Settings size={17}/></SidebarAction>
+    </div>
+    <div className={`flex items-center gap-1 ${compact ? 'flex-col' : ''}`}>
       <SidebarAction label="个人中心" active={matches('/profile')} onClick={() => go('/profile')} avatar>
         <UserRound size={17}/>
       </SidebarAction>
@@ -50,9 +54,6 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
           {compact ? (isLoggedIn ? <LogOut size={17}/> : <LogIn size={17}/>) : isLoggedIn ? '退出登录' : '登录'}
         </button>
       </Tooltip>
-      {!compact && <div className="flex-1"/>}
-      <SidebarAction label="联系作者" onClick={() => notification.info('联系作者的方式尚未配置')}><Mail size={17}/></SidebarAction>
-      <SidebarAction label="设置" active={matches('/settings')} onClick={() => go('/settings')}><Settings size={17}/></SidebarAction>
     </div>
   </div>;
 
@@ -71,7 +72,7 @@ function SidebarAction({ label, active, avatar, children, onClick }: {
 }) {
   return <Tooltip label={label} position="top" events={{ hover: true, focus: true, touch: false }}>
     <button type="button" aria-label={label} aria-current={active ? 'page' : undefined} onClick={onClick}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center hover:bg-surface-muted ${avatar ? 'rounded-full border border-border-strong' : 'rounded-lg'} ${active ? 'bg-brand-soft text-brand' : 'text-muted'}`}>
+      className={`flex h-9 w-9 shrink-0 items-center justify-center hover:bg-surface-muted ${avatar ? 'rounded-full border border-border-strong' : 'rounded-lg'} ${active ? 'bg-brand-soft text-brand' : avatar ? 'text-muted' : 'text-subtle hover:text-ink'}`}>
       {children}
     </button>
   </Tooltip>;

@@ -83,12 +83,14 @@ test('sidebar separates primary modules from settings and profile', async ({ pag
   const profile = await page.getByRole('button', { name: '个人中心', exact: true }).boundingBox();
   const settings = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
   expect(profile).not.toBeNull();
-  expect(settings!.y).toEqual(profile!.y);
+  const contact = page.getByRole('button', { name: '联系作者', exact: true });
+  expect((await contact.boundingBox())!.y).toEqual(settings!.y);
+  expect(settings!.y + settings!.height).toBeLessThan(profile!.y);
   const login = page.getByRole('button', { name: '登录', exact: true });
   expect((await login.boundingBox())!.y).toEqual(profile!.y);
   await expect(login).toHaveText('登录');
   if (!isMobile) {
-    await page.getByRole('button', { name: '联系作者' }).hover();
+    await contact.hover();
     await expect(page.getByRole('tooltip')).toHaveText('联系作者');
   }
   const labels = ['我的简历', 'Chat', '模拟面试', '岗位信息', '个人中心'];
@@ -105,6 +107,9 @@ test('sidebar separates primary modules from settings and profile', async ({ pag
     await expect(page.getByRole('button', { name: '展开导航' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('button', { name: '展开导航' })).toBeVisible();
+    const compactSettings = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
+    expect((await contact.boundingBox())!.y).toBeLessThan(compactSettings!.y);
+    expect(compactSettings!.y).toBeLessThan((await page.getByRole('button', { name: '个人中心' }).boundingBox())!.y);
     await page.getByRole('button', { name: '展开导航' }).click();
   }
   await navigateFromSidebar(page, '个人中心');
