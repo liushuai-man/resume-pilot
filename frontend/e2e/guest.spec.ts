@@ -80,11 +80,17 @@ test('guest file import leads to login', async ({ page }) => {
 test('sidebar separates primary modules from settings and profile', async ({ page, isMobile }) => {
   await enterGuest(page);
   if (isMobile) await page.getByRole('button', { name: '打开导航' }).click();
-  const profile = await page.getByRole('button', { name: '个人中心', exact: true }).boundingBox();
+  const avatar = page.getByRole('button', { name: '个人中心', exact: true });
+  if (isMobile) await avatar.click({ trial: true });
+  const profile = await avatar.boundingBox();
   const settings = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
   expect(profile).not.toBeNull();
   const contact = page.getByRole('button', { name: '联系作者', exact: true });
-  expect((await contact.boundingBox())!.y).toEqual(settings!.y);
+  const mail = (await contact.boundingBox())!;
+  expect(mail.y + mail.height).toBeLessThan(settings!.y);
+  for (const icon of [mail, settings!]) {
+    expect(icon.x + icon.width / 2).toBeCloseTo(profile!.x + profile!.width / 2, 0);
+  }
   expect(settings!.y + settings!.height).toBeLessThan(profile!.y);
   const login = page.getByRole('button', { name: '登录', exact: true });
   expect((await login.boundingBox())!.y).toEqual(profile!.y);

@@ -40,11 +40,11 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
       );
     })}
     <div className="flex-1" />
-    <div className={`flex items-center gap-1 border-t border-border pt-3 ${compact ? 'flex-col' : ''}`}>
+    <div className={`flex flex-col gap-1 pb-1 ${compact ? 'items-center' : 'items-start'}`}>
       <SidebarAction label="联系作者" onClick={() => notification.info('联系作者的方式尚未配置')}><Mail size={17}/></SidebarAction>
       <SidebarAction label="设置" active={matches('/settings')} onClick={() => go('/settings')}><Settings size={17}/></SidebarAction>
     </div>
-    <div className={`flex items-center gap-1 ${compact ? 'flex-col' : ''}`}>
+    <div className={`flex items-center gap-1 border-t border-border pt-3 ${compact ? 'flex-col' : ''}`}>
       <SidebarAction label="个人中心" active={matches('/profile')} onClick={() => go('/profile')} avatar>
         <UserRound size={17}/>
       </SidebarAction>
