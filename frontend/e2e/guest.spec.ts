@@ -234,3 +234,22 @@ test('landing login opens GitHub authorization and handles unavailable OAuth', a
   expect(new URL((await request).url()).searchParams.get('returnTo')).toBe('/resumes');
   await expect(page.getByText(/服务端尚未配置/).first()).toBeVisible();
 });
+
+test('appearance follows system changes until explicitly overridden', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await enterGuest(page);
+  await navigateFromSidebar(page, '设置');
+  const root = page.locator('html');
+  await expect(page.getByRole('button', { name: '跟随系统' })).toHaveAttribute('aria-pressed', 'true');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: '浅色' }).click();
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme', 'light');
+  await page.getByRole('button', { name: '跟随系统' }).click();
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await navigateFromSidebar(page, '岗位信息');
+  const field = page.locator('input:disabled').first();
+  await expect(field).toHaveCSS('background-color', 'rgb(68, 71, 72)');
+  await expect(field).toHaveCSS('color', 'rgb(239, 239, 236)');
+});

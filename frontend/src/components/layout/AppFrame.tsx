@@ -57,7 +57,7 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
   </div>;
 
   return <div className="app-frame flex h-dvh overflow-hidden bg-surface text-ink">
-    <aside aria-label="主导航" className={`hidden shrink-0 border-r border-border bg-canvas transition-[width] duration-200 motion-reduce:transition-none md:block ${collapsed ? 'w-[72px]' : 'w-[224px]'}`}>{navigation(collapsed)}</aside>
+    <aside aria-label="主导航" className={`hidden shrink-0 app-sidebar border-r border-border transition-[width] duration-200 motion-reduce:transition-none md:block ${collapsed ? 'w-[72px]' : 'w-[224px]'}`}>{navigation(collapsed)}</aside>
     <Drawer.Root opened={mobileOpen} onClose={() => setMobileOpen(false)} size={264} padding={0}><Drawer.Overlay/><Drawer.Content aria-label="主导航"><Drawer.Body><button aria-label="关闭导航" onClick={() => setMobileOpen(false)} className="absolute right-3 top-3 z-10 rounded-md p-2 text-muted"><X size={18}/></button><div className="h-dvh">{navigation(false)}</div></Drawer.Body></Drawer.Content></Drawer.Root>
     <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
       <div className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4 md:hidden"><button type="button" aria-label="打开导航" onClick={() => setMobileOpen(true)} className="rounded-md p-1.5 text-muted"><Menu size={20}/></button><Brand/></div>
