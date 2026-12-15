@@ -3,7 +3,9 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Loader, Modal, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { CheckCircle2, PanelRightOpen } from 'lucide-react';
-import { InterviewChat, InterviewNotesPanel, InterviewReport } from '@/components/interview';
+import InterviewChat from '@/components/interview/InterviewChat';
+import InterviewNotesPanel from '@/components/interview/InterviewNotesPanel';
+import InterviewReport from '@/components/interview/InterviewReport';
 import InterviewResumePreview from '@/components/interview/InterviewResumePreview';
 import InterviewToolbar from '@/components/interview/InterviewToolbar';
 import InterviewTranscriptPanel from '@/components/interview/InterviewTranscriptPanel';
@@ -42,8 +44,6 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
 
   const [questionCount, setQuestionCount] = useState('');
   const [pdfPage, setPdfPage] = useState(1);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState(false);
   const [toolWidth, setToolWidth] = useState(() => Math.min(INTERVIEW_TOOL_MAX_WIDTH, Math.max(INTERVIEW_TOOL_MIN_WIDTH, Number(localStorage.getItem('resume-pilot:interview-tool-width')) || 520)));
   const [resizing, setResizing] = useState(false);
   const [reportReadyOpen, setReportReadyOpen] = useState(false);
@@ -51,11 +51,8 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setPdfPage(1); setPreviewError(false); setPreviewLoading(Boolean(resources.resume?.content?.isUploadedFile));
+    setPdfPage(1);
   }, [resources.resume?.id]);
-  useEffect(() => {
-    if (resources.resume?.content?.isUploadedFile) { setPreviewError(false); setPreviewLoading(true); }
-  }, [pdfPage, resources.resume?.content?.isUploadedFile, resources.resume?.id]);
   useEffect(() => {
     if (interview.sessionResumeId) resources.setSelectedResumeId(interview.sessionResumeId);
     if (interview.sessionId) setQuestionCount(interview.questionCountMode === 'adaptive' ? '' : String(interview.maxQuestions));
@@ -156,8 +153,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
           : workspace.activePanel === 'transcript' ? <InterviewTranscriptPanel questions={interview.questions} answers={interview.answers} getSectionName={getSectionName} />
           : workspace.activePanel === 'notes' ? <InterviewNotesPanel notes={workspace.notes} sessionStarted={Boolean(interview.sessionId)} onChange={workspace.setNotes} />
           : <InterviewResumePreview resume={interview.context?.resumeContent ? { id: interview.sessionResumeId, title: interview.context.resumeTitle, content: interview.context.resumeContent } : isGuest ? resources.resume : null} highlightSection={interview.currentQuestion?.sectionKey} pdfPage={pdfPage}
-              loading={previewLoading} error={previewError} onPageChange={setPdfPage} onLoad={() => setPreviewLoading(false)}
-              onError={() => { setPreviewLoading(false); setPreviewError(true); }} />}
+              onPageChange={setPdfPage} />}
         </div>
         </div>
       </aside>

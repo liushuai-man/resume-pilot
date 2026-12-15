@@ -9,7 +9,6 @@ interface ThemeContextValue {
   preference: Preference;
   setPreference: (scheme: Preference) => void;
   colorScheme: ColorScheme;
-  toggleColorScheme: () => void;
 }
 
 const STORAGE_KEY = 'resume-pilot-color-scheme';
@@ -37,7 +36,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     () => ({
       colorScheme,
       preference, setPreference,
-      toggleColorScheme: () => setPreference(colorScheme === 'light' ? 'dark' : 'light'),
     }),
     [colorScheme, preference]
   );

@@ -288,3 +288,28 @@ test('Chat keeps the welcome and composer together on large displays and phones'
   expect(input.y - title.y).toBeLessThan(360);
   if (!isMobile) expect(input.width).toBeGreaterThan(800);
 });
+
+test('imported PDF preview paginates, recovers from errors and stays read-only', async ({ page }) => {
+  const resume = {
+    id: 'sample-file', title: '导入测试', created_at: '2026-01-01', updated_at: '2026-01-01',
+    content: { isUploadedFile: true, fileType: 'pdf', pageCount: 2, fileUrl: 'sample.pdf' },
+  };
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { code: 200, data: { id: 'tester', github_login: 'tester' } } }));
+  await page.route('**/api/resume', route => route.fulfill({ json: { code: 200, data: [resume] } }));
+  await page.route('**/api/upload/resume/sample-file/preview?*', route =>
+    route.request().url().endsWith('page=2')
+      ? route.fulfill({ status: 404 })
+      : route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="140"/>' }));
+  await page.goto('/');
+  await page.getByRole('button', { name: '导入测试更多操作' }).click();
+  await page.getByRole('menuitem', { name: '预览简历' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('导入文件仅供查看，不支持编辑')).toBeVisible();
+  const first = dialog.getByRole('img', { name: '导入测试第 1 页' });
+  await expect(first).toHaveJSProperty('naturalWidth', 100);
+  await dialog.getByRole('button', { name: '下一页' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('暂时无法预览');
+  await dialog.getByRole('button', { name: '上一页' }).click();
+  await expect(first).toHaveJSProperty('naturalWidth', 100);
+  await expect(dialog.getByRole('button', { name: '上一页' })).toBeDisabled();
+});

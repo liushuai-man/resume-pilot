@@ -116,29 +116,3 @@ export const routes: RouteConfig[] = [
     element: React.createElement(NotFoundPage),
   },
 ];
-
-// 路由名称常量
-export const ROUTE_NAMES = {
-  LOGIN: '/auth/login',
-  HOME: '/resumes',
-  RESUME_EDITOR: '/resumes/:id/edit',
-  RESUME_OPTIMIZATIONS: '/resumes/:id/optimizations',
-  RESUME_INTERVIEW: '/interviews',
-  JOBS: '/jobs',
-  INTERVIEWS: '/interviews',
-  HISTORY: '/interviews/history',
-};
-
-// 生成带参数的路由路径
-export const generateRoutePath = (
-  route: string,
-  params?: Record<string, string>
-): string => {
-  let path = route;
-  if (params) {
-    Object.entries(params).forEach(([key, value]) => {
-      path = path.replace(`:${key}`, value);
-    });
-  }
-  return path;
-};

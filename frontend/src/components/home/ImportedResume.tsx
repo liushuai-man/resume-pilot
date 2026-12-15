@@ -1,8 +1,9 @@
 import CrudButton from '@/components/common/CrudButton';
 import { useState } from 'react';
-import { Button, Loader, Modal } from '@mantine/core';
-import { ChevronLeft, ChevronRight, Eye, FileImage, FileText, MoreHorizontal, Trash2 } from 'lucide-react';
-import { Menu } from '@mantine/core';
+import { Modal } from '@mantine/core';
+import { Eye, FileImage, FileText } from 'lucide-react';
+import ResumeActionsMenu from './ResumeActionsMenu';
+import UploadedFilePreview, { filePreviewUrl } from '@/components/preview/UploadedFilePreview';
 import type { Resume } from '@/types/resume';
 import { resumeApi } from '@/api/home.api';
 import { notification } from '@/components/common/Notification';
@@ -14,31 +15,15 @@ interface ImportedResumeProps {
   onDelete?: (id: string) => void;
 }
 
-const filePreviewUrl = (resume: Resume, page: number) => {
-  const base = `${import.meta.env.VITE_API_BASE_URL}/api/upload/resume/${resume.id}`;
-  return resume.content.fileType === 'pdf' ? `${base}/preview?page=${page}` : `${base}/file`;
-};
-
 export default function ImportedResume({ resume, onDelete }: ImportedResumeProps) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
-  const [previewError, setPreviewError] = useState(false);
-  const pageCount = Math.max(1, resume.content.pageCount || 1);
   const isPdf = resume.content.fileType === 'pdf';
 
   const openPreview = () => {
     setPage(1);
-    setLoading(true);
-    setPreviewError(false);
     setPreviewOpen(true);
-  };
-
-  const changePage = (nextPage: number) => {
-    setPage(nextPage);
-    setLoading(true);
-    setPreviewError(false);
   };
 
   const confirmDelete = async () => {
@@ -72,14 +57,7 @@ export default function ImportedResume({ resume, onDelete }: ImportedResumeProps
             <h2 className="truncate text-[16px] font-semibold text-[#20283A]">{resume.title}</h2>
             <p className="mt-1 truncate text-xs text-[#73809A]">{resume.content.fileName || `${isPdf ? 'PDF' : '图片'}文件`} · 归档于 {formatDateTime(resume.created_at)}</p>
           </div>
-          <Menu position="bottom-end" shadow="md" width={164}>
-            <Menu.Target><button type="button" aria-label={`${resume.title}更多操作`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#687690] hover:bg-[#E9EDF5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#526A9E]"><MoreHorizontal size={19} /></button></Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item leftSection={<Eye size={15} />} onClick={openPreview}>查看简历</Menu.Item>
-              <Menu.Divider />
-              <Menu.Item color="red" leftSection={<Trash2 size={15} />} onClick={() => setDeleteOpen(true)}>删除简历</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <ResumeActionsMenu title={resume.title} onPreview={openPreview} onDelete={() => setDeleteOpen(true)}/>
         </div>
         <CrudButton fullWidth mt="sm" type="button" onClick={openPreview}>
           <Eye size={15} />查看原简历
@@ -88,21 +66,10 @@ export default function ImportedResume({ resume, onDelete }: ImportedResumeProps
     </article>
 
     <Modal opened={previewOpen} onClose={() => setPreviewOpen(false)} title={resume.title} size="xl" centered>
-      <div className="border-t border-[#D8E1DD]">
-        <div className="relative flex h-[68vh] items-center justify-center overflow-hidden bg-[#EDF2F0] p-4">
-          {loading && !previewError && <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#EDF2F0]"><Loader size="sm" color="#176B52" /></div>}
-          {previewError ? <div className="max-w-sm rounded-xl border border-amber-200 bg-white p-6 text-center"><FileText size={28} className="mx-auto text-amber-500" /><p className="mt-3 text-sm font-semibold text-[#17211D]">原文件暂时无法预览</p><p className="mt-1 text-xs leading-5 text-[#7A8782]">文件可能已失效，可以删除记录后重新导入。</p></div>
-            : <img key={page} src={filePreviewUrl(resume, page)} alt={`${resume.title}第 ${page} 页`} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setPreviewError(true); }} className="h-full w-full object-contain" />}
-        </div>
-        <div className="flex items-center justify-between border-t border-[#D8E1DD] bg-white p-4">
-          <span className="text-xs text-[#66736D]">导入文件仅供查看，不支持编辑</span>
-          {isPdf && pageCount > 1 && <div className="flex items-center gap-2">
-            <Button variant="default" size="xs" aria-label="上一页" disabled={page <= 1} onClick={() => changePage(page - 1)}><ChevronLeft size={15} /></Button>
-            <span className="min-w-16 text-center text-xs text-[#52615B]">{page} / {pageCount}</span>
-            <Button variant="default" size="xs" aria-label="下一页" disabled={page >= pageCount} onClick={() => changePage(page + 1)}><ChevronRight size={15} /></Button>
-          </div>}
-        </div>
+      <div className="h-[70vh]">
+        <UploadedFilePreview resume={resume} page={page} onPageChange={setPage}/>
       </div>
+      <p className="mt-3 text-xs text-muted">导入文件仅供查看，不支持编辑</p>
     </Modal>
     <ConfirmModal opened={deleteOpen} onClose={() => setDeleteOpen(false)} title="删除这份导入简历？" message="删除后无法恢复，使用这份简历创建的关联记录可能会受到影响。" onConfirm={() => void confirmDelete()} confirmText="删除简历" type="warning" />
   </>;

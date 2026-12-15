@@ -1,8 +1,9 @@
+import ResumeActionsMenu from './ResumeActionsMenu';
 import AppTooltip from '@/components/common/AppTooltip';
 import CrudButton from '@/components/common/CrudButton';
 import { useMemo, useState } from 'react';
 import { Button, Menu, Modal } from '@mantine/core';
-import { Download, Edit3, Eye, History, MessageSquare, MoreHorizontal, Trash2 } from 'lucide-react';
+import { Download, Edit3, History, MessageSquare } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Resume, StyleConfig } from '@/types/resume';
 import { notification } from '@/components/common/Notification';
@@ -83,16 +84,10 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
             <h2 className="truncate text-[16px] font-semibold text-[#17211D]">{title}</h2>
             <p className="mt-1 text-xs text-[#7A8782]">更新于 {formatDateTime(updated_at)}</p>
           </div>
-          <Menu position="bottom-end" shadow="md" width={176}>
-            <Menu.Target><button type="button" aria-label={`${title}更多操作`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#66736D] hover:bg-[#F1F5F3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#176B52]"><MoreHorizontal size={19} /></button></Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item leftSection={<Eye size={15} />} onClick={() => setPreviewOpen(true)}>预览简历</Menu.Item>
-              {!isGuest && <Menu.Item leftSection={<History size={15} />} onClick={() => navigate(`/resumes/${id}/optimizations`)}>优化历史</Menu.Item>}
-              <Menu.Item leftSection={<Download size={15} />} onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? '导出中…' : '导出 PDF'}</Menu.Item>
-              <Menu.Divider />
-              <Menu.Item color="red" leftSection={<Trash2 size={15} />} onClick={() => setDeleteOpen(true)}>删除简历</Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <ResumeActionsMenu title={title} onPreview={() => setPreviewOpen(true)} onDelete={() => setDeleteOpen(true)}>
+            {!isGuest && <Menu.Item leftSection={<History size={15} />} onClick={() => navigate(`/resumes/${id}/optimizations`)}>优化历史</Menu.Item>}
+            <Menu.Item leftSection={<Download size={15} />} onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? '导出中…' : '导出 PDF'}</Menu.Item>
+          </ResumeActionsMenu>
         </div>
         <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
           <AppTooltip label="在 Chat 中修改">

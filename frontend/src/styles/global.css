@@ -87,12 +87,6 @@ html[data-theme='dark'] [class~='border-gray-300']:not([data-theme-exempt='true'
   border-color: rgb(var(--color-border)) !important;
 }
 
-html[data-theme='dark'] .theme-toggle {
-  background: rgb(var(--color-brand-soft)) !important;
-  color: rgb(var(--color-brand)) !important;
-  border-color: rgb(var(--color-border-strong)) !important;
-}
-
 @media (prefers-reduced-motion: reduce) {
   html,
   body,

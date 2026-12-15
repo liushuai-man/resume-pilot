@@ -14,7 +14,7 @@
 | J1 JD 管理、生成、编辑与确认画像 | **已满足**。原型 `jc-workspace`。实际有 [JobCenterPage](../../frontend/src/pages/JobCenterPage.tsx) 和[岗位 API](../../backend/src/routes/job.routes.ts) 的创建、详情、删除、分析、画像更新、确认。 | 录入原文，重生成后核对版本，修改并确认画像，旧画像仍可用于历史证据归属。 |
 | J2 结构检查、内容质量和匹配归属 | **部分满足**。岗位页和 API 已有独立能力，最新匹配 DTO 带版本及过期状态。原型结果固定。目标需把结构检查与岗位匹配的区别及过期原因跨入口一致呈现。 | 同一简历对两份画像运行匹配，修改简历或确认新画像后重开旧结果，核对标识与证据。无岗位时可运行结构检查。 |
 | J3 岗位出发进入 Chat 或面试 | **仅原型演示**。快照 `job-optimize`、`job-practice` 带岗位；实际 Chat 路由只读取简历和会话，现有面试创建可接 `jobProfileId`。 | 已选岗位进入 Chat 或准备页，保留正确 JD 与画像。画像未确认或已删除时要求用户处理，不静默替换。 |
-| I1 准备与记录合页 | **需修改**。原型 `iv-welcome` 与 `practice-records` 同页。当前 `/interviews` 进入 [InterviewPage](../../frontend/src/pages/InterviewPage.tsx)，历史使用[独立页面](../../frontend/src/pages/InterviewHistoryPage.tsx)；[InterviewCenterPage](../../frontend/src/pages/InterviewCenterPage.tsx) 组件未挂在当前路由。 | 同页上部选择简历/岗位、下部显示记录，提交开始前无答题框。从岗位或 Chat 进入时预填材料。 |
+| I1 准备与记录合页 | **需修改**。原型 `iv-welcome` 与 `practice-records` 同页。当前 `/interviews` 进入 [InterviewPage](../../frontend/src/pages/InterviewPage.tsx)，历史使用[独立页面](../../frontend/src/pages/InterviewHistoryPage.tsx)；当时的 `InterviewCenterPage` 未挂载，后续已清理。 | 同页上部选择简历/岗位、下部显示记录，提交开始前无答题框。从岗位或 Chat 进入时预填材料。 |
 | I2 冻结、题数、报告和重试 | **已满足**。原型仅固定三题。实际[面试路由](../../backend/src/routes/interview.routes.ts)和[面试服务](../../backend/src/services/interview.service.ts)定义会话、回答、结果、重试和材料快照。 | 用正式简历开场，途中编辑正文及画像，检查该场材料保持不变；重复提交、固定/自适应题数、报告失败后重试。 |
 | I3 当前场次恢复与历史展示 | **部分满足**。已有会话与报告接口及历史入口；目标合页、跨入口归属、旧恢复资料的实际表现待验证。 | 断线、刷新、跨简历及账号切换后恢复正确场次。记录显示当时材料、进度、时间与状态，旧链接仍到达对应历史结果。 |
 | C1 通用与简历会话 | **部分满足**。原型按简历记住本页消息。实际 [Chat 路由](../../backend/src/routes/ai.routes.ts) 与[会话服务](../../backend/src/services/workbench-chat.service.ts)已有创建、列表、读写、删除和归属约束。数据库及记忆隔离待验收。 | 两账号、两简历和一个通用会话并行，查阅旧消息及摘要，验证没有串用和迟到写入。 |
