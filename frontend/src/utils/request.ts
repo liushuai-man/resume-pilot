@@ -5,8 +5,10 @@ import axios, {
   type AxiosError,
 } from 'axios';
 
+export const apiBase = `${import.meta.env.VITE_API_BASE_URL || ''}/api`;
+
 const instance = axios.create({
-  baseURL: `${import.meta.env.VITE_API_BASE_URL || ''}/api`,
+  baseURL: apiBase,
   timeout: 300000, // 增加到 5 分钟
   withCredentials: true,
 });

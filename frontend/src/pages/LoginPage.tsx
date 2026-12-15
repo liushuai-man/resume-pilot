@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '@mantine/core';
 import { ArrowLeft, CloudOff, FileCheck2 } from 'lucide-react';
 import { FaGithub } from 'react-icons/fa';
+import { apiBase } from '@/utils/request';
 import { notification } from '@/components/common/Notification';
 import { useUserStore } from '@/store/useUserStore';
 
@@ -18,6 +19,7 @@ export default function LoginPage() {
     if (!errorCode) return;
 
     const messages: Record<string, string> = {
+      oauth_unavailable: '服务端尚未配置 GitHub 登录，请先使用游客模式',
       auth_failed: 'GitHub 登录失败，请稍后重试',
       missing_code: 'GitHub 未返回授权码，请重新登录',
       access_denied: '你取消了 GitHub 授权',
@@ -29,7 +31,7 @@ export default function LoginPage() {
 
   const handleLoginToGithub = () => {
     try {
-      window.location.href = `/api/auth/github?returnTo=${encodeURIComponent(from)}`;
+      window.location.href = `${apiBase}/auth/github?returnTo=${encodeURIComponent(from)}`;
     } catch (error) {
       console.error('跳转github登录失败:', error);
       navigate('/auth/login');

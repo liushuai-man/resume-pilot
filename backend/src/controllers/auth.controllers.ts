@@ -22,6 +22,10 @@ export const authController = {
    * 前端访问 /api/auth/github，后端重定向到 GitHub 授权页面
    */
   githubAuthRedirect: async (req: Request, res: Response) => {
+    const { clientId, clientSecret, redirectUri } = authConfig.github;
+    if (![clientId, clientSecret, redirectUri].every(value => value?.trim())) {
+      return res.redirect(`${authConfig.frontendUrl}/auth/login?error=oauth_unavailable`);
+    }
     const returnTo = typeof req.query.returnTo === 'string' && req.query.returnTo.startsWith('/')
       ? req.query.returnTo
       : '/resumes';

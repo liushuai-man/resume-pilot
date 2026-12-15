@@ -8,6 +8,7 @@ test.beforeEach(async ({ page }) => {
   // Offline guest tests: no OAuth or model calls, and no live user data.
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
+    if (!url.pathname.startsWith('/api/')) return route.continue();
     if (url.pathname === '/api/auth/me') {
       await route.fulfill({ status: 401, json: { code: 401, message: 'Unauthorized' } });
     } else if (url.pathname === '/api/resume/templates') {
@@ -210,4 +211,17 @@ test('signed-in workbench renders streamed replies and restores the conversation
   await page.getByRole('button', { name: '新建对话', exact: true }).click();
   await expect(page.getByRole('heading', { name: '今天，想从哪里开始？' })).toBeVisible();
   await expect(page.getByText('先梳理你的经历。', { exact: true })).toHaveCount(0);
+});
+
+test('landing login opens GitHub authorization and handles unavailable OAuth', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '登录', exact: true }).first().click();
+  await expect(page).toHaveURL('/auth/login');
+  await page.route('**/api/auth/github?**', route => route.fulfill({
+    status: 302, headers: { location: '/auth/login?error=oauth_unavailable' },
+  }));
+  const request = page.waitForRequest('**/api/auth/github?**');
+  await page.getByRole('button', { name: '使用 GitHub 登录' }).click();
+  expect(new URL((await request).url()).searchParams.get('returnTo')).toBe('/resumes');
+  await expect(page.getByText(/服务端尚未配置/).first()).toBeVisible();
 });

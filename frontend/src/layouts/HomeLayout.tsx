@@ -15,6 +15,11 @@ export default function HomeLayout() {
   const migrationStarted = useRef(false);
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
+    const clearLoginFlag = () => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('login');
+      window.history.replaceState(window.history.state, '', url);
+    };
     const loginSucceeded = urlParams.get('login') === 'success';
     if (isGuest && !loginSucceeded) return;
     // 检查登录状态
@@ -28,7 +33,7 @@ export default function HomeLayout() {
               `欢迎回来，${res.data.github_login}！`,
               '登录成功'
             );
-            window.history.replaceState({}, '', window.location.pathname);
+            clearLoginFlag();
           }
         } else if (res.code === 401 && !isGuest) {
           clearUser();
@@ -41,7 +46,7 @@ export default function HomeLayout() {
             'GitHub 授权已返回，但登录状态未能保存，请检查 Cookie 配置',
             '登录失败'
           );
-          window.history.replaceState({}, '', window.location.pathname);
+          clearLoginFlag();
         }
       }
     };
@@ -78,7 +83,7 @@ export default function HomeLayout() {
   }, [isLoggedIn]);
 
   const handleLogin = () => {
-    navigate('/auth/login');
+    navigate('/auth/login', { state: { from: window.location.pathname + window.location.search } });
   };
 
   const handleLogout = async () => {
