@@ -1,5 +1,6 @@
+import AppTooltip from '@/components/common/AppTooltip';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Drawer, Tooltip } from '@mantine/core';
+import { Drawer } from '@mantine/core';
 import Brand from '@/components/common/Brand';
 import { LogIn, LogOut, Mail, Menu, PanelLeftClose, PanelLeftOpen, Settings, UserRound, X } from 'lucide-react';
 import { primaryItems } from './navigation';
@@ -24,19 +25,19 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
   const navigation = (compact: boolean) => <div className="flex h-full flex-col overflow-y-auto gap-1 p-3 md:gap-1.5 md:p-3.5">
     <div className={`mb-1 flex h-10 items-center ${compact ? 'justify-center' : 'justify-between px-1'}`}>
       <Link to="/" aria-label="AI 简历助手展示页" className="flex min-w-0 items-center gap-2.5 text-ink"><Brand compact={compact}/></Link>
-      {!compact && <button type="button" aria-label="收起导航" onClick={toggle} className="sidebar-toggle hidden rounded-md p-1.5 text-subtle hover:bg-surface-muted md:block"><PanelLeftClose size={17}/></button>}
+      {!compact && <AppTooltip label="收起导航"><button type="button" aria-label="收起导航" onClick={toggle} className="sidebar-toggle hidden rounded-md p-1.5 text-subtle hover:bg-surface-muted md:block"><PanelLeftClose size={17}/></button></AppTooltip>}
     </div>
-    {compact && <Tooltip label="展开导航" position="right"><button type="button" aria-label="展开导航" onClick={toggle} className="mb-3 flex h-9 items-center justify-center rounded-lg text-muted hover:bg-surface-muted"><PanelLeftOpen size={18}/></button></Tooltip>}
+    {compact && <AppTooltip label="展开导航"><button type="button" aria-label="展开导航" onClick={toggle} className="mb-3 flex h-9 items-center justify-center rounded-lg text-muted hover:bg-surface-muted"><PanelLeftOpen size={18}/></button></AppTooltip>}
     <div className="my-1 border-t border-border" />
     {primaryItems.map(({ label, path, icon: Icon }) => {
       const active = matches(path) || (path === '/resumes' && matches('/resume') && !isLegacyInterview)
         || (path === '/interviews' && isLegacyInterview);
       return (
-      <Tooltip key={path} label={label} disabled={!compact} position="right">
+      <AppTooltip key={path} label={label} disabled={!compact}>
         <button type="button" aria-label={label} aria-current={active ? 'page' : undefined} onClick={() => go(path)} className={`shell-nav-item ${active ? 'is-active' : ''} ${compact ? 'justify-center px-0' : 'px-3'}`}>
           <Icon size={18} strokeWidth={1.8}/>{!compact && <span>{label}</span>}
         </button>
-      </Tooltip>
+      </AppTooltip>
       );
     })}
     <div className="flex-1" />
@@ -48,12 +49,12 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
       <SidebarAction label="个人中心" active={matches('/profile')} onClick={() => go('/profile')} avatar>
         <UserRound size={17}/>
       </SidebarAction>
-      <Tooltip label={isLoggedIn ? '退出登录' : '登录'} disabled={!compact}>
+      <AppTooltip label={isLoggedIn ? '退出登录' : '登录'} disabled={!compact}>
         <button type="button" onClick={isLoggedIn ? onLogout : onLogin} aria-label={isLoggedIn ? '退出登录' : '登录'}
           className="flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-xs hover:bg-surface-muted">
           {compact ? (isLoggedIn ? <LogOut size={17}/> : <LogIn size={17}/>) : isLoggedIn ? '退出登录' : '登录'}
         </button>
-      </Tooltip>
+      </AppTooltip>
     </div>
   </div>;
 
@@ -70,10 +71,10 @@ export default function AppFrame({ children, onLogin, onLogout }: Props) {
 function SidebarAction({ label, active, avatar, children, onClick }: {
   label: string; active?: boolean; avatar?: boolean; children: ReactNode; onClick: () => void;
 }) {
-  return <Tooltip label={label} position="top" events={{ hover: true, focus: true, touch: false }}>
+  return <AppTooltip label={label}>
     <button type="button" aria-label={label} aria-current={active ? 'page' : undefined} onClick={onClick}
       className={`flex h-9 w-9 shrink-0 items-center justify-center hover:bg-surface-muted ${avatar ? 'rounded-full border border-border-strong' : 'rounded-lg'} ${active ? 'bg-brand-soft text-brand' : avatar ? 'text-muted' : 'text-subtle hover:text-ink'}`}>
       {children}
     </button>
-  </Tooltip>;
+  </AppTooltip>;
 }

@@ -1,6 +1,7 @@
+import AppTooltip from '@/components/common/AppTooltip';
 import CrudButton from '@/components/common/CrudButton';
 import { useMemo, useState } from 'react';
-import { Button, Menu, Modal, Tooltip } from '@mantine/core';
+import { Button, Menu, Modal } from '@mantine/core';
 import { Download, Edit3, Eye, History, MessageSquare, MoreHorizontal, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Resume, StyleConfig } from '@/types/resume';
@@ -94,16 +95,16 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
           </Menu>
         </div>
         <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
-          <Tooltip label="在 Chat 中修改">
+          <AppTooltip label="在 Chat 中修改">
             <CrudButton iconOnly type="button" aria-label="在 Chat 中修改" onClick={() => navigate({ pathname: '/workbench', search: new URLSearchParams({ resume: id }).toString() })}>
               <MessageSquare size={17} aria-hidden="true" />
             </CrudButton>
-          </Tooltip>
-          <Tooltip label="手动编辑">
+          </AppTooltip>
+          <AppTooltip label="手动编辑">
             <CrudButton iconOnly type="button" aria-label="手动编辑" onClick={() => navigate(`/resumes/${id}/edit`)}>
               <Edit3 size={17} aria-hidden="true" />
             </CrudButton>
-          </Tooltip>
+          </AppTooltip>
         </div>
       </div>
     </article>

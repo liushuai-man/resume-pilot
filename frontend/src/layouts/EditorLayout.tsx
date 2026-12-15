@@ -1,5 +1,6 @@
+import AppTooltip from '@/components/common/AppTooltip';
 import { useEffect, useRef, useState } from 'react';
-import { ActionIcon, Tooltip } from '@mantine/core';
+import { ActionIcon } from '@mantine/core';
 import { PanelLeftClose, PanelRightClose, PanelLeftOpen, PanelRightOpen } from 'lucide-react';
 
 const LEFT_MIN_WIDTH = 240;
@@ -68,11 +69,11 @@ export default function EditorLayout({ children, leftPanel, rightPanel, toolbar 
   return <div className="manual-editor flex h-full flex-col overflow-hidden bg-canvas">
     <header className="flex min-h-12 shrink-0 items-center border-b border-border bg-surface px-3 py-2 sm:px-4">{toolbar}</header>
     <div ref={layoutRef} className="relative flex min-w-0 flex-1 overflow-hidden">
-      {leftCollapsed && <Tooltip label="展开编辑区"><ActionIcon variant="outline" color="teal" radius="md" aria-label="展开编辑区" onClick={() => setLeftCollapsed(false)} className={`${panelButtonClass} left-2 !top-14`}><PanelLeftOpen size={16} /></ActionIcon></Tooltip>}
-      {rightPanel && rightCollapsed && <Tooltip label="展开 优化建议"><ActionIcon variant="outline" color="teal" radius="md" aria-label="展开 优化建议" onClick={() => setRightCollapsed(false)} className={`${panelButtonClass} right-2 !top-14`}><PanelRightOpen size={16} /></ActionIcon></Tooltip>}
+      {leftCollapsed && <AppTooltip label="展开编辑区"><ActionIcon variant="outline" color="teal" radius="md" aria-label="展开编辑区" onClick={() => setLeftCollapsed(false)} className={`${panelButtonClass} left-2 !top-14`}><PanelLeftOpen size={16} /></ActionIcon></AppTooltip>}
+      {rightPanel && rightCollapsed && <AppTooltip label="展开 优化建议"><ActionIcon variant="outline" color="teal" radius="md" aria-label="展开 优化建议" onClick={() => setRightCollapsed(false)} className={`${panelButtonClass} right-2 !top-14`}><PanelRightOpen size={16} /></ActionIcon></AppTooltip>}
 
       <aside aria-hidden={leftCollapsed} style={{ visibility: leftCollapsed ? 'hidden' : 'visible', width: leftCollapsed ? 0 : compact ? Math.min(leftWidth, 320) : leftWidth }} className={`${compact ? 'absolute inset-y-0 left-0 z-50' : 'relative'} shrink-0 overflow-hidden border-r border-border bg-surface ${transitionClass} ${leftCollapsed ? 'border-r-0 opacity-0' : 'opacity-100'}`}>
-        {!leftCollapsed && <Tooltip label="收起编辑区"><ActionIcon variant="outline" color="teal" radius="md" aria-label="收起编辑区" onClick={() => setLeftCollapsed(true)} className={`${panelButtonClass} left-2`}><PanelLeftClose size={16} /></ActionIcon></Tooltip>}
+        {!leftCollapsed && <AppTooltip label="收起编辑区"><ActionIcon variant="outline" color="teal" radius="md" aria-label="收起编辑区" onClick={() => setLeftCollapsed(true)} className={`${panelButtonClass} left-2`}><PanelLeftClose size={16} /></ActionIcon></AppTooltip>}
         <div style={{ width: compact ? Math.min(leftWidth, 320) : leftWidth }} className="h-full overflow-y-auto">{leftPanel}</div>
       </aside>
       {!leftCollapsed && <div role="separator" aria-label="调整编辑区宽度" onMouseDown={() => setResizing('left')} className={`group relative z-30 w-1 shrink-0 cursor-col-resize bg-border hover:bg-[#176B52] ${resizing === 'left' ? 'bg-[#176B52]' : ''}`}><span className="absolute left-1/2 top-1/2 h-12 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full group-hover:bg-[#176B52]/15" /></div>}
@@ -83,7 +84,7 @@ export default function EditorLayout({ children, leftPanel, rightPanel, toolbar 
 
       {rightPanel && !rightCollapsed && <div role="separator" aria-label="调整 优化建议宽度" onMouseDown={() => setResizing('right')} className={`group relative z-30 w-1 shrink-0 cursor-col-resize bg-border hover:bg-[#176B52] ${resizing === 'right' ? 'bg-[#176B52]' : ''}`}><span className="absolute left-1/2 top-1/2 h-12 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full group-hover:bg-[#176B52]/15" /></div>}
       {rightPanel && <aside aria-hidden={rightCollapsed} style={{ visibility: rightCollapsed ? 'hidden' : 'visible', width: rightCollapsed ? 0 : compact ? Math.min(rightWidth, 320) : rightWidth }} className={`${compact ? 'absolute inset-y-0 right-0 z-50' : 'relative'} shrink-0 overflow-hidden border-l border-border bg-surface ${transitionClass} ${rightCollapsed ? 'border-l-0 opacity-0' : 'opacity-100'}`}>
-        {!rightCollapsed && <Tooltip label="收起 优化建议"><ActionIcon variant="outline" color="teal" radius="md" aria-label="收起 优化建议" onClick={() => setRightCollapsed(true)} className={`${panelButtonClass} right-2`}><PanelRightClose size={16} /></ActionIcon></Tooltip>}
+        {!rightCollapsed && <AppTooltip label="收起 优化建议"><ActionIcon variant="outline" color="teal" radius="md" aria-label="收起 优化建议" onClick={() => setRightCollapsed(true)} className={`${panelButtonClass} right-2`}><PanelRightClose size={16} /></ActionIcon></AppTooltip>}
         <div style={{ width: compact ? Math.min(rightWidth, 320) : rightWidth }} className="h-full overflow-y-auto">{rightPanel}</div>
       </aside>}
     </div>

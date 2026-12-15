@@ -97,7 +97,11 @@ test('sidebar separates primary modules from settings and profile', async ({ pag
   await expect(login).toHaveText('登录');
   if (!isMobile) {
     await contact.hover();
-    await expect(page.getByRole('tooltip')).toHaveText('联系作者');
+    const tip = page.getByRole('tooltip', { name: '联系作者' });
+    await expect(tip).toBeVisible();
+    await expect(tip).toHaveCSS('backdrop-filter', 'blur(6px)');
+    await expect(tip.locator('span')).toHaveCSS('filter', 'blur(0.25px)');
+    await expect.poll(async () => (await tip.boundingBox())?.x).toBeGreaterThan(mail.x + mail.width);
   }
   const labels = ['我的简历', 'Chat', '模拟面试', '岗位信息', '个人中心'];
   const positions = await Promise.all(labels.map(async (name) => {

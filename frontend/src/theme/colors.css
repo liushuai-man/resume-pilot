@@ -1,4 +1,8 @@
-:root { --crud-color: #176b52; }
+:root {
+  --crud-color: #176b52;
+  --tooltip-background: rgb(218 244 231 / 88%);
+  --tooltip-text: rgb(24 83 63 / 90%);
+}
 
 :root,
 html[data-theme='light'] {
