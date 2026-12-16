@@ -2,7 +2,7 @@ import type { Response, RequestHandler } from 'express';
 import { z } from 'zod';
 import { createRunId, InterviewStreamPublisher } from '../ai/streaming/interview-stream.publisher';
 import type { AuthRequest } from '../middlewares/auth.middleware';
-import { listSimulations, simulationDetail, simulationSession, startSimulation } from '../services/interview-run.service';
+import { listRuns, runDetail, runSession, startSimulation, startPractice, practiceSummaries } from '../services/interview-run.service';
 import { error, success } from '../utils/response';
 import { changePersona, createPersona, listPersonas, promptText } from '../services/interview-persona.service';
 
@@ -17,7 +17,11 @@ const start = z.object({
 }).strict();
 const next = z.object({ operation: z.literal('next_question'), sessionId: id, submissionId: id }).strict();
 const finish = z.object({ operation: z.literal('finish'), sessionId: id, revision }).strict();
-const operation = z.discriminatedUnion('operation', [start, next, finish]);
+const practiceStart = z.object({ operation: z.literal('start'), startKey: id,
+  mode: z.literal('coaching'), goal: z.string().trim().min(1).max(200) }).strict();
+const practiceAction = z.object({ action: z.enum(['hint', 'retry', 'advance', 'replace']),
+  revision, questionId: id, actionId: id }).strict();
+const operation = z.union([start, practiceStart, next, finish]);
 const answer = z.object({
   sessionId: id, submissionId: id, questionId: id, revision, action: z.enum(['answer', 'skip']),
   answer: z.string().trim().max(20000).default(''),
@@ -37,10 +41,11 @@ function failure(err: unknown) {
 
 async function execute(userId: string, input: z.infer<typeof operation>) {
   if (input.operation === 'start') {
-    const created = await startSimulation(userId, input);
-    return { ...created, ...await simulationDetail(userId, created.sessionId) };
+    const created = input.mode === 'coaching' ? await startPractice(userId, input.startKey, input.goal)
+      : await startSimulation(userId, input);
+    return { ...created, ...await runDetail(userId, created.sessionId) };
   }
-  const session = simulationSession(userId, input.sessionId);
+  const session = runSession(userId, input.sessionId);
   return input.operation === 'next_question'
     ? session.next(input.submissionId)
     : session.control('finish', input.revision);
@@ -49,14 +54,18 @@ async function execute(userId: string, input: z.infer<typeof operation>) {
 type Action = 'start' | 'next_question' | 'finish' | 'answer' | 'pause' | 'resume' | 'list' | 'detail' | 'streams'
   | 'capabilities' | 'personas' | 'createPersona' | 'updatePersona' | 'deletePersona';
 
-export function runHandler(action: Action): RequestHandler {
+export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'): RequestHandler {
   return async (req: AuthRequest, res: Response) => {
     const userId = req.user?.id;
     if (!userId) return error(res.status(401), '需要登录', 401);
     let stream: InterviewStreamPublisher | undefined;
     try {
       const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED === 'true';
-      if (action === 'capabilities') return success(res, { enabled, detailed: process.env.INTERVIEW_DETAILED_NEXT_QUESTION === 'true' });
+      const coaching = process.env.INTERVIEW_COACHING_ENABLED === 'true';
+      if (action === 'capabilities') return success(res, { enabled, coaching, detailed: process.env.INTERVIEW_DETAILED_NEXT_QUESTION === 'true' });
+      if (action === 'practice') return success(res, await runSession(userId, id.parse(req.params.id)).practice(practiceAction.parse(req.body)));
+      if (action === 'summaries' || action === 'summary') return success(res,
+        await practiceSummaries(userId, action === 'summary' ? id.parse(req.params.id) : undefined));
       if (action === 'personas') return success(res, await listPersonas(userId));
       if (action === 'createPersona') {
         if (!enabled) return error(res.status(404), '新版面试暂未开放', 404);
@@ -68,19 +77,19 @@ export function runHandler(action: Action): RequestHandler {
         return success(res, await changePersona(userId, id.parse(req.params.id), expected,
           action === 'deletePersona' ? null : fields));
       }
-      if (action === 'list') return success(res, await listSimulations(userId));
-      if (action === 'detail') return success(res, await simulationDetail(userId, id.parse(req.params.id)));
+      if (action === 'list') return success(res, await listRuns(userId));
+      if (action === 'detail') return success(res, await runDetail(userId, id.parse(req.params.id)));
       if (action === 'pause' || action === 'resume') {
-        const session = simulationSession(userId, id.parse(req.params.id));
+        const session = runSession(userId, id.parse(req.params.id));
         return success(res, await session.control(action === 'pause' ? 'pause' : 'unpause', revision.parse(req.body?.revision)));
       }
       if (action === 'answer') {
         const { sessionId, answer: content, ...fields } = answer.parse(req.body);
-        return success(res, await simulationSession(userId, sessionId).submit({ ...fields, content }));
+        return success(res, await runSession(userId, sessionId).submit({ ...fields, content }));
       }
       const input = operation.parse(action === 'streams' ? req.body : { ...req.body, operation: action });
       // Disable new starts independently of recovery for existing runs.
-      if (input.operation === 'start' && !enabled) {
+      if (input.operation === 'start' && !(input.mode === 'coaching' ? coaching : enabled)) {
         return error(res.status(404), '新版面试暂未开放', 404);
       }
       if (action !== 'streams') return success(res, await execute(userId, input));

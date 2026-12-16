@@ -5,9 +5,11 @@ import type { Persona } from '../../services/interview-persona.service';
 export type TurnMode = 'simulation' | 'coaching';
 export type Decision =
   | { action: 'finish' }
-  | { action: 'next' | 'followup' | 'feedback'; content: string };
+  | { action: 'next' | 'followup' | 'feedback'; content: string; model?: string };
 
 export interface TurnInput {
+  previous?: string;
+  hint?: string;
   style?: Persona['style'];
   rolePrompt?: string;
   recentShortAnswers: number;
@@ -25,7 +27,7 @@ export interface TurnInput {
 // Injected at composition time. Neither generator receives mutable session state.
 export interface TurnGenerators {
   ask: (input: Readonly<TurnInput>) => Promise<Decision>;
-  coach: (input: Readonly<TurnInput>) => Promise<string>;
+  coach: (input: Readonly<TurnInput>) => Promise<string | { content: string; model: string }>;
 }
 
 export function mainProgress(state: LangGraphInterviewState, skipped: readonly string[]) {
@@ -92,9 +94,10 @@ export function createTurnGraphs(generators: TurnGenerators) {
     .addEdge(START, 'decide').addEdge('decide', END).compile();
 
   const coaching = new StateGraph<Turn>({ channels: { input: null, decision: null } })
-    .addNode('review', async ({ input }): Promise<Partial<Turn>> => ({
-      decision: { action: 'feedback', content: await generators.coach(Object.freeze({ ...input })) },
-    }))
+    .addNode('review', async ({ input }): Promise<Partial<Turn>> => {
+      const review = await generators.coach(Object.freeze({ ...input }));
+      return { decision: { action: 'feedback', ...(typeof review === 'string' ? { content: review } : review) } };
+    })
     .addEdge(START, 'review').addEdge('review', END).compile();
 
   return { simulation, coaching };

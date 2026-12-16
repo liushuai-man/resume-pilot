@@ -59,6 +59,80 @@ test('missing and invalid cookies cannot read private resumes', async () => {
   }
 });
 
+test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离', async t => {
+  const { PracticeCoach } = await import('../src/ai/agents/interview/coaching-turn');
+  const previous = process.env.INTERVIEW_COACHING_ENABLED;
+  t.after(() => {
+    if (previous === undefined) delete process.env.INTERVIEW_COACHING_ENABLED;
+    else process.env.INTERVIEW_COACHING_ENABLED = previous;
+  });
+  const call = async (path: string, body?: unknown, status = 200, actor = outsider) => {
+    const response = await fetch(base + '/api/interview/v2' + path, {
+      method: body ? 'POST' : 'GET', headers: { Cookie: cookie(actor), 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal(response.status, status, path);
+    return (await response.json() as { data: any }).data;
+  };
+  let calls = 0;
+  t.mock.method(PracticeCoach.prototype, 'review', async () => {
+    if (!calls++) throw new Error('offline');
+    return { content: '补充取舍依据', model: 'fixture' };
+  });
+  const start = { startKey: randomUUID(), mode: 'coaching', goal: '项目表达' };
+  process.env.INTERVIEW_COACHING_ENABLED = 'false';
+  await call('/start', start, 404);
+  process.env.INTERVIEW_COACHING_ENABLED = 'true';
+  await call('/start', { ...start, goal: ' ' }, 400);
+  await prisma.userModelConfig.create({ data: { user_id: outsider, provider: 'fixture', model_name: 'fixture',
+    api_key: 'unused', display_name: 'fixture', is_default: true } });
+  let s = await call('/start', start);
+  const sessionId = s.sessionId;
+  assert.equal((await call('/start', start)).sessionId, sessionId);
+  assert.match(s.currentQuestion.content, /项目表达/);
+  const path = '/sessions/' + sessionId;
+  const act = (action: string) => ({ revision: s.revision, actionId: randomUUID(), questionId: s.currentQuestion.id, action });
+  const actions = path + '/practice-actions';
+  process.env.INTERVIEW_COACHING_ENABLED = 'false';
+  await call(actions, act('hint'), 404, owner);
+  const replace = act('replace');
+  s = await call(actions, replace);
+  assert.equal((await call(actions, replace)).revision, s.revision);
+  await call(actions, { ...replace, action: 'hint' }, 409);
+  s = await call(actions, act('hint'));
+  assert.ok(s.practice.hint);
+  for (let i = 0; i < 2; i++) {
+    const submissionId = randomUUID();
+    const payload = { sessionId, submissionId, revision: s.revision, questionId: s.currentQuestion.id,
+      action: 'answer', answer: '我的方案' + i };
+    assert.equal((await call('/answer', payload)).phase, 'awaiting_feedback');
+    assert.equal((await call('/answer', payload)).duplicate, true);
+    const next = { sessionId, submissionId };
+    if (!i) {
+      await call('/next-question', next, 500);
+      assert.equal((await call(path)).pendingSubmissionId, submissionId);
+    }
+    s = await call('/next-question', next);
+    assert.equal(s.phase, 'reviewing');
+    assert.equal((await call('/next-question', next)).practice.attempts.length, i + 1);
+    s = await call(actions, act(i ? 'advance' : 'retry'));
+  }
+  assert.equal(calls, 3);
+  assert.equal(s.progress.mainIndex, 2);
+  assert.equal(s.practice.hint, undefined);
+  const finish = { sessionId, revision: s.revision };
+  assert.equal((await call('/finish', finish)).summaryId, sessionId);
+  assert.equal((await call('/finish', finish)).summaryId, sessionId);
+  const summary = '/practice-summaries/' + sessionId;
+  await call(summary, undefined, 404, owner);
+  const row = await call(summary);
+  assert.equal(row.attempts.length, 2);
+  assert.ok(row.attempts[0].hint && row.attempts[1].retry);
+  assert.equal((await call('/practice-summaries')).length, 1);
+  assert.equal(await prisma.interviewResult.count({ where: { session_id: sessionId } }), 0);
+  assert.equal((await prisma.chatSession.findUnique({ where: { id: sessionId } })).summary, null);
+});
+
 test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生成报告', async t => {
   const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED;
   const detailed = process.env.INTERVIEW_DETAILED_NEXT_QUESTION;

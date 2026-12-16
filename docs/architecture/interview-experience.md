@@ -165,9 +165,23 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 
 快速出题按角色风格和回答情况选择规则变体。完整提示词仅在 `INTERVIEW_DETAILED_NEXT_QUESTION=true` 的详细出题中生效，按不可信文本处理，不进入评分和报告。报告沿用用户模型配置。集成测试替换评分调用，不能作为真实模型质量验收。分组评分版本为 `interview-report-v4-main-group`，同一维度先按主问题组平均，再按组平均，跳过与未答均不送评。旧报告保持原口径。
 
-### 6.2 后续扩展目标
+### 6.2 目标式文字陪练
 
-下表包含未开放的陪练、分页和复盘能力。已交付接口以 6.1 为准。
+部署先应用[训练小结迁移](../../backend/prisma/migrations/20261216020000_add_practice_summaries/migration.sql)。独立开关 `INTERVIEW_COACHING_ENABLED=true` 控制新开场，默认关闭，关闭后仍可继续已有练习和查阅小结。GET /capabilities 返回 coaching。以下接口沿用 6.1 的前缀和认证。
+
+| 操作 | 契约 |
+| --- | --- |
+| POST /start 或 /streams 的 start | mode 为 coaching，传 startKey 和 1–200 字的 goal，检查默认聊天模型。首版不读取简历、岗位、角色或历史画像，固定三题，从训练目标直接开始 |
+| POST /answer、POST /next-question | 只接受 answer。submissionId 同时标识 attemptId。确认后进入 awaiting_feedback，带原提交 ID 继续或重试，反馈提交后进入 reviewing |
+| POST /sessions/:id/practice-actions | actionId、revision、questionId 和 action。待答可 hint 或 replace，一场最多换三次。反馈后可 retry 同题或 advance 至下一题。重答保留已看提示，不能替换已答题。一场最多提交 30 次 |
+| POST /finish | 待答、暂停或反馈已完成时可结束。空场关闭。其余场次事务内写入 PracticeSummary、更新场次并清除运行快照，返回 summaryId，等于 sessionId。不创建 InterviewResult |
+| GET /practice-summaries、GET /practice-summaries/:id | 最近 50 场小结及单场详情。每次作答保留原文、提示、重答标记、反馈、模型与提示词版本 |
+
+[陪练子图](../../backend/src/ai/graphs/interview-turn.graph.ts)调用[反馈生成器](../../backend/src/ai/agents/interview/coaching-turn.ts)，版本 `interview-coaching-v1`。题干和提示来自分步练习模板。模型只接收训练目标、当前题目、本次回答、同题上一次回答及使用的提示。反馈失败保留已确认回答，复用父图的租约与检查点恢复。集成测试替换模型调用。
+
+### 6.3 后续扩展目标
+
+下表包含未开放的分页和复盘能力。已交付接口以 6.1 和 6.2 为准。
 
 | 接口 | 输入与返回 |
 | --- | --- |
@@ -178,7 +192,6 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 | POST /sessions/:id/pause 和 /resume | 传 revision，返回当前状态和有效时长；重复相同操作返回当前状态 |
 | POST /finish、GET /results/:id、现有重试接口 | 按模式分派完成逻辑。实战沿用 resultId，陪练返回 summaryId 并用独立读取接口 GET /practice-summaries/:id |
 | POST /results/:id/review-chat | questionId、intent 为 discuss 或 retry。返回工作台会话和来源引用，返回报告时定位原题 |
-| POST /sessions/:id/practice-actions | 陪练专用，hint、retry、replace、advance，带 questionId、revision、actionId。答案仍经 /answer，反馈按 attemptId 幂等 |
 
 同键相同载荷先返回原结果，再检查新写入的修订。键相同但内容、题号或动作不同返回冲突。过期操作冲突后重新拉取详情，不自动把旧答案发给新题。所有引用按登录账户、会话类型、删除状态和资源关系校验，越权与不存在对外一致。流式断开不等同取消，降级请求复用原键。
 

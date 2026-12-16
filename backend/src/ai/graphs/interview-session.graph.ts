@@ -5,6 +5,7 @@ import type { LangGraphInterviewState, Question } from '../types/interview.types
 import { allowed, createTurnGraphs, turnInput } from './interview-turn.graph';
 import type { Decision, TurnGenerators, TurnMode } from './interview-turn.graph';
 import type { Persona } from '../../services/interview-persona.service';
+import { coachingVersion, exercise, practiceHint, type Practice } from '../agents/interview/coaching-turn';
 
 export interface Submission {
   revision: number;
@@ -17,12 +18,13 @@ export interface Submission {
 }
 
 export interface SessionV2 extends LangGraphInterviewState {
+  practice?: Practice;
   graphVersion: 'main-v2';
   turnPromptVersion?: string;
   persona?: Persona;
   revision: number;
   mode: TurnMode;
-  phase: 'awaiting_answer' | 'awaiting_next' | 'reviewing' | 'ready_to_finish' | 'paused' | 'closed';
+  phase: 'awaiting_answer' | 'awaiting_next' | 'awaiting_feedback' | 'reviewing' | 'ready_to_finish' | 'paused' | 'closed' | 'completed';
   elapsedMs: number;
   activeSince: number | null;
   skipped: string[];
@@ -71,6 +73,14 @@ function commit(state: SessionV2, decision: Decision, last: Question) {
     return;
   }
   if (decision.action === 'feedback') {
+    const p = state.practice;
+    if (p) {
+      const answer = state.answers.at(-1)!;
+      p.attempts.push({ questionId: last.id, question: last.content, answer: answer.content,
+        attemptId: state.lastCommitted, feedback: decision.content, hint: p.hint,
+        retry: p.attempts.some(a => a.questionId === last.id),
+        model: decision.model ?? 'unknown', promptVersion: coachingVersion });
+    }
     state.feedback = decision.content;
     state.phase = 'reviewing';
     return;
@@ -94,7 +104,10 @@ function commit(state: SessionV2, decision: Decision, last: Question) {
 
 type SessionKey = { userId: string; sessionId: string };
 type Lifecycle = SessionKey & { kind: 'pause' | 'unpause' | 'finish'; revision: number };
+export type PracticeAction = Practice['actions'][number] & { revision: number };
+type PracticeCommand = PracticeAction & SessionKey & { kind: 'practice' };
 type Command = ({ kind: 'submit' } & Submission)
+  | PracticeCommand
   | Lifecycle
   | ({ kind: 'continue'; submissionId?: string } & SessionKey);
 
@@ -128,18 +141,67 @@ async function record(command: Submission) {
   requireState(command.revision === state.revision && state.phase === 'awaiting_answer' && !state.turnCheckpoint && !state.isFinished
     && state.questions[state.currentQuestionIndex]?.id === questionId);
   state.answers.push({ questionId, submissionId, content });
+  if (state.mode === 'coaching') requireState(action === 'answer' && state.answers.length <= 30);
   if (action === 'skip') state.skipped.push(questionId);
   state.currentQuestionIndex++;
-  state.phase = 'awaiting_next';
+  state.phase = state.mode === 'coaching' ? 'awaiting_feedback' : 'awaiting_next';
   state.turnCheckpoint = { version: 1, mode: state.mode, submissionId };
   if (await save(command, snapshot)) return receipt(state, command, false);
   return receipt((await load(command)).state, command, true);
 }
 
+async function practiceAction(command: PracticeCommand) {
+  const snapshot = await load(command);
+  const { state } = snapshot;
+  const p = state.practice;
+  const { action, actionId, questionId } = command;
+  requireState(state.mode === 'coaching' && p);
+  const replay = p.actions.find(a => a.actionId === actionId);
+  if (replay) {
+    requireState(replay.questionId === questionId && replay.action === action);
+    return state;
+  }
+  requireState(!state.isFinished && state.revision === command.revision && state.questions.at(-1)?.id === questionId);
+  if (action === 'hint') {
+    requireState(state.phase === 'awaiting_answer' && !p.hint);
+    p.hint = practiceHint(p);
+  } else {
+    requireState(state.answers.length < 30);
+    if (action === 'retry') {
+      requireState(state.phase === 'reviewing');
+      state.currentQuestionIndex--;
+    } else {
+      if (action === 'advance') {
+        requireState(state.phase === 'reviewing' && state.questions.length < state.maxQuestions);
+        state.questions.push(exercise({ ...p, exercise: p.exercise + 1 }));
+      } else {
+        requireState(state.phase === 'awaiting_answer' && p.actions.filter(a => a.action === 'replace').length < 3
+          && !p.attempts.some(a => a.questionId === questionId));
+        state.questions[state.currentQuestionIndex] = exercise({ ...p, exercise: p.exercise + 1 });
+      }
+      p.exercise++;
+      delete p.hint;
+    }
+    delete state.feedback;
+    state.phase = 'awaiting_answer';
+  }
+  p.actions.push({ action, actionId, questionId });
+  requireState(await save(command, snapshot));
+  return state;
+}
+
 async function transition(command: Lifecycle) {
   const snapshot = await load(command);
   const { state } = snapshot;
-  requireState(state.mode === 'simulation');
+  if (state.mode === 'coaching' && command.kind === 'finish') {
+    requireState(state.practice && command.revision === state.revision
+      && ['awaiting_answer', 'reviewing', 'paused'].includes(state.phase));
+    stopClock(state);
+    state.isFinished = true;
+    state.phase = state.practice.attempts.length ? 'completed' : 'closed';
+    requireState(await save(command, snapshot));
+    return state;
+  }
   const terminal = state.phase === 'ready_to_finish' || state.phase === 'closed';
   if ((command.kind === 'pause' && state.phase === 'paused')
     || (command.kind === 'unpause' && state.phase === 'awaiting_answer')
@@ -165,10 +227,16 @@ function pending(state: SessionV2) {
   const checkpoint = state.turnCheckpoint;
   const last = state.questions[state.currentQuestionIndex - 1];
   const answer = state.answers.at(-1);
-  requireState(state.phase === 'awaiting_next' && !state.isFinished && last && answer?.questionId === last.id
+  requireState(state.phase === (state.mode === 'coaching' ? 'awaiting_feedback' : 'awaiting_next') && !state.isFinished && last && answer?.questionId === last.id
     && checkpoint?.version === 1 && checkpoint.mode === state.mode
     && answer.submissionId && answer.submissionId === checkpoint.submissionId);
-  return { checkpoint, last, input: turnInput(state, last, state.skipped) };
+  const input = turnInput(state, last, state.skipped);
+  if (state.practice) {
+    const previous = state.practice.attempts.at(-1);
+    input.previous = previous?.questionId === last.id ? previous.answer : undefined;
+    input.hint = state.practice.hint;
+  }
+  return { checkpoint, last, input };
 }
 
 export function createSessionGraph(generators: TurnGenerators) {
@@ -184,7 +252,7 @@ export function createSessionGraph(generators: TurnGenerators) {
     requireState(command.kind === 'continue');
     const snapshot = await load(command);
     const { state } = snapshot;
-    if (state.phase !== 'awaiting_next') {
+    if (state.phase !== 'awaiting_next' && state.phase !== 'awaiting_feedback') {
       requireState(!state.turnCheckpoint && ['awaiting_answer', 'reviewing', 'ready_to_finish', 'closed'].includes(state.phase));
       requireState(command.submissionId === undefined || command.submissionId === state.lastCommitted);
       return { result: state };
@@ -205,7 +273,7 @@ export function createSessionGraph(generators: TurnGenerators) {
       const { decision } = await turns[state.mode].invoke({ input, decision: null });
       requireState(decision && allowed(state.mode, input, decision));
       checkpoint.decision = decision.action === 'finish' ? { action: 'finish' }
-        : { action: decision.action, content: decision.content };
+        : { action: decision.action, content: decision.content, model: decision.model };
     } catch (error) {
       delete checkpoint.lease;
       await save(command, { state, summary: claimed });
@@ -240,11 +308,11 @@ export function createSessionGraph(generators: TurnGenerators) {
     .addNode('decide', decide)
     .addNode('transition', async ({ command }) => {
       requireState(command.kind !== 'submit' && command.kind !== 'continue');
-      return { result: await transition(command) };
+      return { result: command.kind === 'practice' ? await practiceAction(command) : await transition(command) };
     })
     .addNode('commit', publish)
     .addConditionalEdges(START, ({ command }) => command.kind, {
-      submit: 'record', continue: 'decide', pause: 'transition', unpause: 'transition', finish: 'transition',
+      submit: 'record', continue: 'decide', pause: 'transition', unpause: 'transition', finish: 'transition', practice: 'transition',
     })
     .addEdge('transition', END)
     .addEdge('record', END)
@@ -266,7 +334,7 @@ export function createSessionGraph(generators: TurnGenerators) {
     return result;
   }
 
-  async function control(command: Lifecycle) {
+  async function control(command: Lifecycle | PracticeCommand) {
     const { result } = await invoke(command);
     requireState(result);
     return result;

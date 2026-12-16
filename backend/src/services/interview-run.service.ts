@@ -6,6 +6,10 @@ import { mainProgress } from '../ai/graphs/interview-turn.graph';
 import { askSimulationQuestion, turnPromptVersion } from '../ai/agents/interview/simulation-turn';
 import { publishSimulationReport } from './interview-run-report.service';
 import { freezePersona } from './interview-persona.service';
+import { getDefaultModelConfig } from './model-config.service';
+import { createInitialInterviewState } from '../ai/graphs/interview.graph';
+import { PracticeCoach, coachingVersion, exercise, type Practice } from '../ai/agents/interview/coaching-turn';
+import type { PracticeAction } from '../ai/graphs/interview-session.graph';
 
 export interface StartSimulation {
   startKey: string;
@@ -30,6 +34,33 @@ export async function startSimulation(userId: string, input: StartSimulation) {
     input.personaRef?.id, input.personaRef?.revision, input.override, input.practiceTopic,
   ])).digest('hex');
 
+  return openRun(userId, startKey, hash, async () => {
+    const persona = await freezePersona(userId, input.personaRef, input.override);
+    const { session, firstQuestion } = await prepareInterview(userId, resumeId, position, questionCount, jobProfileId, input.practiceTopic);
+    firstQuestion.content = '请简单介绍一下你自己，包括教育背景、技术栈和项目经历。';
+    return {
+      ...session, graphVersion: 'main-v2', revision: 0, mode: 'simulation', turnPromptVersion, persona,
+      phase: 'awaiting_answer', skipped: [], elapsedMs: 0, activeSince: Date.now(),
+    };
+  });
+}
+
+export function startPractice(userId: string, startKey: string, goal: string) {
+  const hash = createHash('sha256').update(JSON.stringify(['main-v2', 'coaching', goal])).digest('hex');
+  return openRun(userId, startKey, hash, async () => {
+    if (!await getDefaultModelConfig(userId)) throw new Error('MODEL_CONFIG_REQUIRED');
+    const { session } = createInitialInterviewState('', {}, goal, 3, 'fixed', userId);
+    const practice: Practice = { goal, attempts: [], actions: [], exercise: 0 };
+    session.resumeSnapshot.title = '目标练习';
+    return {
+      ...session, questions: [exercise(practice)], practice, graphVersion: 'main-v2', revision: 0,
+      mode: 'coaching', turnPromptVersion: coachingVersion, phase: 'awaiting_answer',
+      skipped: [], elapsedMs: 0, activeSince: Date.now(),
+    };
+  });
+}
+
+async function openRun(userId: string, startKey: string, hash: string, prepare: () => Promise<SessionV2>) {
   async function replay() {
     const existing = await prisma.interviewRun.findUnique({
       where: { user_id_start_key: { user_id: userId, start_key: startKey } },
@@ -44,19 +75,13 @@ export async function startSimulation(userId: string, input: StartSimulation) {
 
   const previous = await replay();
   if (previous) return previous;
-  const persona = await freezePersona(userId, input.personaRef, input.override);
-  const { session, firstQuestion } = await prepareInterview(userId, resumeId, position, questionCount, jobProfileId, input.practiceTopic);
-  firstQuestion.content = '请简单介绍一下你自己，包括教育背景、技术栈和项目经历。';
-  const state: SessionV2 = {
-    ...session, graphVersion: 'main-v2', revision: 0, mode: 'simulation', turnPromptVersion, persona,
-    phase: 'awaiting_answer', skipped: [], elapsedMs: 0, activeSince: Date.now(),
-  };
+  const state = await prepare();
   try {
     // Prisma nested create rolls the session back if the concurrent start wins.
     const created = await prisma.chatSession.create({
       data: {
-        user_id: userId, resume_id: resumeId, session_type: 'interview',
-        title: `${session.resumeSnapshot.title} - 面试`, summary: JSON.stringify(state),
+        user_id: userId, resume_id: state.resumeId || null, session_type: 'interview',
+        title: state.practice ? '陪练 · ' + state.practice.goal : `${state.resumeSnapshot.title} - 面试`, summary: JSON.stringify(state),
         interview_run: { create: {
           user_id: userId, start_key: startKey, request_hash: hash, mode: state.mode, phase: state.phase,
         } },
@@ -73,27 +98,38 @@ export async function startSimulation(userId: string, input: StartSimulation) {
   }
 }
 
-export async function listSimulations(userId: string) {
+export async function listRuns(userId: string) {
   return prisma.interviewRun.findMany({
-    where: { user_id: userId, mode: 'simulation', phase: { notIn: ['completed', 'closed'] },
+    where: { user_id: userId, mode: { in: ['simulation', 'coaching'] }, phase: { notIn: ['completed', 'closed'] },
       session: { user_id: userId, is_deleted: false, session_type: 'interview' } },
-    select: { session_id: true, phase: true, revision: true, updated_at: true,
+    select: { session_id: true, mode: true, phase: true, revision: true, updated_at: true,
       session: { select: { title: true } } },
     orderBy: { updated_at: 'desc' }, take: 50,
   });
 }
 
-export async function simulationDetail(userId: string, sessionId: string) {
+export async function practiceSummaries(userId: string, sessionId?: string) {
+  const where = { user_id: userId, run: { user_id: userId, mode: 'coaching', phase: 'completed',
+    session: { user_id: userId, is_deleted: false, session_type: 'interview' } } };
+  if (!sessionId) return prisma.practiceSummary.findMany({ where, orderBy: { completed_at: 'desc' }, take: 50,
+    select: { session_id: true, goal: true, summary: true, completed_at: true } });
+  const row = await prisma.practiceSummary.findFirst({ where: { ...where, session_id: sessionId } });
+  if (!row) throw new Error('INTERVIEW_RESULT_NOT_FOUND');
+  return row;
+}
+
+export async function runDetail(userId: string, sessionId: string) {
   const run = await prisma.interviewRun.findFirst({
-    where: { user_id: userId, session_id: sessionId, mode: 'simulation',
+    where: { user_id: userId, session_id: sessionId, mode: { in: ['simulation', 'coaching'] },
       session: { user_id: userId, is_deleted: false, session_type: 'interview' } },
-    select: { phase: true, revision: true, result_id: true, session: { select: { summary: true } } },
+    select: { mode: true, phase: true, revision: true, result_id: true, session: { select: { summary: true } } },
   });
   if (!run) throw new Error('INTERVIEW_RESULT_NOT_FOUND');
-  const base = { sessionId, phase: run.phase as string, revision: run.revision as number, resultId: run.result_id };
+  const base = { sessionId, mode: run.mode, phase: run.phase as string, revision: run.revision as number, resultId: run.result_id,
+    summaryId: run.phase === 'completed' && run.mode === 'coaching' ? sessionId : undefined };
   if (run.phase === 'completed') return base;
   const state: SessionV2 = JSON.parse(run.session.summary);
-  if (state?.graphVersion !== 'main-v2' || state.userId !== userId || state.mode !== 'simulation') {
+  if (state?.graphVersion !== 'main-v2' || state.userId !== userId || state.mode !== run.mode) {
     throw new Error('INTERVIEW_STATE_CONFLICT');
   }
   const { mainIndex, followUpsUsed } = mainProgress(state, state.skipped);
@@ -102,20 +138,27 @@ export async function simulationDetail(userId: string, sessionId: string) {
     interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, style: state.persona.style },
     resumeId: state.resumeId, resumeTitle: state.resumeSnapshot.title,
     questions: state.questions, answers: state.answers, skipped: state.skipped,
-    currentQuestion: ['awaiting_answer', 'paused'].includes(run.phase) ? state.questions[state.currentQuestionIndex] : null,
+    practice: state.practice && { goal: state.practice.goal, hint: state.practice.hint, attempts: state.practice.attempts,
+      replacementsLeft: 3 - state.practice.actions.filter(a => a.action === 'replace').length },
+    currentQuestion: state.practice ? state.questions.at(-1)
+      : ['awaiting_answer', 'paused'].includes(run.phase) ? state.questions[state.currentQuestionIndex] : null,
     pendingSubmissionId: state.turnCheckpoint?.submissionId,
     progress: { mainIndex, followUpsUsed, mainLimit: state.maxQuestions, mainMin: state.minQuestions },
   };
 }
 
-export function simulationSession(userId: string, sessionId: string) {
+export function runSession(userId: string, sessionId: string) {
   const parent = createSessionGraph({
     ask: input => askSimulationQuestion(userId, input),
-    async coach() { throw new Error('INTERVIEW_STATE_CONFLICT'); },
+    coach: input => new PracticeCoach().review(userId, input),
   });
   const key = { userId, sessionId };
-  const detail = () => simulationDetail(userId, sessionId);
+  const detail = () => runDetail(userId, sessionId);
   return {
+    async practice(action: PracticeAction) {
+      await parent.control({ ...key, ...action, kind: 'practice' });
+      return detail();
+    },
     submit: (input: Omit<Submission, 'userId' | 'sessionId'>) =>
       parent.submit({ ...input, ...key }),
     async next(submissionId: string) {
@@ -124,7 +167,11 @@ export function simulationSession(userId: string, sessionId: string) {
     },
     async control(kind: 'pause' | 'unpause' | 'finish', revision: number) {
       const current = await detail();
-      if (kind === 'finish' && current.phase === 'completed') return current;
+      if (kind === 'finish' && ['completed', 'closed'].includes(current.phase)) return current;
+      if (current.mode === 'coaching') {
+        await parent.control({ ...key, kind, revision });
+        return detail();
+      }
       if (kind !== 'finish' || !['failed', 'generating', 'ready_to_finish'].includes(current.phase)) {
         const state = await parent.control({ ...key, kind, revision });
         if (state.phase !== 'ready_to_finish') return detail();

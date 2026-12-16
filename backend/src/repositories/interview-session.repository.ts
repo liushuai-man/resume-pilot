@@ -99,10 +99,11 @@ export async function saveRunState(
     throw new Error('INTERVIEW_STATE_CONFLICT');
   }
   const revision = state.revision + 1;
+  const completed = state.mode === 'coaching' && state.phase === 'completed';
   const saved = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const session = await tx.chatSession.updateMany({
       where: { id: sessionId, user_id: userId, session_type: 'interview', is_deleted: false, summary },
-      data: { summary: JSON.stringify({ ...state, revision }) },
+      data: { summary: completed ? null : JSON.stringify({ ...state, revision }) },
     });
     if (!session.count) return false;
     const index = await tx.interviewRun.updateMany({
@@ -111,6 +112,16 @@ export async function saveRunState(
       data: { phase: state.phase, revision },
     });
     if (index.count !== 1) throw new Error('INTERVIEW_STATE_CONFLICT');
+    if (completed) {
+      const { goal, attempts } = state.practice!;
+      const questions = new Set(attempts.map(a => a.questionId)).size;
+      const assisted = attempts.filter(a => a.hint).length;
+      await tx.practiceSummary.create({ data: {
+        user_id: userId, session_id: sessionId, goal,
+        attempts: JSON.parse(JSON.stringify(attempts)),
+        summary: `练习 ${questions} 题，作答 ${attempts.length} 次，其中重答 ${attempts.length - questions} 次，带提示作答 ${assisted} 次。`,
+      } });
+    }
     return true;
   });
   if (saved) state.revision = revision;

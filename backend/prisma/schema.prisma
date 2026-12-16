@@ -158,6 +158,7 @@ model InterviewPersona {
 }
 
 model InterviewRun {
+  practice     PracticeSummary?
   session_id   String   @id
   user_id      String
   start_key    String
@@ -174,6 +175,19 @@ model InterviewRun {
   @@unique([user_id, start_key])
   @@index([user_id, phase, updated_at])
   @@map("interview_runs")
+}
+
+model PracticeSummary {
+  session_id   String @id
+  user_id      String
+  goal         String
+  attempts     Json
+  summary      String
+  completed_at DateTime @default(now())
+  run          InterviewRun @relation(fields: [session_id], references: [session_id], onDelete: Cascade)
+
+  @@index([user_id, completed_at])
+  @@map("practice_summaries")
 }
 
 model ChatMessage {
