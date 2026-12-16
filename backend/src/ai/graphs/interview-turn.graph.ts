@@ -7,6 +7,10 @@ export type Decision =
   | { action: 'next' | 'followup' | 'feedback'; content: string };
 
 export interface TurnInput {
+  mainIndex: number;
+  position: string;
+  resumeExcerpt: string;
+  currentTopic: string;
   question: string;
   answer: string;
   topic: string;
@@ -48,6 +52,10 @@ export function turnInput(state: LangGraphInterviewState, last: Question, skippe
   const plan = state.interviewPlan.filter(p => p.askedCount < p.count)
     .sort((a, b) => b.priority - a.priority)[0];
   return {
+    mainIndex: progress.mainIndex,
+    position: state.targetPosition,
+    resumeExcerpt: state.resumeText.slice(0, 1800),
+    currentTopic: last.topic ?? last.section,
     question: last.content,
     answer: state.answers.at(-1)!.content,
     topic: plan?.topic ?? state.targetPosition,

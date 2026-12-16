@@ -13,6 +13,7 @@ if (!database.pathname.endsWith('_test')) {
 }
 const { app } = await import('../src/app');
 const { prisma } = await import('../src/database/prisma');
+const { EvaluationAgent } = await import('../src/ai/agents/interview/evaluation.agent');
 const owner = randomUUID();
 const outsider = randomUUID();
 const resumeId = randomUUID();
@@ -56,6 +57,70 @@ test('missing and invalid cookies cannot read private resumes', async () => {
     const response = await fetch(`${base}/api/resume/${resumeId}`, { headers });
     assert.equal(response.status, 401);
   }
+});
+
+test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生成报告', async t => {
+  const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED;
+  const detailed = process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
+  t.after(() => {
+    if (enabled == null) delete process.env.INTERVIEW_MAIN_V2_ENABLED;
+    else process.env.INTERVIEW_MAIN_V2_ENABLED = enabled;
+    if (detailed == null) delete process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
+    else process.env.INTERVIEW_DETAILED_NEXT_QUESTION = detailed;
+  });
+  process.env.INTERVIEW_MAIN_V2_ENABLED = 'false';
+  process.env.INTERVIEW_DETAILED_NEXT_QUESTION = 'false';
+  const evaluate = t.mock.method(EvaluationAgent.prototype, 'evaluateBatch', async (questions: Array<{ id: string }>) =>
+    ({ evaluations: questions.map(q => ({ questionId: q.id, score: 8, feedback: '测试评价' })), modelCallCount: 0 }));
+  const call = (path: string, body?: unknown, user = owner) => fetch(base + '/api/interview/v2' + path, {
+    method: body ? 'POST' : 'GET', headers: { Cookie: cookie(user), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  async function ok(path: string, body?: unknown) {
+    const response = await call(path, body);
+    assert.equal(response.status, 200, path);
+    return (await response.json() as { data: any }).data;
+  }
+  const input = { resumeId, startKey: randomUUID(), questionCount: 3 };
+  assert.equal((await call('/start', input)).status, 404);
+  process.env.INTERVIEW_MAIN_V2_ENABLED = 'true';
+  await prisma.userModelConfig.create({ data: { user_id: owner, provider: 'fixture', model_name: 'fixture',
+    api_key: 'unused', display_name: 'fixture', is_default: true } });
+  const start = await ok('/start', input);
+  const sessionId = start.sessionId;
+  const detail = '/sessions/' + sessionId;
+  const replay = await (await call('/streams', { ...input, operation: 'start' })).text();
+  assert.ok(replay.includes(sessionId) && replay.includes('result.committed'));
+  assert.equal((await call('/start', { ...input, questionCount: 4 })).status, 409);
+  assert.equal((await call(detail, undefined, outsider)).status, 404);
+  assert.equal((await call(detail + '/pause', { revision: 0 }, outsider)).status, 404);
+  assert.equal((await ok('/sessions')).length, 1);
+  assert.equal('interviewPlan' in start, false);
+  process.env.INTERVIEW_MAIN_V2_ENABLED = 'false';
+  const pause = await ok(detail + '/pause', { revision: start.revision });
+  let state = await ok(detail + '/resume', { revision: pause.revision });
+  for (let i = 0; i < 4; i++) {
+    const submissionId = randomUUID();
+    const payload = { sessionId, submissionId, revision: state.revision, questionId: state.currentQuestion.id,
+      ...(i === 2 ? { action: 'skip' } : { action: 'answer', answer: '项目经历' }) };
+    assert.equal((await ok('/answer', payload)).phase, 'awaiting_next');
+    assert.equal((await ok('/answer', payload)).duplicate, true);
+    assert.equal((await ok(detail)).pendingSubmissionId, submissionId);
+    if (i === 0) {
+      const stream = await call('/streams', { operation: 'next_question', sessionId, submissionId });
+      assert.match(await stream.text(), /result.committed/);
+    }
+    state = await ok('/next-question', { sessionId, submissionId });
+  }
+  assert.equal(state.phase, 'ready_to_finish');
+  assert.equal(state.progress.followUpsUsed, 1);
+  const finish = { sessionId, revision: state.revision };
+  const done = await ok('/finish', finish);
+  assert.equal(done.phase, 'completed');
+  assert.equal((await ok('/finish', finish)).resultId, done.resultId);
+  assert.equal(evaluate.mock.callCount(), 1);
+  assert.equal(evaluate.mock.calls[0].arguments[0].length, 3);
+  assert.equal((await ok('/sessions')).length, 0);
 });
 
 test('owner can read a resume; another user cannot read, update, or delete it', async () => {

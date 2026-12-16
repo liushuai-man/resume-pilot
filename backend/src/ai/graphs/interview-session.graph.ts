@@ -5,7 +5,7 @@ import type { LangGraphInterviewState, Question } from '../types/interview.types
 import { allowed, createTurnGraphs, turnInput } from './interview-turn.graph';
 import type { Decision, TurnGenerators, TurnMode } from './interview-turn.graph';
 
-interface Submission {
+export interface Submission {
   revision: number;
   userId: string;
   sessionId: string;
@@ -17,6 +17,7 @@ interface Submission {
 
 export interface SessionV2 extends LangGraphInterviewState {
   graphVersion: 'main-v2';
+  turnPromptVersion?: string;
   revision: number;
   mode: TurnMode;
   phase: 'awaiting_answer' | 'awaiting_next' | 'reviewing' | 'ready_to_finish' | 'paused' | 'closed';
@@ -81,6 +82,7 @@ function commit(state: SessionV2, decision: Decision, last: Question) {
   if (!follow && plan) plan.askedCount++;
   state.questions.push({
     id: randomUUID(), type, section, sectionKey: section, content: decision.content,
+    topic: follow ? last.topic : plan?.topic,
     dimensionKeys: follow ? [...last.dimensionKeys] : [key],
     followUpFrom: follow ? last.id : undefined,
   });

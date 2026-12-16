@@ -87,7 +87,8 @@ export async function publishSimulationReport(
         resume: { title: state.resumeSnapshot.title, updatedAt: state.resumeSnapshot.updatedAt },
         jobProfile: state.jobProfileSnapshot, rubric: state.rubricSnapshot,
       },
-      evaluationAudit: { promptVersion, modelVersion: model.model_name, rubricVersion: state.rubricSnapshot.version,
+      evaluationAudit: { promptVersion, turnPromptVersion: state.turnPromptVersion,
+        modelVersion: model.model_name, rubricVersion: state.rubricSnapshot.version,
         modelCallCount: batch.modelCallCount, reusedCheckpoint: reuse, scoring: 'main-group-v1' },
     };
     node = 'report_publication';

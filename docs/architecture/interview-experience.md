@@ -139,13 +139,31 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 
 **事务边界。** InterviewRun 是状态索引，summary 是活动场次内容。更新时在同一事务检查 run.revision、phase 和 summary 原文，任一不匹配整笔回滚。模型调用放在事务外。先用条件更新取得报告任务所有权，再发起评价；超时任务重领时增加执行代次，迟到结果不能发布。完成状态以结果关联为准，旧场缺索引时走旧路径。
 
-报告任务在 InterviewRun 记录 generationAttempt 和 leaseUntil。成功发布后只读结果，不要求再从已清空的 summary 恢复。历史列表合并已完成实战、陪练总结和进行中索引，以 sessionId 去重。旧场尚无索引时仍支持原链接与本机恢复，不承诺跨设备列出全部旧活动场次。
+报告阶段冻结 ready_to_finish 内容，InterviewRun 单独推进 generating、failed 和 completed。当前用 revision 标识执行代次，updated_at 加 180 秒确定报告任务可接管时间，保存评价时刷新。发布成功在同一事务清空 summary 并更新结果。历史列表后续合并已完成实战、陪练总结和进行中索引，以 sessionId 去重。旧场尚无索引时仍支持原链接与本机恢复，不承诺跨设备列出全部旧活动场次。
 
 **上线与回退。** 先增表、部署能识别两代状态的读写端，再按开关开放新建场次。旧场不猜测追问归属，不批量改写 summary，原有 ID 仍可恢复。旧记录缺证据时隐藏相关操作。回退关闭新建入口，保留新版读写服务直到活动场次结束，不能让旧进程接管新版场次。删除账户按归属清理新增数据，删除报告撤销来源引用并排除画像。
 
 ## 6. 接口约定
 
-路径相对于 [面试路由](../../backend/src/routes/interview.routes.ts)。以下为增量，保留 [现有客户端](../../frontend/src/api/interview.api.ts) 的响应外壳。普通 controller 与 [流式入口](../../backend/src/controllers/interview-stream.controllers.ts) 共用参数解析、鉴权与服务层，避免两套校验。
+### 6.1 当前文字实战接口
+
+[新版路由](../../backend/src/routes/interview.routes.ts)以 `/api/interview/v2` 为前缀，沿用登录身份和面试限流。[现有客户端](../../frontend/src/api/interview.api.ts)仍走原路由。部署须先应用[场次迁移](../../backend/prisma/migrations/20261216000000_add_interview_runs/migration.sql)，新开场次须显式设置 `INTERVIEW_MAIN_V2_ENABLED=true`。关闭后保留已有场次的读取、作答、恢复与报告发布。
+
+| 入口 | 已实现契约 |
+| --- | --- |
+| POST /start | startKey、resumeId 必填，可传 simulation 模式、jobProfileId、targetPosition 和整数 questionCount。相同账户与开场键重放返回当前场次；参数变化报冲突 |
+| GET /sessions 和 GET /sessions/:id | 列表为最近 50 场未完成实战；详情从快照读取 currentQuestion、progress、revision 和待推进的 pendingSubmissionId。不会触发生成 |
+| POST /answer | sessionId、questionId、submissionId、revision、action。answer 动作带 answer 文本，skip 动作不传正文。此请求只确认回答 |
+| POST /next-question | sessionId 和原 submissionId。以提交 ID 绑定待决策回合，服务端校验当前修订与租约。无需猜测内部检查点推进后的修订号 |
+| POST /sessions/:id/pause 或 /resume | 传 revision。只在待答阶段暂停，暂停期间不累计有效用时 |
+| POST /finish | sessionId、revision。有效回答进入评价，失败可重试；空场或全跳过进入 closed。完成后用 resultId 读取原有 /api/interview/results/:id |
+| POST /streams | operation 取 start、next_question 或 finish，复用[同一控制器](../../backend/src/controllers/interview-run.controllers.ts)的请求校验和服务。result.committed 携带 session。断流先查详情，避免用新键重复提交 |
+
+快速出题默认使用规则，详细出题沿用 `INTERVIEW_DETAILED_NEXT_QUESTION`。报告沿用用户模型配置。集成测试替换评分调用，不能作为真实模型质量验收。分组评分版本为 `interview-report-v4-main-group`，同一维度先按主问题组平均，再按组平均，跳过与未答均不送评。旧报告保持原口径。
+
+### 6.2 后续扩展目标
+
+下表包含未开放的角色、陪练、分页和复盘能力。已交付接口以 6.1 为准。
 
 | 接口 | 输入与返回 |
 | --- | --- |

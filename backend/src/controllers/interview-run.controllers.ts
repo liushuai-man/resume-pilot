@@ -1,0 +1,88 @@
+import type { Response, RequestHandler } from 'express';
+import { z } from 'zod';
+import { createRunId, InterviewStreamPublisher } from '../ai/streaming/interview-stream.publisher';
+import type { AuthRequest } from '../middlewares/auth.middleware';
+import { listSimulations, simulationDetail, simulationSession, startSimulation } from '../services/interview-run.service';
+import { error, success } from '../utils/response';
+
+const id = z.string().trim().min(1).max(128);
+const revision = z.number().int().nonnegative();
+const start = z.object({
+  operation: z.literal('start'), startKey: id, resumeId: id, mode: z.literal('simulation').optional(),
+  jobProfileId: id.optional(), targetPosition: z.string().trim().max(200).optional(),
+  questionCount: z.number().int().min(3).max(10).optional(),
+}).strict();
+const next = z.object({ operation: z.literal('next_question'), sessionId: id, submissionId: id }).strict();
+const finish = z.object({ operation: z.literal('finish'), sessionId: id, revision }).strict();
+const operation = z.discriminatedUnion('operation', [start, next, finish]);
+const answer = z.object({
+  sessionId: id, submissionId: id, questionId: id, revision, action: z.enum(['answer', 'skip']),
+  answer: z.string().trim().max(20000).default(''),
+}).strict().refine(input => Boolean(input.answer) === (input.action === 'answer'));
+
+function failure(err: unknown) {
+  const code = err instanceof Error ? err.message : '';
+  if (err instanceof z.ZodError) return { status: 400, message: '面试请求参数无效' };
+  if (code === 'MODEL_CONFIG_REQUIRED') return { status: 400, message: '请先设置默认聊天模型' };
+  if (code === 'JOB_PROFILE_NOT_CONFIRMED') return { status: 400, message: '岗位画像不可用' };
+  if (code === 'INTERVIEW_NODE_ALREADY_RUNNING') return { status: 409, message: '任务正在执行，请稍后刷新' };
+  if (code === 'INTERVIEW_STATE_CONFLICT') return { status: 409, message: '场次进度已变化，请刷新后核对' };
+  if (['RESUME_NOT_FOUND', 'INTERVIEW_RESULT_NOT_FOUND', 'Interview session not found or forbidden',
+    'Interview session is no longer active'].includes(code)) return { status: 404, message: '场次或面试材料不可用' };
+  return { status: 500, message: '无法完成该操作，请刷新后重试' };
+}
+
+async function execute(userId: string, input: z.infer<typeof operation>) {
+  if (input.operation === 'start') {
+    const created = await startSimulation(userId, input);
+    return { ...created, ...await simulationDetail(userId, created.sessionId) };
+  }
+  const session = simulationSession(userId, input.sessionId);
+  return input.operation === 'next_question'
+    ? session.next(input.submissionId)
+    : session.control('finish', input.revision);
+}
+
+type Action = 'start' | 'next_question' | 'finish' | 'answer' | 'pause' | 'resume' | 'list' | 'detail' | 'streams';
+
+export function runHandler(action: Action): RequestHandler {
+  return async (req: AuthRequest, res: Response) => {
+    const userId = req.user?.id;
+    if (!userId) return error(res.status(401), '需要登录', 401);
+    let stream: InterviewStreamPublisher | undefined;
+    try {
+      if (action === 'list') return success(res, await listSimulations(userId));
+      if (action === 'detail') return success(res, await simulationDetail(userId, id.parse(req.params.id)));
+      if (action === 'pause' || action === 'resume') {
+        const session = simulationSession(userId, id.parse(req.params.id));
+        return success(res, await session.control(action === 'pause' ? 'pause' : 'unpause', revision.parse(req.body?.revision)));
+      }
+      if (action === 'answer') {
+        const { sessionId, answer: content, ...fields } = answer.parse(req.body);
+        return success(res, await simulationSession(userId, sessionId).submit({ ...fields, content }));
+      }
+      const input = operation.parse(action === 'streams' ? req.body : { ...req.body, operation: action });
+      // Disable new starts independently of recovery for existing runs.
+      if (input.operation === 'start' && process.env.INTERVIEW_MAIN_V2_ENABLED !== 'true') {
+        return error(res.status(404), '新版面试暂未开放', 404);
+      }
+      if (action !== 'streams') return success(res, await execute(userId, input));
+      stream = new InterviewStreamPublisher(res, createRunId(), input.operation,
+        input.operation === 'start' ? undefined : input.sessionId);
+      stream.open();
+      await stream.started({ protocolVersion: 1 });
+      await stream.stage(input.operation === 'finish' ? 'evaluating_answers' : 'generating');
+      const result = await execute(userId, input);
+      stream.setSessionId(result.sessionId);
+      await stream.committed({ session: result });
+      await stream.completed();
+    } catch (err) {
+      const { status, message } = failure(err);
+      if (!stream) return error(res.status(status), message, status);
+      await stream.failed({ code: status === 409 ? 'SESSION_CONFLICT' : 'INTERNAL_ERROR',
+        message, retryable: status === 500, committed: false });
+    } finally {
+      stream?.close();
+    }
+  };
+}
