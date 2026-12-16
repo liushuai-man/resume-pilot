@@ -7,7 +7,7 @@ import {
   ensureThumbnailDirExists,
   getThumbnailPath,
 } from '../services/thumbnail.service';
-import { success, error } from '../utils/response';
+import { success, error, forbidden, notFound } from '../utils/response';
 import { evaluateResumeContent, hashResumeContent } from '../services/content-quality.service';
 import { generateResumeOptimization } from '../services/resume-optimization.service';
 import { applyContentQualitySuggestion } from '../services/resume-version.service';
@@ -393,11 +393,11 @@ export const updateResume = async (req: Request, res: Response) => {
     });
 
     if (!existingResume) {
-      return error(res, '简历不存在', 404);
+      return notFound(res, '简历不存在');
     }
 
     if (existingResume.user_id !== userId) {
-      return error(res, '无权操作', 403);
+      return forbidden(res, '无权操作');
     }
 
     const expected = req.body.expectedUpdatedAt;
@@ -444,11 +444,11 @@ export const deleteResume = async (req: Request, res: Response) => {
     });
 
     if (!existingResume) {
-      return error(res, '简历不存在', 404);
+      return notFound(res, '简历不存在');
     }
 
     if (existingResume.user_id !== userId) {
-      return error(res, '无权操作', 403);
+      return forbidden(res, '无权操作');
     }
 
     await prisma.resume.update({
@@ -549,11 +549,11 @@ export const getResumeById = async (req: Request, res: Response) => {
     });
 
     if (!resume) {
-      return error(res, '简历不存在', 404);
+      return notFound(res, '简历不存在');
     }
 
     if (resume.user_id !== userId) {
-      return error(res, '无权查看', 403);
+      return forbidden(res, '无权查看');
     }
 
     // Prisma Json 类型会自动解析，不需要手动 JSON.parse
