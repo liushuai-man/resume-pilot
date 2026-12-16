@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { interviewApi, type InterviewResult } from '@/api/interview.api';
+import { retryReport } from '@/api/interview-run.api';
 import { useUserStore } from '@/store/useUserStore';
 import { guestWorkspace } from '@/services/guest-workspace';
 
@@ -29,9 +30,7 @@ export function useInterviewHistory() {
     if (isGuest) return;
     setRetryingId(result.id);
     try {
-      const updated = result.failed_node && result.evaluation_input_hash
-        ? await interviewApi.retryInterviewNode(result.id, result.failed_node, result.evaluation_input_hash)
-        : await interviewApi.retryInterviewReport(result.id);
+      const updated = await retryReport(result);
       setResults((items) => items.map((item) => item.id === result.id ? updated : item));
       notifications.show(updated.status === 'completed'
         ? { title: '报告已生成', message: '现在可以查看完整评价', color: 'green' }

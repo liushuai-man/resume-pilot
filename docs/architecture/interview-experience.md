@@ -131,7 +131,7 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 | 阶段 | 增量 | 约束 |
 | --- | --- | --- |
 | 文字实战 | InterviewRun，session_id 主键、user_id、start_key、request_hash、mode、phase、revision、result_id、updated_at | 唯一 (user_id,start_key)，索引 (user_id,phase,updated_at)，result_id 可空且唯一。题目和回答仍只写 summary |
-| 角色库 | InterviewPersona，id、user_id、name、traits、prompt、revision、deleted_at、时间戳 | 预设由版本化配置提供。个人角色按用户和修订条件更新，删除只影响以后选择 |
+| 角色库 | InterviewPersona，id、user_id、name、traits、style、prompt、revision、deleted_at、时间戳 | 预设由版本化配置提供。个人角色按用户和修订条件更新，删除只影响以后选择 |
 | 报告 | InterviewResult.report 增加 schemaVersion、turnGroups、角色摘要、证据片段与版本清单 | 保持原字段和旧链接。仅保存必要简历引文，不复制完整简历。敏感提示词不进入列表和 Chat |
 | Chat 复盘 | InterviewReviewLink，result_id 唯一、chat_session_id、user_id | 指向 workbench_general，不能复用原 interview 会话。来源问题 ID 随引用保存 |
 | 陪练 | 独立 PracticeSummary，session_id 唯一、user_id、goal、attempts、summary、completed_at | 同一问题有多次 attemptId，区分提示、重答和独立完成。避免写入要求整数分数的 InterviewResult |
@@ -147,11 +147,15 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 
 ### 6.1 当前文字实战接口
 
-[新版路由](../../backend/src/routes/interview.routes.ts)以 `/api/interview/v2` 为前缀，沿用登录身份和面试限流。[现有客户端](../../frontend/src/api/interview.api.ts)仍走原路由。部署须先应用[场次迁移](../../backend/prisma/migrations/20261216000000_add_interview_runs/migration.sql)，新开场次须显式设置 `INTERVIEW_MAIN_V2_ENABLED=true`。关闭后保留已有场次的读取、作答、恢复与报告发布。
+[新版路由](../../backend/src/routes/interview.routes.ts)以 `/api/interview/v2` 为前缀，沿用登录身份和面试限流。部署须先应用[场次迁移](../../backend/prisma/migrations/20261216000000_add_interview_runs/migration.sql)与[角色迁移](../../backend/prisma/migrations/20261216010000_add_interview_personas/migration.sql)，新开场次须显式设置 `INTERVIEW_MAIN_V2_ENABLED=true`。关闭后保留已有场次的读取、作答、恢复与报告发布。
+
+登录用户从[模拟面试首页](../../frontend/src/components/interview/SimulationWorkspace.tsx)原地展开设置，开始后通过[文字实战客户端](../../frontend/src/api/interview-run.api.ts)分步提交和出题。未提交的文字仅保存在当前页面内，暂停和切换视图时保留，刷新会丢失。已确认回答可跨设备恢复。游客、嵌入入口与旧场次继续沿用原流程。报告详情与历史记录按关联的 run 路由重试。当前提供专注答题和对话式两种文字视图，语音沉浸与 AI 陪练尚未开放。
 
 | 入口 | 已实现契约 |
 | --- | --- |
-| POST /start | startKey、resumeId 必填，可传 simulation 模式、jobProfileId、targetPosition 和整数 questionCount。相同账户与开场键重放返回当前场次；参数变化报冲突 |
+| GET /capabilities | enabled 控制新版开场，detailed 标明是否使用详细出题 |
+| GET /personas、POST /personas、PATCH 或 DELETE /personas/:id | 列表合并五个预设和个人角色。创建时传 name、traits、style、prompt。修改、删除要求 revision。预设只能复制 |
+| POST /start | startKey、resumeId 必填，可传 simulation 模式、jobProfileId、targetPosition、整数 questionCount、personaRef（id 和 revision）、仅本场的提示词 override 与 practiceTopic。相同账户与开场键重放返回当前场次，参数变化报冲突 |
 | GET /sessions 和 GET /sessions/:id | 列表为最近 50 场未完成实战；详情从快照读取 currentQuestion、progress、revision 和待推进的 pendingSubmissionId。不会触发生成 |
 | POST /answer | sessionId、questionId、submissionId、revision、action。answer 动作带 answer 文本，skip 动作不传正文。此请求只确认回答 |
 | POST /next-question | sessionId 和原 submissionId。以提交 ID 绑定待决策回合，服务端校验当前修订与租约。无需猜测内部检查点推进后的修订号 |
@@ -159,11 +163,11 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 | POST /finish | sessionId、revision。有效回答进入评价，失败可重试；空场或全跳过进入 closed。完成后用 resultId 读取原有 /api/interview/results/:id |
 | POST /streams | operation 取 start、next_question 或 finish，复用[同一控制器](../../backend/src/controllers/interview-run.controllers.ts)的请求校验和服务。result.committed 携带 session。断流先查详情，避免用新键重复提交 |
 
-快速出题默认使用规则，详细出题沿用 `INTERVIEW_DETAILED_NEXT_QUESTION`。报告沿用用户模型配置。集成测试替换评分调用，不能作为真实模型质量验收。分组评分版本为 `interview-report-v4-main-group`，同一维度先按主问题组平均，再按组平均，跳过与未答均不送评。旧报告保持原口径。
+快速出题按角色风格和回答情况选择规则变体。完整提示词仅在 `INTERVIEW_DETAILED_NEXT_QUESTION=true` 的详细出题中生效，按不可信文本处理，不进入评分和报告。报告沿用用户模型配置。集成测试替换评分调用，不能作为真实模型质量验收。分组评分版本为 `interview-report-v4-main-group`，同一维度先按主问题组平均，再按组平均，跳过与未答均不送评。旧报告保持原口径。
 
 ### 6.2 后续扩展目标
 
-下表包含未开放的角色、陪练、分页和复盘能力。已交付接口以 6.1 为准。
+下表包含未开放的陪练、分页和复盘能力。已交付接口以 6.1 为准。
 
 | 接口 | 输入与返回 |
 | --- | --- |
@@ -173,7 +177,6 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 | POST /next-question 及流式 next_question | 新场传上一提交 ID 和 revision。已处理则返回已保存题或收尾状态，不重复扣预算 |
 | POST /sessions/:id/pause 和 /resume | 传 revision，返回当前状态和有效时长；重复相同操作返回当前状态 |
 | POST /finish、GET /results/:id、现有重试接口 | 按模式分派完成逻辑。实战沿用 resultId，陪练返回 summaryId 并用独立读取接口 GET /practice-summaries/:id |
-| GET /personas、POST /personas、PATCH 或 DELETE /personas/:id | 列表合并预设和个人角色。修改、删除要求 revision；预设只能复制 |
 | POST /results/:id/review-chat | questionId、intent 为 discuss 或 retry。返回工作台会话和来源引用，返回报告时定位原题 |
 | POST /sessions/:id/practice-actions | 陪练专用，hint、retry、replace、advance，带 questionId、revision、actionId。答案仍经 /answer，反馈按 attemptId 幂等 |
 

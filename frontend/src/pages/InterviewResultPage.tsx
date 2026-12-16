@@ -4,6 +4,7 @@ import { Button, Loader, Text, Title } from '@mantine/core';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
 import { interviewApi, type InterviewResult } from '@/api/interview.api';
+import { retryReport } from '@/api/interview-run.api';
 import InterviewPipelineStatus, { interviewNodeLabel } from '@/components/interview/InterviewPipelineStatus';
 import InterviewReportOverview from '@/components/interview/InterviewReportOverview';
 import InterviewReportSummary from '@/components/interview/InterviewReportSummary';
@@ -37,7 +38,7 @@ export default function InterviewResultPage() {
   if (result.status === 'failed') return <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 text-center"><CircleAlert size={40} className="text-red-500"/><Title order={3}>报告生成失败</Title><Text c="dimmed">“{interviewNodeLabel(result.failed_node)}”未完成，完整问题和回答已经保存。</Text><InterviewPipelineStatus result={result}/><Button leftSection={<RefreshCw size={16}/>} loading={retrying} onClick={async () => {
     setRetrying(true);
     try {
-      const updated = result.failed_node && result.evaluation_input_hash ? await interviewApi.retryInterviewNode(result.id, result.failed_node, result.evaluation_input_hash) : await interviewApi.retryInterviewReport(result.id);
+      const updated = await retryReport(result);
       setResult(updated);
       if (updated.status !== 'completed') notifications.show({ title: '仍未生成', message: '请稍后再次重试', color: 'red' });
     } catch { notifications.show({ title: '重试失败', message: '问答记录仍已安全保存', color: 'red' }); }
@@ -49,6 +50,19 @@ export default function InterviewResultPage() {
   return <main className="mx-auto max-w-3xl px-5 py-8 text-[#17211D]">
     <InterviewReportOverview report={result.report} position={result.position} date={formatDateTime(result.created_at)}/>
     <InterviewReportSummary report={result.report}/>
+    {result.report.reportVersion === 'interview-report-v4-main-group' && <section className="mb-6 space-y-4 rounded-xl border border-border bg-surface p-5 text-ink">
+      <h2 className="font-semibold">逐题复盘 · {result.report.interviewContext?.interviewer?.name ?? '实战模拟'}</h2>
+      {result.report.answers?.map(answer => {
+        const report = result.report!;
+        const q = report.questions?.find(item => item.id === answer.questionId);
+        const evaluation = report.questionEvaluations.find(item => item.questionId === answer.questionId);
+        return <article className="space-y-2 border-t border-border pt-4 text-sm" key={answer.questionId}>
+          <h3 className="break-words font-medium">{q?.followUpFrom && '追问 · '}{q?.content}</h3>
+          <p className="whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-3">{answer.content || '已跳过 · 未计分'}</p>
+          {evaluation && <p className="break-words text-muted">评价 {evaluation.score}/10 · {evaluation.feedback}</p>}
+        </article>;
+      })}
+    </section>}
     <div className="flex justify-center gap-3 border-t border-slate-200 pt-8"><Button variant="outline" onClick={() => navigate('/interviews')}>重新面试</Button><Button onClick={() => navigate('/resumes')}>返回我的简历</Button></div>
   </main>;
 }

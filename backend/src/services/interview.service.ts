@@ -458,7 +458,7 @@ export async function retryInterviewNode(
 export async function getInterviewResults(userId: string) {
   return prisma.interviewResult.findMany({
     where: { user_id: userId, is_deleted: false },
-    include: { resume: true },
+    include: { resume: true, run: { select: { session_id: true, revision: true } } },
     orderBy: { created_at: 'desc' },
   });
 }
@@ -466,7 +466,7 @@ export async function getInterviewResults(userId: string) {
 export async function getInterviewResult(resultId: string, userId: string) {
   return prisma.interviewResult.findFirst({
     where: { id: resultId, user_id: userId, is_deleted: false },
-    include: { resume: true },
+    include: { resume: true, run: { select: { session_id: true, revision: true } } },
   });
 }
 

@@ -4,6 +4,8 @@ import { Button, Loader, Modal, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { CheckCircle2, PanelRightOpen } from 'lucide-react';
 import InterviewChat from '@/components/interview/InterviewChat';
+import SimulationWorkspace from '@/components/interview/SimulationWorkspace';
+import { runs, type ActiveRun } from '@/api/interview-run.api';
 import InterviewNotesPanel from '@/components/interview/InterviewNotesPanel';
 import InterviewReport from '@/components/interview/InterviewReport';
 import InterviewResumePreview from '@/components/interview/InterviewResumePreview';
@@ -49,6 +51,18 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
   const [reportReadyOpen, setReportReadyOpen] = useState(false);
   const announcedReportId = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [simulation, setSimulation] = useState<{ enabled: boolean; detailed: boolean; list: ActiveRun[] } | null>(null);
+  useEffect(() => {
+    if (embedded || isGuest || !user?.id) return;
+    let active = true;
+    runs.capabilities().then(async caps => {
+      const list = typeof caps?.enabled === 'boolean' ? await runs.list() : [];
+      if (active) setSimulation({ enabled: caps?.enabled === true, detailed: caps?.detailed === true, list: Array.isArray(list) ? list : [] });
+    }).catch(() => {
+      if (active) setSimulation({ enabled: false, detailed: false, list: [] });
+    });
+    return () => { active = false; };
+  }, [embedded, isGuest, user?.id]);
 
   useEffect(() => {
     setPdfPage(1);
@@ -89,7 +103,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
     interview.start({ resumeId: selectedResume.id, targetPosition: selectedProfile?.jobTitle,
       questionCount: parsedQuestionCount, jobProfileId: selectedProfile?.id, practiceTopic: searchParams.get('practice') || undefined });
   };
-  const toolbar = <InterviewToolbar resumes={resources.resumes} selectedResumeId={resources.selectedResumeId}
+  const toolbar = <InterviewToolbar setup={!interview.sessionId && !interview.restoreError && simulation?.enabled} resumes={resources.resumes} selectedResumeId={resources.selectedResumeId}
     jobProfiles={resources.jobProfiles} selectedJobProfileId={resources.selectedJobProfileId} questionCount={questionCount}
     questionCountMode={interview.questionCountMode} minQuestions={interview.minQuestions} maxQuestions={interview.maxQuestions}
     sessionId={interview.sessionId} answerCount={interview.answers.length} finishing={interview.finishing}
@@ -98,6 +112,13 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
     onQuestionCountChange={setQuestionCount} onFileUpload={resources.uploadResume} onFinish={() => interview.finish()} />;
 
   if (!embedded && !interview.sessionId && !interview.isFinished) {
+    if (user?.id && !isGuest && !interview.restoreError) {
+      if (!simulation) return <div className="grid min-h-64 place-items-center"><Loader/></div>;
+      if (simulation.enabled || simulation.list.length) return <SimulationWorkspace
+        userId={user.id} enabled={simulation.enabled} detailed={simulation.detailed} initialList={simulation.list}
+        toolbar={toolbar} resumeId={selectedResume?.id} jobProfileId={selectedProfile?.id}
+        materialError={resources.uploading ? '正在导入简历…' : resources.profilePending ? '正在核对目标岗位…' : resources.materialError} questionCount={questionCount}/>;
+    }
     return <div className="mx-auto max-w-5xl space-y-8 p-4 md:p-8">
       <section className="rounded-xl border border-border bg-surface p-5 md:p-7" aria-labelledby="interview-setup">
         <h1 id="interview-setup" className="text-2xl font-semibold">准备模拟面试</h1>
