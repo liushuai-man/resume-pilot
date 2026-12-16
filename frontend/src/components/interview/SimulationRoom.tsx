@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessagesSquare, Pause, Send, UserRound } from 'lucide-react';
+import { Pause, Send } from 'lucide-react';
 import { runs, type Run } from '@/api/interview-run.api';
 import CrudButton from '@/components/common/CrudButton';
 
@@ -14,10 +14,9 @@ export interface RoomProps {
 }
 
 export default function SimulationRoom({ session: s, busy, error, draft, setDraft, back, perform }: RoomProps) {
-  const [chat, setChat] = useState(false);
   const [elapsed, setElapsed] = useState(s.elapsedMs);
   const pending = useRef<{ id: string; text: string; skip: boolean; question: string }>();
-  const bottom = useRef<HTMLDivElement>(null);
+  const history = useRef<HTMLDivElement>(null);
   const question = s.currentQuestion;
   const waiting = s.phase === 'awaiting_answer';
   const paused = s.phase === 'paused';
@@ -29,7 +28,10 @@ export default function SimulationRoom({ session: s, busy, error, draft, setDraf
     const timer = window.setInterval(() => setElapsed(s.elapsedMs + Date.now() - start), 1000);
     return () => window.clearInterval(timer);
   }, [s, waiting]);
-  useEffect(() => { if (chat) bottom.current?.scrollIntoView({ block: 'nearest' }); }, [chat, question?.id]);
+  useEffect(() => {
+    const log = history.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [s.answers.length]);
 
   function submit(skip: boolean) {
     if (!question || busy || (!skip && !draft.trim())) return;
@@ -53,21 +55,18 @@ export default function SimulationRoom({ session: s, busy, error, draft, setDraf
       <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{s.targetPosition}</h1>
         <p className="truncate text-xs text-muted">{s.resumeTitle} · <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span></p></div>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="tool-button" onClick={() => setChat(!chat)}>{chat ? <UserRound size={15}/> : <MessagesSquare size={15}/>}{chat ? '专注答题' : '对话式'}</button>
         {waiting && <button className="tool-button" disabled={busy} onClick={() => perform(() => runs.control(s, 'pause'))}><Pause size={14}/>暂停</button>}
         {(waiting || paused || s.phase === 'awaiting_next') && <button className="tool-button text-danger" disabled={busy} onClick={finish}>结束面试</button>}
       </div>
     </header>
-    <div className="flex flex-1 flex-col justify-center">
-      {chat && <div className="max-h-[42vh] space-y-4 overflow-y-auto pb-3">
+    <div className="flex flex-1 flex-col gap-4">
+      <div ref={history} role="log" aria-label="面试对话" className="max-h-[42vh] space-y-4 overflow-y-auto empty:hidden">
         {s.answers.map(a => <div key={a.questionId} className="space-y-2 text-sm">
           <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-surface-muted p-4">{s.questions.find(q => q.id === a.questionId)?.content}</p>
           <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-xl bg-brand-soft p-4">{a.content || '已跳过'}</p>
         </div>)}
-        <div ref={bottom}/>
-      </div>}
-      <div className={chat ? 'py-3' : 'mx-auto max-w-2xl py-10 text-center'}>
-        {!chat && <div className="mx-auto mb-6 grid h-24 w-24 place-items-center rounded-full bg-brand-soft text-4xl font-semibold text-brand ring-1 ring-border ring-offset-8 ring-offset-surface">{Array.from(interviewer)[0]}</div>}
+      </div>
+      <div className="py-3">
         <p className="break-words text-sm font-medium">{interviewer} <span className="text-muted"> · {s.interviewer?.traits ?? '实战模拟'}</span></p>
         <p className="mt-2 text-xs text-brand">第 {s.progress.mainIndex} 题 · {s.progress.mainMin === s.progress.mainLimit ? '共 ' + s.progress.mainLimit + ' 题' : '自适应 ' + s.progress.mainMin + '–' + s.progress.mainLimit + ' 题'}{question?.followUpFrom && ' · 追问'}</p>
         <h2 aria-live="polite" className="mt-4 whitespace-pre-wrap break-words text-xl font-semibold leading-relaxed">

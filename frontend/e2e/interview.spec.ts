@@ -112,6 +112,7 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
     resumeTitle: '前端开发简历', interviewer: personas[1], currentQuestion: q, questions: [q], answers: [],
     skipped: [], progress: { mainIndex: 1, mainMin: 5, mainLimit: 10, followUpsUsed: 0 },
   };
+  const answered = { ...run, answers: [{ questionId: q.id, content: '做了一个编辑器' }] };
   let answers = 0;
   let pending = '';
   let retries = 0;
@@ -136,7 +137,7 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
       pending = req.postDataJSON().submissionId;
       return ok({ submissionId: pending });
     }
-    if (path.endsWith('/sessions/s')) return ok({ ...run, currentQuestion: null, phase: 'awaiting_next', pendingSubmissionId: pending });
+    if (path.endsWith('/sessions/s')) return ok({ ...answered, currentQuestion: null, phase: 'awaiting_next', pendingSubmissionId: pending });
     if (path.endsWith('/results/result-a')) return ok({
       id: 'result-a', status: published ? 'completed' : 'failed', run: { session_id: 's', revision: 7 },
       position: run.targetPosition, created_at: '2026-12-16T00:00:00Z',
@@ -155,7 +156,7 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
     if (path.endsWith('/next-question')) {
       expect(req.postDataJSON().submissionId).toBe(pending);
       if (!retries++) return route.fulfill({ status: 503, json: { message: '生成失败' } });
-      return ok({ ...run, currentQuestion: { id: 'q2', content: '如何支持键盘操作？', followUpFrom: 'q' } });
+      return ok({ ...answered, currentQuestion: { id: 'q2', content: '如何支持键盘操作？', followUpFrom: 'q' } });
     }
     return ok([]);
   });
@@ -170,14 +171,19 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   await click('开始面试');
   const input = page.getByLabel('文字回答');
   await input.fill('做了一个编辑器');
-  await click('对话式');
-  await click('专注答题');
+  await expect(page.getByRole('button', { name: /对话式|专注答题|沉浸式/ })).toHaveCount(0);
   await click('暂停');
   await click('继续面试');
   await expect(input).toHaveValue('做了一个编辑器');
   await click('提交回答');
+  const log = page.getByRole('log', { name: '面试对话' });
+  await expect(log).toContainText('做了一个编辑器');
   await click('重新生成下一题');
   await expect(page.getByText('如何支持键盘操作？')).toBeVisible();
+  await expect(log).toContainText(q.content);
+  await expect(log.getByText('做了一个编辑器')).toHaveCount(1);
+  await expect(input).toHaveValue('');
+  await page.screenshot({ path: test.info().outputPath('conversation.png'), scale: 'css' });
   expect(answers).toBe(1);
   await page.goto('/interviews/results/result-a');
   await page.getByRole('button', { name: /重新执行/ }).click();
