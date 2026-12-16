@@ -4,6 +4,7 @@ import { loadInterviewSnapshot, saveRunState } from '../../repositories/intervie
 import type { LangGraphInterviewState, Question } from '../types/interview.types';
 import { allowed, createTurnGraphs, turnInput } from './interview-turn.graph';
 import type { Decision, TurnGenerators, TurnMode } from './interview-turn.graph';
+import type { Persona } from '../../services/interview-persona.service';
 
 export interface Submission {
   revision: number;
@@ -18,6 +19,7 @@ export interface Submission {
 export interface SessionV2 extends LangGraphInterviewState {
   graphVersion: 'main-v2';
   turnPromptVersion?: string;
+  persona?: Persona;
   revision: number;
   mode: TurnMode;
   phase: 'awaiting_answer' | 'awaiting_next' | 'reviewing' | 'ready_to_finish' | 'paused' | 'closed';

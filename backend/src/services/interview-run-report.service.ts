@@ -84,6 +84,7 @@ export async function publishSimulationReport(
       ...buildInterviewReport(questions, answers, evaluations, state.rubricSnapshot, profile, 'main-group'),
       questionEvaluations: evaluations, questions: state.questions, answers: state.answers, skipped: state.skipped,
       interviewContext: {
+        interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, revision: state.persona.revision },
         resume: { title: state.resumeSnapshot.title, updatedAt: state.resumeSnapshot.updatedAt },
         jobProfile: state.jobProfileSnapshot, rubric: state.rubricSnapshot,
       },

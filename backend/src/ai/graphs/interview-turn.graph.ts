@@ -1,5 +1,6 @@
 import { END, START, StateGraph } from '@langchain/langgraph';
 import type { LangGraphInterviewState, Question } from '../types/interview.types';
+import type { Persona } from '../../services/interview-persona.service';
 
 export type TurnMode = 'simulation' | 'coaching';
 export type Decision =
@@ -7,6 +8,9 @@ export type Decision =
   | { action: 'next' | 'followup' | 'feedback'; content: string };
 
 export interface TurnInput {
+  style?: Persona['style'];
+  rolePrompt?: string;
+  recentShortAnswers: number;
   mainIndex: number;
   position: string;
   resumeExcerpt: string;
@@ -47,12 +51,14 @@ export function mainProgress(state: LangGraphInterviewState, skipped: readonly s
   };
 }
 
-export function turnInput(state: LangGraphInterviewState, last: Question, skipped: string[]): TurnInput {
+export function turnInput(state: LangGraphInterviewState & { persona?: Persona }, last: Question, skipped: string[]): TurnInput {
   const progress = mainProgress(state, skipped);
   const plan = state.interviewPlan.filter(p => p.askedCount < p.count)
     .sort((a, b) => b.priority - a.priority)[0];
   return {
     mainIndex: progress.mainIndex,
+    style: state.persona?.style, rolePrompt: state.persona?.prompt,
+    recentShortAnswers: state.answers.slice(-3).filter(a => !skipped.includes(a.questionId) && a.content.length < 40).length,
     position: state.targetPosition,
     resumeExcerpt: state.resumeText.slice(0, 1800),
     currentTopic: last.topic ?? last.section,

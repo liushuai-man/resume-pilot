@@ -33,6 +33,11 @@ const interviewRateLimit = rateLimit({
 
 const v2 = Router();
 v2.use(authMiddleware, interviewRateLimit);
+v2.get('/capabilities', runHandler('capabilities'));
+v2.get('/personas', runHandler('personas'));
+v2.post('/personas', runHandler('createPersona'));
+v2.patch('/personas/:id', runHandler('updatePersona'));
+v2.delete('/personas/:id', runHandler('deletePersona'));
 v2.get('/sessions', runHandler('list'));
 v2.get('/sessions/:id', runHandler('detail'));
 v2.post('/sessions/:id/pause', runHandler('pause'));

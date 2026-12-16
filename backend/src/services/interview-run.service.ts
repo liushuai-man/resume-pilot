@@ -5,6 +5,7 @@ import { createSessionGraph, elapsedTime, type SessionV2, type Submission } from
 import { mainProgress } from '../ai/graphs/interview-turn.graph';
 import { askSimulationQuestion, turnPromptVersion } from '../ai/agents/interview/simulation-turn';
 import { publishSimulationReport } from './interview-run-report.service';
+import { freezePersona } from './interview-persona.service';
 
 export interface StartSimulation {
   startKey: string;
@@ -12,6 +13,9 @@ export interface StartSimulation {
   jobProfileId?: string;
   targetPosition?: string;
   questionCount?: number;
+  personaRef?: { id: string; revision: number };
+  override?: string;
+  practiceTopic?: string;
 }
 
 export async function startSimulation(userId: string, input: StartSimulation) {
@@ -23,6 +27,7 @@ export async function startSimulation(userId: string, input: StartSimulation) {
   }
   const hash = createHash('sha256').update(JSON.stringify([
     'main-v2', 'simulation', resumeId, jobProfileId, position, questionCount,
+    input.personaRef?.id, input.personaRef?.revision, input.override, input.practiceTopic,
   ])).digest('hex');
 
   async function replay() {
@@ -39,10 +44,11 @@ export async function startSimulation(userId: string, input: StartSimulation) {
 
   const previous = await replay();
   if (previous) return previous;
-  const { session, firstQuestion } = await prepareInterview(userId, resumeId, position, questionCount, jobProfileId);
+  const persona = await freezePersona(userId, input.personaRef, input.override);
+  const { session, firstQuestion } = await prepareInterview(userId, resumeId, position, questionCount, jobProfileId, input.practiceTopic);
   firstQuestion.content = '请简单介绍一下你自己，包括教育背景、技术栈和项目经历。';
   const state: SessionV2 = {
-    ...session, graphVersion: 'main-v2', revision: 0, mode: 'simulation', turnPromptVersion,
+    ...session, graphVersion: 'main-v2', revision: 0, mode: 'simulation', turnPromptVersion, persona,
     phase: 'awaiting_answer', skipped: [], elapsedMs: 0, activeSince: Date.now(),
   };
   try {
@@ -93,6 +99,7 @@ export async function simulationDetail(userId: string, sessionId: string) {
   const { mainIndex, followUpsUsed } = mainProgress(state, state.skipped);
   return {
     ...base, elapsedMs: elapsedTime(state), targetPosition: state.targetPosition,
+    interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, style: state.persona.style },
     resumeId: state.resumeId, resumeTitle: state.resumeSnapshot.title,
     questions: state.questions, answers: state.answers, skipped: state.skipped,
     currentQuestion: ['awaiting_answer', 'paused'].includes(run.phase) ? state.questions[state.currentQuestionIndex] : null,

@@ -4,11 +4,14 @@ import { createRunId, InterviewStreamPublisher } from '../ai/streaming/interview
 import type { AuthRequest } from '../middlewares/auth.middleware';
 import { listSimulations, simulationDetail, simulationSession, startSimulation } from '../services/interview-run.service';
 import { error, success } from '../utils/response';
+import { changePersona, createPersona, listPersonas, promptText } from '../services/interview-persona.service';
 
 const id = z.string().trim().min(1).max(128);
 const revision = z.number().int().nonnegative();
 const start = z.object({
   operation: z.literal('start'), startKey: id, resumeId: id, mode: z.literal('simulation').optional(),
+  personaRef: z.object({ id, revision }).strict().optional(), override: promptText.optional(),
+  practiceTopic: z.string().trim().max(200).optional(),
   jobProfileId: id.optional(), targetPosition: z.string().trim().max(200).optional(),
   questionCount: z.number().int().min(3).max(10).optional(),
 }).strict();
@@ -43,7 +46,8 @@ async function execute(userId: string, input: z.infer<typeof operation>) {
     : session.control('finish', input.revision);
 }
 
-type Action = 'start' | 'next_question' | 'finish' | 'answer' | 'pause' | 'resume' | 'list' | 'detail' | 'streams';
+type Action = 'start' | 'next_question' | 'finish' | 'answer' | 'pause' | 'resume' | 'list' | 'detail' | 'streams'
+  | 'capabilities' | 'personas' | 'createPersona' | 'updatePersona' | 'deletePersona';
 
 export function runHandler(action: Action): RequestHandler {
   return async (req: AuthRequest, res: Response) => {
@@ -51,6 +55,19 @@ export function runHandler(action: Action): RequestHandler {
     if (!userId) return error(res.status(401), '需要登录', 401);
     let stream: InterviewStreamPublisher | undefined;
     try {
+      const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED === 'true';
+      if (action === 'capabilities') return success(res, { enabled, detailed: process.env.INTERVIEW_DETAILED_NEXT_QUESTION === 'true' });
+      if (action === 'personas') return success(res, await listPersonas(userId));
+      if (action === 'createPersona') {
+        if (!enabled) return error(res.status(404), '新版面试暂未开放', 404);
+        return success(res, await createPersona(userId, req.body));
+      }
+      if (action === 'updatePersona' || action === 'deletePersona') {
+        const expected = revision.parse(req.body?.revision);
+        const { revision: _, ...fields } = req.body;
+        return success(res, await changePersona(userId, id.parse(req.params.id), expected,
+          action === 'deletePersona' ? null : fields));
+      }
       if (action === 'list') return success(res, await listSimulations(userId));
       if (action === 'detail') return success(res, await simulationDetail(userId, id.parse(req.params.id)));
       if (action === 'pause' || action === 'resume') {
@@ -63,7 +80,7 @@ export function runHandler(action: Action): RequestHandler {
       }
       const input = operation.parse(action === 'streams' ? req.body : { ...req.body, operation: action });
       // Disable new starts independently of recovery for existing runs.
-      if (input.operation === 'start' && process.env.INTERVIEW_MAIN_V2_ENABLED !== 'true') {
+      if (input.operation === 'start' && !enabled) {
         return error(res.status(404), '新版面试暂未开放', 404);
       }
       if (action !== 'streams') return success(res, await execute(userId, input));

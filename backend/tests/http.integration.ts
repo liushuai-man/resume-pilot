@@ -81,13 +81,32 @@ test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生
     assert.equal(response.status, 200, path);
     return (await response.json() as { data: any }).data;
   }
-  const input = { resumeId, startKey: randomUUID(), questionCount: 3 };
+  const input = { resumeId, startKey: randomUUID(), questionCount: 3,
+    personaRef: { id: 'chen', revision: 1 }, override: '仅本场追问方案细节' };
   assert.equal((await call('/start', input)).status, 404);
   process.env.INTERVIEW_MAIN_V2_ENABLED = 'true';
+  const fields = { name: '苏禾', traits: '温和', style: 'patient', prompt: '关注个人贡献' };
+  const created = await ok('/personas', fields);
+  input.personaRef.id = created.id;
+  const edit = (actor: string, method = 'PATCH', revision = 1) => fetch(base + '/api/interview/v2/personas/' + created.id, {
+    method, headers: { Cookie: cookie(actor), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...fields, name: '新名字', revision }),
+  });
+  assert.equal((await edit(outsider)).status, 409);
+  assert.equal((await edit(outsider, 'DELETE')).status, 409);
+  assert.equal((await call('/start', input, outsider)).status, 409);
   await prisma.userModelConfig.create({ data: { user_id: owner, provider: 'fixture', model_name: 'fixture',
     api_key: 'unused', display_name: 'fixture', is_default: true } });
   const start = await ok('/start', input);
   const sessionId = start.sessionId;
+  assert.equal((await edit(owner)).status, 200);
+  assert.equal((await edit(owner)).status, 409);
+  assert.equal((await edit(owner, 'DELETE', 2)).status, 200);
+  assert.equal((await call('/start', { ...input, startKey: randomUUID() })).status, 409);
+  const frozen = JSON.parse((await prisma.chatSession.findUnique({ where: { id: sessionId } })).summary);
+  assert.equal(frozen.persona.prompt, input.override);
+  assert.equal(frozen.persona.name, '苏禾');
+  assert.equal(JSON.stringify(start).includes(input.override), false);
   const detail = '/sessions/' + sessionId;
   const replay = await (await call('/streams', { ...input, operation: 'start' })).text();
   assert.ok(replay.includes(sessionId) && replay.includes('result.committed'));
@@ -121,6 +140,9 @@ test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生
   assert.equal(evaluate.mock.callCount(), 1);
   assert.equal(evaluate.mock.calls[0].arguments[0].length, 3);
   assert.equal((await ok('/sessions')).length, 0);
+  const report = await prisma.interviewResult.findUnique({ where: { id: done.resultId } });
+  assert.equal(report.report.interviewContext.interviewer.name, '苏禾');
+  assert.equal(JSON.stringify(report.report).includes(input.override), false);
 });
 
 test('owner can read a resume; another user cannot read, update, or delete it', async () => {
