@@ -1,0 +1,116 @@
+# 模拟面试与陪练技术方案
+
+2026-12-16 · 方案 v1 · 待评审，基于 `45b7999` 的应用代码。以下新增接口、表和版本号均为提案。
+
+对应[产品设计](../modules/interview-experience.md)、[已实现架构](./interview-agent.md)和[模块边界决策](../decisions/ADR-003-product-module-boundaries.md)。先交付文字实战。个人库、双视图、场次和报告归模拟面试；此处的 Chat 指通用工作台。全局视觉升级、实时语音和数字人不在本轮。
+
+## 1. 可直接复用的部分
+
+| 代码事实 | 对设计的影响 |
+| --- | --- |
+| [开场服务](../../backend/src/services/interview.service.ts) 按 Rubric 分配大纲名额，冻结简历与岗位。practiceTopic 只插入主题 | 扩展已有规划器。陪练需要独立模式、反馈和重答状态，不能根据是否传主题推断 |
+| [会话仓库](../../backend/src/repositories/interview-session.repository.ts) 从 interview 类型的 ChatSession.summary 读 JSON，按原始字符串条件更新 | 保留现有并发保护。兼容补值后仍用读取前的原文作条件，冲突时重读 |
+| [流程图](../../backend/src/ai/graphs/interview.graph.ts) 分开保存回答、生成问题和批量评价。[决策器](../../backend/src/ai/agents/interview/decision.agent.ts) 能返回 followup，但维度取自下一计划项 | 追问需绑定原题、继承维度。仅新增一个角色提示词无法解决错占大纲的问题 |
+| [结束判断](../../backend/src/ai/agents/interview/completion-policy.ts) 按回答数判断，自适应在第 8 次回答已有兜底结束条件 | 现有配置上限 10 不代表一定能到第 10 题。旧场保持原策略，新场另行版本化 |
+| [报告聚合](../../backend/src/ai/agents/interview/report-builder.ts) 按题聚合维度证据；发布成功清空 summary。报告中的简历摘要仅有标题和时间 | 发布前保存可回看的问答、引用及必要片段。增加追问不能无意提高某个主问题的权重 |
+| [前端会话](../../frontend/src/hooks/useInterviewSession.ts) 用本地场次 ID 恢复，区分回答失败和下一题失败。[工作台](../../backend/src/services/workbench-chat.service.ts) 有独立会话类型白名单 | 两个视图共用同一会话。跨端恢复从服务端查列表，工作台只收授权后的引用 |
+
+## 2. 用户从点击开始到拿到报告
+
+1. 首页原地展开配置。准备阶段只维护草稿，切换模式不创建场次。开始时生成一次 startKey，普通请求、流式请求和重试共用。服务端检查账户、材料、角色修订、模型配置与题数后，在同一事务写入会话、初始状态和索引。
+2. 服务端返回第一题与冻结材料摘要。前端以 sessionId 和 questionId 绑定输入框。提交同时携带 submissionId，先确认回答落库，再请求下一步。请求超时先查状态，已保存则只补下一步。
+3. 决策器在剩余预算中选择追问、下一主问题或收尾。先验证决策再保存题目。只有已保存的问题可以进入可提交状态，流式预览不能用于提交。
+4. 结束时锁定本场输入。复用批量评价、检查点和报告发布事务，写入报告、终态和结果引用后才清空 summary。报告失败从原检查点恢复，保留回答。提前结束时无有效回答只标记结束，不产生零分画像。
+5. 报告点击单题讨论或重新作答，进入通用 Chat。点击专项训练，回到模拟面试的陪练配置，预填目标，用户确认后才新开场次。
+
+### 场次状态
+
+| 状态 | 可执行动作 | 刷新或重试 |
+| --- | --- | --- |
+| awaiting_answer | 回答、跳过、暂停、提前结束 | 返回当前题与进度 |
+| awaiting_next | 仅生成下一步或提前结束 | 重放已提交结果，禁止重复记答 |
+| paused | 恢复、结束 | 恢复原题和累计有效时间 |
+| ready_to_finish | 调用 finish | 不再出题 |
+| generating / failed | 查看进度或重试报告 | 关联已有结果，避免新建报告 |
+| completed / closed | 查看结果或结束说明 | 不再接受作答 |
+
+暂停首版只在等待回答时开放。生成时可以离开页面，恢复时以服务端状态为准。陪练另有 awaiting_feedback 和 reviewing，反馈失败重试同一次作答，reviewing 可选择重答或下一题。
+
+## 3. 主问题与追问如何计算
+
+**建议口径，需在开发前确认。** 无策略版本的旧场保持原有计数。新实战采用 main-v2，自我介绍占第一个主问题，固定 3–10 题或自适应 5–10 题。首版每题最多追问 1 次，全场最多 2 次，最后一题回答后直接收尾。固定 3 题最多需要 5 次提交。开场展示两种上限。预算由服务端冻结，模型不能调整。
+
+| 事件 | 主问题进度 | 证据与大纲 |
+| --- | --- | --- |
+| 发出主问题 | 显示主序号，尚未完成 | 占用对应计划项一次，含开场 |
+| 回答后生成追问 | 主序号不变，标出追问 | 写入 followUpFrom，引用原主问题 ID，继承维度，单独扣追问预算 |
+| 切换到下一主问题 | 上一组完成 | 只对实际作答计算有效覆盖，题目已问与能力已验证分开 |
+| 跳过 | 关闭当前组，不再追问 | 标记 skipped，保留已答部分。缺失证据不当作内容送评 |
+
+固定题数达到上限立即结束。自适应达到最低主问题数后，先检查有效维度覆盖、高优先级计划完成度和有效回答比例，满足则收尾，否则继续至主问题上限。首版沿用旧策略的 40 字、60% 条件作为对照实验，每组最多贡献一次，跳过不贡献；需用短而准确的回答验证偏差。新策略不沿用第 8 次强制结束。决策器进度、UI、恢复和结束判断都读同一份服务端 progress。
+
+示例：固定三题，提交“自我介绍 → 项目选型 → 选型追问”后，已有三条回答，下一题仍然是第 3 题。刷新、重试和切换视图均不得提前出报告。
+
+新场的 progress 至少包含 mainIndex、mainLimit、completedGroups、followUpsUsed、followUpLimit。自适应另返 mainMin。currentQuestionIndex 继续作为问答数组游标，不用于显示主序号。开场提示改为点击“跳过”，避免把用户输入的普通文本当成控制命令。无简历陪练从训练目标直接出题，不套用实战自我介绍。
+
+### 角色与动态行为
+
+服务端先按模式、预算、缺失证据和重复主题过滤候选动作。角色只调节语气与候选偏好。实战不提供答案，陪练可分步提示。复用一次出题调用，同时返回动作、题干、目标考点及可观察证据 ID。追问父题、维度、计数由服务端写入。无效输出回退到下一合法计划项，记录回退类型。随机选择一旦提交即固定，重试读取同一决定。
+
+冻结角色名称、性格文本、来源修订、角色模板版本和策略版本。自定义文本按不可信输入处理，限制长度，禁止覆盖系统规则。不把角色文本注入评分提示词。记录动作类型与来源题号，不保存模型隐含推理。实战印象由已完成评价中的证据生成，不再影响分数。
+
+## 4. 数据与迁移
+
+沿用 [Prisma 模型](../../backend/prisma/schema.prisma)。用一个窄表解决开场去重、进行中列表和跨端恢复，避免列表逐条解析含简历正文的 summary。
+
+| 阶段 | 增量 | 约束 |
+| --- | --- | --- |
+| 文字实战 | InterviewRun，session_id 主键、user_id、start_key、request_hash、mode、phase、revision、result_id、updated_at | 唯一 (user_id,start_key)，索引 (user_id,phase,updated_at)，result_id 可空且唯一。题目和回答仍只写 summary |
+| 角色库 | InterviewPersona，id、user_id、name、traits、prompt、revision、deleted_at、时间戳 | 预设由版本化配置提供。个人角色按用户和修订条件更新，删除只影响以后选择 |
+| 报告 | InterviewResult.report 增加 schemaVersion、turnGroups、角色摘要、证据片段与版本清单 | 保持原字段和旧链接。仅保存必要简历引文，不复制完整简历。敏感提示词不进入列表和 Chat |
+| Chat 复盘 | InterviewReviewLink，result_id 唯一、chat_session_id、user_id | 指向 workbench_general，不能复用原 interview 会话。来源问题 ID 随引用保存 |
+| 陪练 | 独立 PracticeSummary，session_id 唯一、user_id、goal、attempts、summary、completed_at | 同一问题有多次 attemptId，区分提示、重答和独立完成。避免写入要求整数分数的 InterviewResult |
+| 画像 | 先扩展[已有画像查询](../../backend/src/services/profile.service.ts)，按需聚合 | 同岗位、同评分口径、已完成且未删除的实战才参与对比。训练证据单列，先不新增永久画像副本 |
+
+**事务边界。** InterviewRun 是状态索引，summary 是活动场次内容。更新时在同一事务检查 run.revision、phase 和 summary 原文，任一不匹配整笔回滚。模型调用放在事务外。先用条件更新取得报告任务所有权，再发起评价；超时任务重领时增加执行代次，迟到结果不能发布。完成状态以结果关联为准，旧场缺索引时走旧路径。
+
+报告任务在 InterviewRun 记录 generationAttempt 和 leaseUntil。成功发布后只读结果，不要求再从已清空的 summary 恢复。历史列表合并已完成实战、陪练总结和进行中索引，以 sessionId 去重。旧场尚无索引时仍支持原链接与本机恢复，不承诺跨设备列出全部旧活动场次。
+
+**上线与回退。** 先增表、部署能识别两代状态的读写端，再按开关开放新建场次。旧场不猜测追问归属，不批量改写 summary，原有 ID 仍可恢复。旧记录缺证据时隐藏相关操作。回退关闭新建入口，保留新版读写服务直到活动场次结束，不能让旧进程接管新版场次。删除账户按归属清理新增数据，删除报告撤销来源引用并排除画像。
+
+## 5. 接口约定
+
+路径相对于 [面试路由](../../backend/src/routes/interview.routes.ts)。以下为增量，保留 [现有客户端](../../frontend/src/api/interview.api.ts) 的响应外壳。普通 controller 与 [流式入口](../../backend/src/controllers/interview-stream.controllers.ts) 共用参数解析、鉴权与服务层，避免两套校验。
+
+| 接口 | 输入与返回 |
+| --- | --- |
+| POST /start，POST /streams 的 start | 原字段加 startKey、mode、interviewType、difficulty、personaRef、可选本场 override、useHistory。陪练另需 goal，可无 resumeId。返回 sessionId、question、context、progress 和 revision，保留 firstQuestion |
+| GET /sessions，GET /sessions/:id | 列表按当前账户分页，返回模式、标题、状态、更新时间。详情增加 phase、revision、currentQuestion、progress、allowedActions，隐藏实战大纲 |
+| POST /answer | 新场必传 questionId、submissionId、revision、action。answer 需非空，skip 无正文。返回已确认题号、phase、revision、duplicate |
+| POST /next-question 及流式 next_question | 新场传上一提交 ID 和 revision。已处理则返回已保存题或收尾状态，不重复扣预算 |
+| POST /sessions/:id/pause 和 /resume | 传 revision，返回当前状态和有效时长；重复相同操作返回当前状态 |
+| POST /finish、GET /results/:id、现有重试接口 | 按模式分派完成逻辑。实战沿用 resultId，陪练返回 summaryId 并用独立读取接口 GET /practice-summaries/:id |
+| GET /personas、POST /personas、PATCH 或 DELETE /personas/:id | 列表合并预设和个人角色。修改、删除要求 revision；预设只能复制 |
+| POST /results/:id/review-chat | questionId、intent 为 discuss 或 retry。返回工作台会话和来源引用，返回报告时定位原题 |
+| POST /sessions/:id/practice-actions | 陪练专用，hint、retry、replace、advance，带 questionId、revision、actionId。答案仍经 /answer，反馈按 attemptId 幂等 |
+
+同键相同载荷先返回原结果，再检查新写入的修订。键相同但内容、题号或动作不同返回冲突。过期操作冲突后重新拉取详情，不自动把旧答案发给新题。所有引用按登录账户、会话类型、删除状态和资源关系校验，越权与不存在对外一致。流式断开不等同取消，降级请求复用原键。
+
+## 6. 前端与评分边界
+
+- [InterviewPage](../../frontend/src/pages/InterviewPage.tsx) 管理首页与准备态，同页展开。把正式场次状态放在 useInterviewSession，视图和工具面板放在 useInterviewWorkspace。沉浸与对话是同一场次的两种呈现。首期文字始终可用，实时语音接入后沉浸式优先语音，键盘按需展开。
+- 草稿按账户、场次和题目隔离，视图切换和同页暂停保留；提交确认后清理。首版不承诺跨设备同步未提交文字。刷新先恢复已确认进度，不因 URL 带入不同材料而覆盖旧场。
+- 评价保留逐题证据，建议每个主问题组在同一维度内先聚合为一个分值，再按现有 Rubric 权重汇总。跳过无证据的维度标记缺失。新聚合策略单独版本化，未经校准不与历史成绩计算涨跌。
+- 评价输入哈希包含有序问答与分组、跳过标记、评分策略、Rubric、评价 Prompt、模型和材料版本。出题 Prompt、角色、模型及 JobProfile 版本另记审计。原报告只读，Chat 重答不回写成绩。
+
+## 7. 建议实施顺序与验收
+
+| 顺序 | 最小可交付范围 | 必须通过的检查 |
+| --- | --- | --- |
+| 1 | 用固定样例锁定旧场行为，提取纯函数计算新进度与动作 | 三题含追问、跳过、末题、预算用尽、自适应边界、旧场恢复和未知版本拒写 |
+| 2 | 开场事务、角色库、双通道和恢复协议 | 开场双击、流式降级、双标签迟到提交、删除角色后恢复、跨账户访问、迁移与回退演练 |
+| 3 | 首页原地配置、文字双视图、暂停与报告 | 切视图不丢稿，下一题失败不重答，报告重试不重复发布，旧报告仍可打开 |
+| 4 | 证据复盘与 Chat 引用 | 选择追问后返回同题，切题引用正确，来源删除后不能再次读取，原始成绩不变 |
+| 5 | 目标式陪练与画像 | 无简历可训练，提示重答单列，重复请求不重复统计，关闭个性化后大纲不读取历史 |
+
+执行时优先扩展[并发测试](../../backend/src/services/interview-concurrency.test.ts)、[决策测试](../../backend/src/ai/agents/interview/decision.agent.test.ts)和[报告测试](../../backend/src/ai/agents/interview/report-builder.test.ts)。使用 pnpm 10.33.2，后端执行 `pnpm test:interview-evaluation`、`pnpm test:interview-report`，根目录执行 `pnpm check` 和 `pnpm test:e2e`。游客浏览器检查不能代替登录态隔离与恢复测试。真实模型校准另按[评测指南](../evals/README.md)确认数据去向和授权。
