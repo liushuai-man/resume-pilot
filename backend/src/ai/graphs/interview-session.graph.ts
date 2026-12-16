@@ -24,6 +24,7 @@ export interface SessionV2 extends LangGraphInterviewState {
     mode: TurnMode;
     submissionId: string;
     decision?: Decision;
+    lease?: { id: string; until: number };
   };
   lastCommitted?: string;
   feedback?: string;
@@ -68,87 +69,144 @@ function commit(state: SessionV2, decision: Decision, last: Question) {
   state.phase = 'awaiting_answer';
 }
 
-// Each node reloads the durable boundary. Re-invoking the same command after a
-// process restart skips completed nodes, including the model call after B.
+type SessionKey = { userId: string; sessionId: string };
+type Command = ({ kind: 'submit' } & Submission)
+  | ({ kind: 'continue'; submissionId?: string } & SessionKey);
+
+async function load(key: SessionKey) {
+  const { state, summary } = await loadInterviewSnapshot(key.userId, key.sessionId, 'main-v2');
+  verifySession(state);
+  return { state, summary };
+}
+
+type Snapshot = Awaited<ReturnType<typeof load>>;
+function save(key: SessionKey, snapshot: Snapshot) {
+  return saveInterviewState(key.sessionId, snapshot.state, snapshot.summary, 'main-v2');
+}
+
+function receipt(state: SessionV2, command: Submission, duplicate: boolean) {
+  const { submissionId, questionId, action, content } = command;
+  const answer = state.answers.find(a => a.submissionId === submissionId);
+  requireState(answer?.questionId === questionId && answer.content === content.trim()
+    && state.skipped.includes(questionId) === (action === 'skip'));
+  return { submissionId, questionId, phase: state.phase, duplicate };
+}
+
+async function record(command: Submission) {
+  const { submissionId, questionId, action } = command;
+  const content = command.content.trim();
+  requireState(submissionId && questionId && (action === 'skip' ? !content : action === 'answer' && content));
+  const snapshot = await load(command);
+  const { state } = snapshot;
+  if (state.answers.some(a => a.submissionId === submissionId)) return receipt(state, command, true);
+  requireState(state.phase === 'awaiting_answer' && !state.turnCheckpoint && !state.isFinished
+    && state.questions[state.currentQuestionIndex]?.id === questionId);
+  state.answers.push({ questionId, submissionId, content });
+  if (action === 'skip') state.skipped.push(questionId);
+  state.currentQuestionIndex++;
+  state.phase = 'awaiting_next';
+  state.turnCheckpoint = { version: 1, mode: state.mode, submissionId };
+  if (await save(command, snapshot)) return receipt(state, command, false);
+  return receipt((await load(command)).state, command, true);
+}
+
+function pending(state: SessionV2) {
+  const checkpoint = state.turnCheckpoint;
+  const last = state.questions[state.currentQuestionIndex - 1];
+  const answer = state.answers.at(-1);
+  requireState(state.phase === 'awaiting_next' && !state.isFinished && last && answer?.questionId === last.id
+    && checkpoint?.version === 1 && checkpoint.mode === state.mode
+    && answer.submissionId && answer.submissionId === checkpoint.submissionId);
+  return { checkpoint, last, input: turnInput(state, last, state.skipped) };
+}
+
 export function createSessionGraph(generators: TurnGenerators) {
   const turns = createTurnGraphs(generators);
-  type Parent = { command: Submission; result: SessionV2 | null };
+  type Parent = {
+    command: Command;
+    ack: ReturnType<typeof receipt> | null;
+    result: SessionV2 | null;
+    pendingId: string | null;
+  };
 
-  async function advance(command: Submission, step: 'record' | 'decide' | 'commit'): Promise<Partial<Parent>> {
-    const { userId, sessionId, submissionId, questionId, action } = command;
-    const content = command.content.trim();
-    requireState(submissionId && questionId && (action === 'skip' ? !content : action === 'answer' && content));
-    const snapshot = await loadInterviewSnapshot(userId, sessionId, 'main-v2');
-    const state = snapshot.state;
-    verifySession(state);
-    const existing = state.answers.find(a => a.submissionId === submissionId);
-    if (existing) {
-      requireState(existing.questionId === questionId && existing.content === content
-        && state.skipped.includes(questionId) === (action === 'skip'));
-      if (state.lastCommitted === submissionId) {
-        requireState(!state.turnCheckpoint && existing === state.answers.at(-1));
-        return { result: state };
-      }
-    }
-    if (step === 'record' && !existing) {
-      requireState(state.phase === 'awaiting_answer' && !state.turnCheckpoint && !state.isFinished
-        && state.questions[state.currentQuestionIndex]?.id === questionId);
-      state.answers.push({ questionId, submissionId, content });
-      if (action === 'skip') state.skipped.push(questionId);
-      state.currentQuestionIndex++;
-      state.phase = 'awaiting_next';
-      state.turnCheckpoint = { version: 1, mode: state.mode, submissionId };
-    } else {
-      const checkpoint = state.turnCheckpoint;
-      const last = state.questions[state.currentQuestionIndex - 1];
-      requireState(existing && existing === state.answers.at(-1) && last?.id === questionId
-        && state.phase === 'awaiting_next' && checkpoint?.version === 1
-        && checkpoint.submissionId === submissionId && checkpoint.mode === state.mode);
-      if (step === 'record') return { result: null };
-      const input = turnInput(state, last, state.skipped);
-      if (step === 'decide') {
-        if (checkpoint.decision !== undefined) return { result: null };
-        const output = await turns[state.mode].invoke({ input, decision: null });
-        const candidate: Decision | null = output.decision;
-        requireState(candidate && allowed(state.mode, input, candidate));
-        checkpoint.decision = candidate.action === 'finish' ? { action: 'finish' }
-          : { action: candidate.action, content: candidate.content };
-      } else {
-        requireState(checkpoint.decision && allowed(state.mode, input, checkpoint.decision));
-        commit(state, checkpoint.decision, last);
-      }
-    }
-    requireState(await saveInterviewState(sessionId, state, snapshot.summary, 'main-v2'));
-    return { result: step === 'commit' ? state : null };
-  }
-
-  const graph = new StateGraph<Parent>({ channels: { command: null, result: null } })
-    .addNode('record', ({ command }) => advance(command, 'record'))
-    .addNode('decide', ({ command }) => advance(command, 'decide'))
-    .addNode('commit', ({ command }) => advance(command, 'commit'))
-    .addEdge(START, 'record').addEdge('record', 'decide')
-    .addEdge('decide', 'commit').addEdge('commit', END).compile();
-
-  async function resume(userId: string, sessionId: string): Promise<SessionV2> {
-    const { state } = await loadInterviewSnapshot(userId, sessionId, 'main-v2');
-    verifySession(state);
+  async function decide({ command }: Parent): Promise<Partial<Parent>> {
+    requireState(command.kind === 'continue');
+    const snapshot = await load(command);
+    const { state } = snapshot;
     if (state.phase !== 'awaiting_next') {
       requireState(!state.turnCheckpoint && ['awaiting_answer', 'reviewing', 'ready_to_finish'].includes(state.phase));
-      return state;
+      requireState(command.submissionId === undefined || command.submissionId === state.lastCommitted);
+      return { result: state };
     }
-    const answer = state.answers.at(-1);
-    requireState(answer?.submissionId && answer.submissionId === state.turnCheckpoint?.submissionId);
-    const { result } = await graph.invoke({
-      command: {
-        userId, sessionId, submissionId: answer.submissionId, questionId: answer.questionId,
-        action: state.skipped.includes(answer.questionId) ? 'skip' : 'answer',
-        content: answer.content,
-      },
-      result: null,
-    });
+    const { checkpoint, input } = pending(state);
+    const pendingId = checkpoint.submissionId;
+    requireState(command.submissionId === undefined || command.submissionId === pendingId);
+    if (checkpoint.decision !== undefined) return { pendingId };
+
+    // Claim this generation before invoking the model. The serialized claim
+    // fences off stale workers even if another process takes over after expiry.
+    const now = Date.now();
+    if (checkpoint.lease && checkpoint.lease.until > now) throw new Error('INTERVIEW_NODE_ALREADY_RUNNING');
+    checkpoint.lease = { id: randomUUID(), until: now + 120_000 };
+    const claimed = JSON.stringify(state);
+    if (!await save(command, snapshot)) throw new Error('INTERVIEW_STATE_CONFLICT');
+    try {
+      const { decision } = await turns[state.mode].invoke({ input, decision: null });
+      requireState(decision && allowed(state.mode, input, decision));
+      checkpoint.decision = decision.action === 'finish' ? { action: 'finish' }
+        : { action: decision.action, content: decision.content };
+    } catch (error) {
+      delete checkpoint.lease;
+      await save(command, { state, summary: claimed });
+      throw error;
+    }
+    delete checkpoint.lease;
+    requireState(await save(command, { state, summary: claimed }));
+    return { pendingId };
+  }
+
+  async function publish({ command, pendingId, result }: Parent): Promise<Partial<Parent>> {
+    if (result) return { result };
+    const snapshot = await load(command);
+    const { state } = snapshot;
+    if (state.lastCommitted === pendingId && !state.turnCheckpoint) return { result: state };
+    const { checkpoint, last, input } = pending(state);
+    requireState(checkpoint.submissionId === pendingId && checkpoint.decision
+      && allowed(state.mode, input, checkpoint.decision));
+    commit(state, checkpoint.decision, last);
+    if (await save(command, snapshot)) return { result: state };
+    const latest = await load(command);
+    requireState(latest.state.lastCommitted === pendingId && !latest.state.turnCheckpoint);
+    return { result: latest.state };
+  }
+
+  // A ends the submit request. Only an explicit continuation may run B and C.
+  const graph = new StateGraph<Parent>({ channels: { command: null, ack: null, result: null, pendingId: null } })
+    .addNode('record', async ({ command }) => {
+      requireState(command.kind === 'submit');
+      return { ack: await record(command) };
+    })
+    .addNode('decide', decide)
+    .addNode('commit', publish)
+    .addConditionalEdges(START, ({ command }) => command.kind, { submit: 'record', continue: 'decide' })
+    .addEdge('record', END)
+    .addEdge('decide', 'commit').addEdge('commit', END).compile();
+
+  function invoke(command: Command) {
+    return graph.invoke({ command, result: null, ack: null, pendingId: null });
+  }
+
+  async function submit(command: Submission) {
+    const { ack } = await invoke({ ...command, kind: 'submit' });
+    requireState(ack);
+    return ack;
+  }
+
+  async function resume(userId: string, sessionId: string, submissionId?: string): Promise<SessionV2> {
+    const { result } = await invoke({ kind: 'continue', userId, sessionId, submissionId });
     requireState(result);
     return result;
   }
 
-  return { graph, resume };
+  return { submit, resume };
 }

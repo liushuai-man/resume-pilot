@@ -46,8 +46,11 @@ function fixture(state = initial()) {
   }
   return {
     read, command, crashAt: (n: number) => { failAt = n; },
-    run: (input: ReturnType<typeof command>, deps = generators) =>
-      createSessionGraph(deps).graph.invoke({ command: input, result: null }),
+    run: async (input: ReturnType<typeof command>, deps = generators) => {
+      const parent = createSessionGraph(deps);
+      await parent.submit(input);
+      return parent.resume('u', 's', input.submissionId);
+    },
     restore() { table.findFirst = find; table.updateMany = update; },
   };
 }
@@ -95,9 +98,14 @@ test('A 后生成失败，B 后提交失败，重新编译父图恢复，C 后�
     if (++calls === 1) throw new Error('model offline');
     return generators.ask(ctx);
   } };
-  await assert.rejects(f.run(input, deps), /model offline/);
+  const parent = createSessionGraph(deps);
+  const ack = await parent.submit(input);
+  assert.deepEqual(ack, { submissionId: 'key', questionId: input.questionId, phase: 'awaiting_next', duplicate: false });
+  assert.equal(calls, 0);
+  await assert.rejects(parent.resume('u', 's', 'wrong'), /CONFLICT/);
+  await assert.rejects(parent.resume('u', 's', ack.submissionId), /model offline/);
   assert.equal(f.read().answers.length, 1);
-  f.crashAt(3);
+  f.crashAt(6);
   await assert.rejects(createSessionGraph(deps).resume('u', 's'), /simulated crash/);
   assert.equal(f.read().turnCheckpoint?.decision?.action, 'followup');
   await createSessionGraph(deps).resume('u', 's');
@@ -109,6 +117,66 @@ test('A 后生成失败，B 后提交失败，重新编译父图恢复，C 后�
   assert.equal(committed.questions.length, 2);
   assert.equal(committed.answers.length, 1);
   await assert.rejects(f.run({ ...input, content: '改写' }), /CONFLICT/);
+});
+
+test('迟到的同键回答只返回原回执，不触发新一轮决策', async t => {
+  const f = fixture();
+  t.after(f.restore);
+  const first = f.command('a');
+  await f.run(first);
+  const parent = createSessionGraph(generators);
+  await parent.submit(f.command('b'));
+  const before = f.read();
+  assert.deepEqual(await parent.submit(first), {
+    questionId: first.questionId, submissionId: 'a', duplicate: true, phase: 'awaiting_next',
+  });
+  await assert.rejects(parent.resume('u', 's', 'a'), /CONFLICT/);
+  assert.deepEqual(f.read(), before);
+});
+
+test('两个独立父图并发恢复只调用一次生成器', async t => {
+  const f = fixture();
+  t.after(f.restore);
+  let calls = 0;
+  const deps: TurnGenerators = { ...generators, ask: async input => {
+    calls++;
+    return generators.ask(input);
+  } };
+  const parent = createSessionGraph(deps);
+  const input = f.command('same');
+  const acks = await Promise.all([parent.submit(input), createSessionGraph(deps).submit(input)]);
+  assert.equal(acks.filter(a => a.duplicate).length, 1);
+  const results = await Promise.allSettled([parent.resume('u', 's'), createSessionGraph(deps).resume('u', 's')]);
+  assert.ok(results.some(r => r.status === 'fulfilled'));
+  assert.equal(calls, 1);
+  assert.equal(f.read().questions.length, 2);
+});
+
+test('租约超时后可接管，迟到的候选不能覆盖新结果', async t => {
+  const f = fixture();
+  t.after(f.restore);
+  let release!: () => void;
+  let notify!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { notify = resolve; });
+  const slow = createSessionGraph({ ...generators, ask: async () => {
+    notify();
+    await wait;
+    return { action: 'next', content: '旧候选' };
+  } });
+  await slow.submit(f.command('a'));
+  const late = slow.resume('u', 's');
+  await started;
+  const parent = createSessionGraph(generators);
+  await assert.rejects(parent.resume('u', 's'), /ALREADY_RUNNING/);
+  const until = f.read().turnCheckpoint!.lease!.until;
+  const clock = t.mock.method(Date, 'now', () => until + 1);
+  await parent.resume('u', 's');
+  clock.mock.restore();
+  release();
+  await assert.rejects(late, /CONFLICT/);
+  assert.equal(f.read().questions.at(-1)?.type, 'followup');
+  assert.equal(f.read().answers.length, 1);
 });
 
 test('恢复时拒绝其他模式的候选，不提交错配的回合', async t => {
