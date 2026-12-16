@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { END, START, StateGraph } from '@langchain/langgraph';
-import { loadInterviewSnapshot, saveInterviewState } from '../../repositories/interview-session.repository';
+import { loadInterviewSnapshot, saveRunState } from '../../repositories/interview-session.repository';
 import type { LangGraphInterviewState, Question } from '../types/interview.types';
 import { allowed, createTurnGraphs, turnInput } from './interview-turn.graph';
 import type { Decision, TurnGenerators, TurnMode } from './interview-turn.graph';
 
 interface Submission {
+  revision: number;
   userId: string;
   sessionId: string;
   submissionId: string;
@@ -16,8 +17,11 @@ interface Submission {
 
 export interface SessionV2 extends LangGraphInterviewState {
   graphVersion: 'main-v2';
+  revision: number;
   mode: TurnMode;
-  phase: 'awaiting_answer' | 'awaiting_next' | 'reviewing' | 'ready_to_finish';
+  phase: 'awaiting_answer' | 'awaiting_next' | 'reviewing' | 'ready_to_finish' | 'paused' | 'closed';
+  elapsedMs: number;
+  activeSince: number | null;
   skipped: string[];
   turnCheckpoint?: {
     version: 1;
@@ -36,16 +40,31 @@ function requireState(condition: unknown): asserts condition {
 
 function verifySession(state: LangGraphInterviewState): asserts state is SessionV2 {
   const candidate = state as Partial<SessionV2>;
-  requireState(candidate.graphVersion === 'main-v2' && Array.isArray(candidate.skipped)
+  requireState(candidate.graphVersion === 'main-v2' && Number.isSafeInteger(candidate.revision) && Array.isArray(candidate.skipped)
     && (candidate.mode === 'simulation' || candidate.mode === 'coaching'));
+}
+
+export function elapsedTime(state: SessionV2, now = Date.now()) {
+  return state.elapsedMs + (state.activeSince === null ? 0 : Math.max(0, now - state.activeSince));
+}
+
+function stopClock(state: SessionV2) {
+  state.elapsedMs = elapsedTime(state);
+  state.activeSince = null;
+}
+
+function endSession(state: SessionV2) {
+  stopClock(state);
+  state.isFinished = true;
+  state.phase = state.answers.some(a => !state.skipped.includes(a.questionId)) ? 'ready_to_finish' : 'closed';
+  delete state.turnCheckpoint;
 }
 
 function commit(state: SessionV2, decision: Decision, last: Question) {
   state.lastCommitted = state.turnCheckpoint!.submissionId;
   delete state.turnCheckpoint;
   if (decision.action === 'finish') {
-    state.isFinished = true;
-    state.phase = 'ready_to_finish';
+    endSession(state);
     return;
   }
   if (decision.action === 'feedback') {
@@ -70,18 +89,21 @@ function commit(state: SessionV2, decision: Decision, last: Question) {
 }
 
 type SessionKey = { userId: string; sessionId: string };
+type Lifecycle = SessionKey & { kind: 'pause' | 'unpause' | 'finish'; revision: number };
 type Command = ({ kind: 'submit' } & Submission)
+  | Lifecycle
   | ({ kind: 'continue'; submissionId?: string } & SessionKey);
 
 async function load(key: SessionKey) {
   const { state, summary } = await loadInterviewSnapshot(key.userId, key.sessionId, 'main-v2');
   verifySession(state);
+  requireState(state.userId === key.userId);
   return { state, summary };
 }
 
 type Snapshot = Awaited<ReturnType<typeof load>>;
 function save(key: SessionKey, snapshot: Snapshot) {
-  return saveInterviewState(key.sessionId, snapshot.state, snapshot.summary, 'main-v2');
+  return saveRunState(key.userId, key.sessionId, snapshot.state, snapshot.summary);
 }
 
 function receipt(state: SessionV2, command: Submission, duplicate: boolean) {
@@ -89,7 +111,7 @@ function receipt(state: SessionV2, command: Submission, duplicate: boolean) {
   const answer = state.answers.find(a => a.submissionId === submissionId);
   requireState(answer?.questionId === questionId && answer.content === content.trim()
     && state.skipped.includes(questionId) === (action === 'skip'));
-  return { submissionId, questionId, phase: state.phase, duplicate };
+  return { submissionId, questionId, phase: state.phase, revision: state.revision, duplicate };
 }
 
 async function record(command: Submission) {
@@ -99,7 +121,7 @@ async function record(command: Submission) {
   const snapshot = await load(command);
   const { state } = snapshot;
   if (state.answers.some(a => a.submissionId === submissionId)) return receipt(state, command, true);
-  requireState(state.phase === 'awaiting_answer' && !state.turnCheckpoint && !state.isFinished
+  requireState(command.revision === state.revision && state.phase === 'awaiting_answer' && !state.turnCheckpoint && !state.isFinished
     && state.questions[state.currentQuestionIndex]?.id === questionId);
   state.answers.push({ questionId, submissionId, content });
   if (action === 'skip') state.skipped.push(questionId);
@@ -108,6 +130,31 @@ async function record(command: Submission) {
   state.turnCheckpoint = { version: 1, mode: state.mode, submissionId };
   if (await save(command, snapshot)) return receipt(state, command, false);
   return receipt((await load(command)).state, command, true);
+}
+
+async function transition(command: Lifecycle) {
+  const snapshot = await load(command);
+  const { state } = snapshot;
+  requireState(state.mode === 'simulation');
+  const terminal = state.phase === 'ready_to_finish' || state.phase === 'closed';
+  if ((command.kind === 'pause' && state.phase === 'paused')
+    || (command.kind === 'unpause' && state.phase === 'awaiting_answer')
+    || (command.kind === 'finish' && terminal)) return state;
+  requireState(!terminal && state.revision === command.revision);
+  if (command.kind === 'pause') {
+    requireState(state.phase === 'awaiting_answer');
+    stopClock(state);
+    state.phase = 'paused';
+  } else if (command.kind === 'unpause') {
+    requireState(state.phase === 'paused');
+    state.activeSince = Date.now();
+    state.phase = 'awaiting_answer';
+  } else {
+    requireState(['awaiting_answer', 'awaiting_next', 'paused'].includes(state.phase));
+    endSession(state);
+  }
+  requireState(await save(command, snapshot));
+  return state;
 }
 
 function pending(state: SessionV2) {
@@ -134,7 +181,7 @@ export function createSessionGraph(generators: TurnGenerators) {
     const snapshot = await load(command);
     const { state } = snapshot;
     if (state.phase !== 'awaiting_next') {
-      requireState(!state.turnCheckpoint && ['awaiting_answer', 'reviewing', 'ready_to_finish'].includes(state.phase));
+      requireState(!state.turnCheckpoint && ['awaiting_answer', 'reviewing', 'ready_to_finish', 'closed'].includes(state.phase));
       requireState(command.submissionId === undefined || command.submissionId === state.lastCommitted);
       return { result: state };
     }
@@ -148,8 +195,8 @@ export function createSessionGraph(generators: TurnGenerators) {
     const now = Date.now();
     if (checkpoint.lease && checkpoint.lease.until > now) throw new Error('INTERVIEW_NODE_ALREADY_RUNNING');
     checkpoint.lease = { id: randomUUID(), until: now + 120_000 };
-    const claimed = JSON.stringify(state);
     if (!await save(command, snapshot)) throw new Error('INTERVIEW_STATE_CONFLICT');
+    const claimed = JSON.stringify(state);
     try {
       const { decision } = await turns[state.mode].invoke({ input, decision: null });
       requireState(decision && allowed(state.mode, input, decision));
@@ -187,8 +234,15 @@ export function createSessionGraph(generators: TurnGenerators) {
       return { ack: await record(command) };
     })
     .addNode('decide', decide)
+    .addNode('transition', async ({ command }) => {
+      requireState(command.kind !== 'submit' && command.kind !== 'continue');
+      return { result: await transition(command) };
+    })
     .addNode('commit', publish)
-    .addConditionalEdges(START, ({ command }) => command.kind, { submit: 'record', continue: 'decide' })
+    .addConditionalEdges(START, ({ command }) => command.kind, {
+      submit: 'record', continue: 'decide', pause: 'transition', unpause: 'transition', finish: 'transition',
+    })
+    .addEdge('transition', END)
     .addEdge('record', END)
     .addEdge('decide', 'commit').addEdge('commit', END).compile();
 
@@ -208,5 +262,11 @@ export function createSessionGraph(generators: TurnGenerators) {
     return result;
   }
 
-  return { submit, resume };
+  async function control(command: Lifecycle) {
+    const { result } = await invoke(command);
+    requireState(result);
+    return result;
+  }
+
+  return { submit, resume, control };
 }

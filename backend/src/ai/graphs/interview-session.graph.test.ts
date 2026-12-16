@@ -8,7 +8,8 @@ import { mainProgress, type TurnGenerators } from './interview-turn.graph';
 function initial(mode: SessionV2['mode'] = 'simulation'): SessionV2 {
   return {
     ...createInitialInterviewState('r', {}, 'dev', 3, 'fixed', 'u').session,
-    graphVersion: 'main-v2', mode, phase: 'awaiting_answer', skipped: [],
+    graphVersion: 'main-v2', revision: 0, mode, phase: 'awaiting_answer', skipped: [],
+    activeSince: Date.now(), elapsedMs: 0,
     interviewPlan: [{ dimensionKey: 'technical', dimensionLabel: '技术', topic: '性能',
       priority: 3, count: 2, askedCount: 0 }],
   };
@@ -27,6 +28,9 @@ function fixture(state = initial()) {
   const table = prisma.chatSession;
   const find = table.findFirst;
   const update = table.updateMany;
+  const transaction = prisma.$transaction;
+  prisma.$transaction = (run: (tx: unknown) => Promise<boolean>) =>
+    run({ chatSession: table, interviewRun: { updateMany: async () => ({ count: 1 }) } });
   table.findFirst = async ({ where }: any) => {
     assert.equal(where.user_id, 'u');
     assert.equal(where.session_type, 'interview');
@@ -41,7 +45,7 @@ function fixture(state = initial()) {
   const read = (): SessionV2 => JSON.parse(summary);
   function command(id: string, skip = false) {
     const current = read();
-    return { userId: 'u', sessionId: 's', questionId: current.questions[current.currentQuestionIndex].id,
+    return { userId: 'u', sessionId: 's', revision: current.revision, questionId: current.questions[current.currentQuestionIndex].id,
       submissionId: id, action: skip ? 'skip' as const : 'answer' as const, content: skip ? '' : '回答' };
   }
   return {
@@ -51,7 +55,7 @@ function fixture(state = initial()) {
       await parent.submit(input);
       return parent.resume('u', 's', input.submissionId);
     },
-    restore() { table.findFirst = find; table.updateMany = update; },
+    restore() { table.findFirst = find; table.updateMany = update; prisma.$transaction = transaction; },
   };
 }
 
@@ -100,7 +104,7 @@ test('A 后生成失败，B 后提交失败，重新编译父图恢复，C 后�
   } };
   const parent = createSessionGraph(deps);
   const ack = await parent.submit(input);
-  assert.deepEqual(ack, { submissionId: 'key', questionId: input.questionId, phase: 'awaiting_next', duplicate: false });
+  assert.deepEqual(ack, { submissionId: 'key', questionId: input.questionId, phase: 'awaiting_next', revision: 1, duplicate: false });
   assert.equal(calls, 0);
   await assert.rejects(parent.resume('u', 's', 'wrong'), /CONFLICT/);
   await assert.rejects(parent.resume('u', 's', ack.submissionId), /model offline/);
@@ -128,7 +132,7 @@ test('迟到的同键回答只返回原回执，不触发新一轮决策', async
   await parent.submit(f.command('b'));
   const before = f.read();
   assert.deepEqual(await parent.submit(first), {
-    questionId: first.questionId, submissionId: 'a', duplicate: true, phase: 'awaiting_next',
+    questionId: first.questionId, submissionId: 'a', duplicate: true, phase: 'awaiting_next', revision: before.revision,
   });
   await assert.rejects(parent.resume('u', 's', 'a'), /CONFLICT/);
   assert.deepEqual(f.read(), before);

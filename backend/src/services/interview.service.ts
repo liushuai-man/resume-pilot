@@ -20,14 +20,14 @@ import {
   evaluationInputHash,
 } from './interview-retry-policy';
 
-export async function startInterview(
+export async function prepareInterview(
   userId: string,
   resumeId: string,
   targetPosition?: string,
   questionCount?: number,
   jobProfileId?: string,
   practiceTopic?: string
-): Promise<{ sessionId: string; firstQuestion: Question; context: any }> {
+) {
   const resume = await prisma.resume.findFirst({
     where: { id: resumeId, user_id: userId, is_deleted: false },
   });
@@ -113,14 +113,6 @@ export async function startInterview(
   if (!modelConfig) {
     throw new Error('MODEL_CONFIG_REQUIRED');
   }
-  const chatSession = await prisma.chatSession.create({
-    data: {
-      user_id: userId,
-      resume_id: resumeId,
-      title: `${resume.title} - 面试`,
-      session_type: 'interview',
-    },
-  });
   const { session, firstQuestion } = createInitialInterviewState(
     resumeId,
     resume.content,
@@ -139,9 +131,8 @@ export async function startInterview(
       interviewPlan,
     }
   );
-  if (!await saveInterviewState(chatSession.id, session)) throw new Error('INTERVIEW_STATE_CONFLICT');
   return {
-    sessionId: chatSession.id,
+    session,
     firstQuestion,
     context: {
       position,
@@ -157,6 +148,18 @@ export async function startInterview(
       practiceTopic: practiceTopic?.trim() || null,
     },
   };
+}
+
+export async function startInterview(...args: Parameters<typeof prepareInterview>) {
+  const { session, firstQuestion, context } = await prepareInterview(...args);
+  const chatSession = await prisma.chatSession.create({
+    data: {
+      user_id: args[0], resume_id: session.resumeId,
+      title: `${context.resumeTitle} - 面试`, session_type: 'interview',
+      summary: JSON.stringify(session),
+    },
+  });
+  return { sessionId: chatSession.id, firstQuestion, context };
 }
 
 export async function submitAnswer(

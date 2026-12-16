@@ -17,6 +17,7 @@ model User {
   is_deleted    Boolean           @default(false)
   chat_sessions ChatSession[]
   interviews    InterviewResult[]
+  interview_runs InterviewRun[]
   resumes       Resume[]
   model_configs UserModelConfig[]
   ai_memories   AiMemory[]
@@ -132,10 +133,30 @@ model ChatSession {
   resume       Resume?           @relation(fields: [resume_id], references: [id])
   user         User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   interviews   InterviewResult[]
+  interview_run InterviewRun?
 
   @@index([user_id])
   @@index([resume_id])
   @@map("chat_sessions")
+}
+
+model InterviewRun {
+  session_id   String   @id
+  user_id      String
+  start_key    String
+  request_hash String
+  mode         String
+  phase        String
+  revision     Int      @default(0)
+  result_id    String?  @unique
+  updated_at   DateTime @updatedAt
+  session      ChatSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  user         User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  result       InterviewResult? @relation(fields: [result_id], references: [id], onDelete: SetNull)
+
+  @@unique([user_id, start_key])
+  @@index([user_id, phase, updated_at])
+  @@map("interview_runs")
 }
 
 model ChatMessage {
@@ -154,6 +175,7 @@ model ChatMessage {
 }
 
 model InterviewResult {
+  run        InterviewRun?
   id         String       @id @default(uuid())
   user_id    String
   session_id String?

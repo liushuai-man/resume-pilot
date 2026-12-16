@@ -1,4 +1,6 @@
 import { prisma } from '../database/prisma';
+import type { Prisma } from '@prisma/client';
+import type { SessionV2 } from '../ai/graphs/interview-session.graph';
 import { LangGraphInterviewState } from '../ai/types/interview.types';
 
 export async function loadInterviewState(
@@ -75,14 +77,42 @@ export async function saveInterviewState(
   sessionId: string,
   state: LangGraphInterviewState,
   expectedSummary: string | null = null,
-  version: GraphVersion = 'legacy'
 ): Promise<boolean> {
-  assertVersion(state, version);
-  if (expectedSummary !== null) assertVersion(JSON.parse(expectedSummary), version);
+  assertVersion(state, 'legacy');
+  if (expectedSummary !== null) assertVersion(JSON.parse(expectedSummary), 'legacy');
   // Compare the original bytes, before legacy state normalization.
   const result = await prisma.chatSession.updateMany({
     where: { id: sessionId, session_type: 'interview', is_deleted: false, summary: expectedSummary },
     data: { summary: JSON.stringify(state) },
   });
   return result.count === 1;
+}
+
+// The index and summary must advance together, including lease changes.
+export async function saveRunState(
+  userId: string, sessionId: string, state: SessionV2, summary: string
+): Promise<boolean> {
+  const previous: SessionV2 = JSON.parse(summary);
+  assertVersion(previous, 'main-v2');
+  assertVersion(state, 'main-v2');
+  if (previous.revision !== state.revision || previous.mode !== state.mode || state.userId !== userId) {
+    throw new Error('INTERVIEW_STATE_CONFLICT');
+  }
+  const revision = state.revision + 1;
+  const saved = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+    const session = await tx.chatSession.updateMany({
+      where: { id: sessionId, user_id: userId, session_type: 'interview', is_deleted: false, summary },
+      data: { summary: JSON.stringify({ ...state, revision }) },
+    });
+    if (!session.count) return false;
+    const index = await tx.interviewRun.updateMany({
+      where: { session_id: sessionId, user_id: userId, mode: state.mode,
+        revision: previous.revision, phase: previous.phase },
+      data: { phase: state.phase, revision },
+    });
+    if (index.count !== 1) throw new Error('INTERVIEW_STATE_CONFLICT');
+    return true;
+  });
+  if (saved) state.revision = revision;
+  return saved;
 }
