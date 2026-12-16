@@ -10,11 +10,22 @@ export interface PersonaFields {
 }
 export interface Persona extends PersonaFields { id: string; revision: number; preset: boolean }
 export interface ActiveRun {
+  mode?: 'simulation' | 'coaching';
   session_id: string; phase: string; revision: number; updated_at: string; session: { title: string };
 }
+export interface Attempt {
+  attemptId: string; questionId: string; question: string; answer: string; feedback: string; hint?: string; retry: boolean;
+}
+export interface PracticeSummary {
+  session_id: string; goal: string; summary: string; completed_at: string;
+}
+export type PracticeAction = 'hint' | 'replace' | 'advance' | 'retry';
 export interface Run {
+  mode?: 'simulation' | 'coaching';
+  summaryId?: string;
+  practice?: { goal: string; hint?: string; attempts: Attempt[]; replacementsLeft: number };
   sessionId: string;
-  phase: 'awaiting_answer' | 'awaiting_next' | 'paused' | 'ready_to_finish' | 'closed' | 'completed' | 'failed' | 'generating';
+  phase: 'awaiting_answer' | 'awaiting_next' | 'awaiting_feedback' | 'reviewing' | 'paused' | 'ready_to_finish' | 'closed' | 'completed' | 'failed' | 'generating';
   revision: number;
   resultId?: string;
   elapsedMs: number;
@@ -28,21 +39,26 @@ export interface Run {
   pendingSubmissionId?: string;
   progress: { mainIndex: number; mainLimit: number; mainMin: number; followUpsUsed: number };
 }
-interface Start {
-  startKey: string; resumeId: string; jobProfileId?: string; questionCount?: number;
+export type StartInput = { mode: 'coaching'; goal: string } | {
+  resumeId: string; jobProfileId?: string; questionCount?: number;
   personaRef: { id: string; revision: number }; override?: string; practiceTopic?: string;
-}
+};
 const base = '/interview/v2';
 const get = async <T>(path: string) => (await request.get<{ data: T }>(base + path)).data;
 const post = async <T>(path: string, payload: unknown) => (await request.post<{ data: T }>(base + path, payload)).data;
 export const runs = {
-  capabilities: () => get<{ enabled: boolean; detailed: boolean }>('/capabilities'),
+  capabilities: () => get<{ enabled: boolean; detailed: boolean; coaching?: boolean }>('/capabilities'),
+  summaries: () => get<PracticeSummary[]>('/practice-summaries'),
+  summary: (id: string) => get<PracticeSummary & { attempts: Attempt[] }>('/practice-summaries/' + encodeURIComponent(id)),
+  practice: (s: Run, action: PracticeAction) => post<Run>('/sessions/' + s.sessionId + '/practice-actions', {
+    action, actionId: crypto.randomUUID(), revision: s.revision, questionId: s.currentQuestion?.id,
+  }),
   personas: () => get<Persona[]>('/personas'),
   create: (fields: PersonaFields) => post<Persona>('/personas', fields),
   update: (p: Persona, fields: PersonaFields) => request.patch(base + '/personas/' + p.id, { ...fields, revision: p.revision }),
   remove: (p: Persona) => request.delete(base + '/personas/' + p.id, { data: { revision: p.revision } }),
   list: () => get<ActiveRun[]>('/sessions'),
-  start: (payload: Start) => post<Run>('/start', payload),
+  start: (payload: StartInput & { startKey: string }) => post<Run>('/start', payload),
   read: (id: string) => get<Run>('/sessions/' + encodeURIComponent(id)),
   control: (s: Run, action: 'pause' | 'resume') => post<Run>('/sessions/' + s.sessionId + '/' + action, { revision: s.revision }),
   answer: (s: Run, submissionId: string, text: string, skip: boolean) => post<{ submissionId: string }>('/answer', {

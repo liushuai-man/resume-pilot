@@ -2,6 +2,7 @@ import request from '@/utils/request';
 import { postSse, type SseEnvelope } from './sse-client';
 
 export interface Question {
+  topic?: string;
   id: string;
   content: string;
   section: string;

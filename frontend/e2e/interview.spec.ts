@@ -1,5 +1,103 @@
 import { test, expect } from '@playwright/test';
 
+test('无简历陪练支持提示、刷新恢复、重答和查看小结', async ({ page }) => {
+  const user = { id: 'practice-user', github_login: 'fixture' };
+  await page.addInitScript(user => localStorage.setItem('user-storage', JSON.stringify({
+    state: { user, isLoggedIn: true, isGuest: false }, version: 0,
+  })), user);
+  const goal = '解释技术取舍';
+  const q = { id: 'q', content: '为什么选择这一方案？' };
+  const attempts: { attemptId: string; answer: string; questionId: string; question: string; hint: string; feedback: string; retry: boolean }[] = [];
+  let phase = '';
+  let revision = 0;
+  let hint = '';
+  let failed = false;
+  let submission: { submissionId: string; answer: string };
+  let count = 0;
+  const summary = { session_id: 's', goal, completed_at: '2026-12-16T00:00:00Z', summary: '练习 1 题，作答 2 次，其中重答 1 次。' };
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    const show = () => ok({ sessionId: 's', mode: 'coaching', phase, revision, currentQuestion: q,
+      practice: { goal, attempts, hint, replacementsLeft: 3 }, progress: { mainIndex: 1, mainLimit: 3 },
+      pendingSubmissionId: phase === 'awaiting_feedback' ? submission.submissionId : undefined });
+    if (path === '/api/auth/me') return ok(user);
+    if (path.endsWith('/capabilities')) return ok({ enabled: false, coaching: true });
+    if (path.endsWith('/practice-summaries')) return ok(phase === 'completed' ? [summary] : []);
+    if (path.endsWith('/practice-summaries/s')) return ok({ ...summary, attempts });
+    if (path.endsWith('/sessions')) return ok(!phase || phase === 'completed' ? [] : [{
+      session_id: 's', mode: 'coaching', phase, revision, session: { title: goal }, updated_at: summary.completed_at,
+    }]);
+    if (path.endsWith('/sessions/s')) return show();
+    if (path.endsWith('/start')) {
+      expect(req.postDataJSON()).toEqual({ mode: 'coaching', goal, startKey: expect.any(String) });
+      phase = 'awaiting_answer';
+      return show();
+    }
+    if (path.endsWith('/practice-actions')) {
+      const body = req.postDataJSON();
+      expect(body).toMatchObject({ revision, questionId: 'q', actionId: expect.any(String) });
+      if (body.action === 'hint') hint = '先说资源限制。';
+      if (body.action === 'retry') phase = 'awaiting_answer';
+      revision++;
+      return show();
+    }
+    if (path.endsWith('/answer')) {
+      count++;
+      submission = req.postDataJSON();
+      phase = 'awaiting_feedback';
+      revision++;
+      return ok({ submissionId: submission.submissionId });
+    }
+    if (path.endsWith('/next-question')) {
+      expect(req.postDataJSON().submissionId).toEqual(submission.submissionId);
+      if (!failed) {
+        failed = true;
+        return route.fulfill({ status: 503, json: { message: '反馈暂不可用' } });
+      }
+      attempts.push({ attemptId: submission.submissionId, answer: submission.answer, questionId: q.id,
+        question: q.content, hint, retry: !!attempts.length, feedback: attempts.length ? '交代了时间限制。' : '请补充限制条件。' });
+      phase = 'reviewing';
+      revision++;
+      return show();
+    }
+    if (path.endsWith('/finish')) {
+      phase = 'completed';
+      return ok({ mode: 'coaching', sessionId: 's', phase, summaryId: 's' });
+    }
+    return ok([]);
+  });
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto('/interviews');
+  await page.getByText('设置目标').click();
+  await click(goal);
+  await expect(page.getByLabel('训练目标')).toHaveValue(goal);
+  await click('开始陪练');
+  await click('提示');
+  await expect(page.getByText('先说资源限制。')).toBeVisible();
+  const answer = page.getByLabel('陪练回答');
+  await answer.fill('交付更快');
+  await click('获取反馈');
+  await expect(page.getByRole('button', { name: '继续获取反馈' })).toBeVisible();
+  await page.reload();
+  await click('继续练习');
+  await click('继续获取反馈');
+  await click('再答一次');
+  await expect(answer).toHaveValue('');
+  await answer.fill('上线只剩两天，复用已有服务能缩短交付时间。');
+  await click('获取反馈');
+  await expect(page.getByText('交代了时间限制。')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('practice.png'), scale: 'css' });
+  page.once('dialog', dialog => dialog.accept());
+  await click('结束练习');
+  await expect(page.getByText(summary.summary)).toBeVisible();
+  await click('返回面试首页');
+  await page.getByRole('button', { name: /重答 1 次/ }).click();
+  await expect(page.getByText('陪练反馈')).toHaveCount(2);
+  expect(count).toBe(2);
+});
+
 test('原地配置面试官、暂停保留草稿、断线只重试出题', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('user-storage', JSON.stringify({ state: {
     user: { id: 'account-a', github_login: 'fixture' }, isLoggedIn: true, isGuest: false,
@@ -24,7 +122,7 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
     const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
     if (path === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
     if (path === '/api/resume') return ok([{ id: 'r', title: '前端开发简历', content: { basicInfo: { name: '林晓' }, projects: [] } }]);
-    if (path.endsWith('/capabilities')) return ok({ enabled: true, detailed: true });
+    if (path.endsWith('/capabilities')) return ok({ enabled: true, detailed: true, coaching: true });
     if (path.endsWith('/personas')) return ok(personas);
     if (path.endsWith('/start')) {
       expect(req.postDataJSON()).toMatchObject({ personaRef: { id: 'lin', revision: 1 }, override: '关注可访问性。' });
@@ -84,4 +182,6 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   await page.goto('/interviews/results/result-a');
   await page.getByRole('button', { name: /重新执行/ }).click();
   await expect(page.getByText(/补充可访问性指标/)).toBeVisible();
+  await click('专项训练');
+  await expect(page.getByLabel('训练目标')).toHaveValue(q.content);
 });

@@ -3,7 +3,7 @@ import { MessagesSquare, Pause, Send, UserRound } from 'lucide-react';
 import { runs, type Run } from '@/api/interview-run.api';
 import CrudButton from '@/components/common/CrudButton';
 
-interface Props {
+export interface RoomProps {
   session: Run;
   busy: boolean;
   error: string;
@@ -13,7 +13,7 @@ interface Props {
   perform: (task: () => Promise<Run>) => void;
 }
 
-export default function SimulationRoom({ session: s, busy, error, draft, setDraft, back, perform }: Props) {
+export default function SimulationRoom({ session: s, busy, error, draft, setDraft, back, perform }: RoomProps) {
   const [chat, setChat] = useState(false);
   const [elapsed, setElapsed] = useState(s.elapsedMs);
   const pending = useRef<{ id: string; text: string; skip: boolean; question: string }>();

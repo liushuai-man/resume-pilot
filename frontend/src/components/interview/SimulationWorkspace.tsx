@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, ChevronUp, History, MessagesSquare } from 'lucide-react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowRight, ChevronUp, History, MessagesSquare, Target } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
-import { runs, type ActiveRun, type Persona, type Run } from '@/api/interview-run.api';
+import { runs, type ActiveRun, type Persona, type Run, type PracticeSummary, type StartInput } from '@/api/interview-run.api';
 import { getApiErrorMessage } from '@/utils/api-error';
 import CrudButton from '@/components/common/CrudButton';
 import InterviewHistoryPage from '@/pages/InterviewHistoryPage';
 import PersonaPicker from './PersonaPicker';
 import SimulationRoom from './SimulationRoom';
+import PracticeRoom, { PracticeReview } from './PracticeRoom';
 
 interface Props {
+  coaching: boolean;
+  initialSummaries: PracticeSummary[];
+  legacyStart: ReactNode;
   toolbar: ReactNode;
   userId: string;
   resumeId?: string;
@@ -25,6 +29,11 @@ export default function SimulationWorkspace(props: Props) {
   const [query] = useSearchParams();
   const navigate = useNavigate();
   const [list, setList] = useState(props.initialList);
+  const [summaries, setSummaries] = useState(props.initialSummaries);
+  const [reviewId, setReviewId] = useState('');
+  const trainingGoal = useLocation().state?.trainingGoal;
+  const [goal, setGoal] = useState(typeof trainingGoal === 'string' ? trainingGoal.slice(0, 200) : '');
+  const [training, setTraining] = useState(!!goal && props.coaching);
   const [items, setItems] = useState<Persona[]>([]);
   const [person, setPerson] = useState<Persona>();
   const [prompt, setPrompt] = useState('');
@@ -37,7 +46,7 @@ export default function SimulationWorkspace(props: Props) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const startKey = useRef({ fingerprint: '', key: '' });
   const storageKey = 'interview-persona:' + props.userId;
-  const draftKey = session?.sessionId + '/' + session?.currentQuestion?.id;
+  const draftKey = session?.sessionId + '/' + session?.currentQuestion?.id + '/' + (session?.practice?.attempts.length ?? 0);
 
   function choose(item: Persona, updated?: Persona[]) {
     if (updated) setItems(updated);
@@ -56,16 +65,24 @@ export default function SimulationWorkspace(props: Props) {
 
   function back() {
     setError('');
+    setReviewId('');
+    setTraining(false);
+    if (props.coaching || summaries.length || session?.mode === 'coaching') {
+      runs.summaries().then(setSummaries).catch(() => setError('无法刷新训练小结，请刷新页面。'));
+    }
     setSession(undefined);
     setExpanded(false);
     runs.list().then(setList).catch(e => setError(getApiErrorMessage(e, '无法刷新进行中的场次')));
   }
   function show(data: Run) {
     if (!mounted.current) return;
-    if (data.phase === 'completed' && data.resultId) {
+    if (data.summaryId) {
+      setSession(data);
+      setReviewId(data.summaryId);
+    } else if (data.phase === 'completed' && data.resultId) {
       navigate('/interviews/results/' + data.resultId);
     } else if (data.phase === 'closed') {
-      notifications.show({ message: '面试已结束，没有有效回答，本场不计分。' });
+      notifications.show({ message: data.mode === 'coaching' ? '练习已结束，未生成小结。' : '面试已结束，没有有效回答，本场不计分。' });
       back();
     } else setSession(data);
   }
@@ -92,6 +109,9 @@ export default function SimulationWorkspace(props: Props) {
       personaRef: { id: person.id, revision: person.revision },
       override: prompt.trim() === person.prompt ? undefined : prompt.trim(),
     };
+    open(input);
+  }
+  function open(input: StartInput) {
     const fingerprint = JSON.stringify(input);
     if (startKey.current.fingerprint !== fingerprint) startKey.current = { fingerprint, key: crypto.randomUUID() };
     perform(async () => {
@@ -100,7 +120,9 @@ export default function SimulationWorkspace(props: Props) {
       return data;
     });
   }
-  if (session) return <SimulationRoom key={session.sessionId} session={session} busy={busy} perform={perform}
+  if (reviewId) return <PracticeReview id={reviewId} back={back}/>;
+  const Room = session?.mode === 'coaching' ? PracticeRoom : SimulationRoom;
+  if (session) return <Room key={session.mode === 'coaching' ? draftKey : session.sessionId} session={session} busy={busy} perform={perform}
     error={error} back={back} draft={drafts[draftKey] ?? ''}
     setDraft={text => setDrafts(previous => ({ ...previous, [draftKey]: text }))}/>;
   return <main className="mx-auto max-w-5xl space-y-6 p-4 text-ink md:p-8">
@@ -113,16 +135,40 @@ export default function SimulationWorkspace(props: Props) {
       {list.map(row => <div key={row.session_id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-4">
         <div className="min-w-0"><p className="truncate text-sm">{row.session.title}</p><p className="text-xs text-muted">{new Date(row.updated_at).toLocaleString()}</p></div>
         <button className="tool-button" disabled={busy} onClick={() => perform(() => runs.read(row.session_id))}>
-          {['generating','failed','ready_to_finish'].includes(row.phase) ? '查看报告进度' : '继续面试'}<ArrowRight size={14}/>
+          {row.mode === 'coaching' ? '继续练习' : ['generating','failed','ready_to_finish'].includes(row.phase) ? '查看报告进度' : '继续面试'}<ArrowRight size={14}/>
         </button>
       </div>)}
     </section>}
-    {props.enabled && <section className="overflow-hidden rounded-2xl border border-border">
+    {props.coaching && <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <button aria-expanded={training} aria-controls="practice-setup" className="flex w-full items-center gap-4 p-5 text-left md:p-6"
+        disabled={busy} onClick={() => { setTraining(!training); setExpanded(false); }}>
+        <Target className="shrink-0 text-brand" size={28}/>
+        <span className="flex-1"><span className="block text-lg font-semibold">AI 陪练</span>
+          <span className="mt-1 block text-sm text-muted">围绕一个目标练三题，每次回答后都能看反馈、再试一次。</span></span>
+        {training ? <ChevronUp size={20}/> : <span className="flex items-center gap-1 text-sm font-medium text-brand">设置目标<ArrowRight size={16}/></span>}
+      </button>
+      <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${training ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+        <div className="min-h-0 overflow-clip" aria-hidden={!training}>
+          <fieldset disabled={busy || !training} id="practice-setup" className="min-w-0 space-y-3 px-5 pb-5 md:px-6">
+            <label className="block text-sm font-medium" htmlFor="training-goal">训练目标</label>
+            <input id="training-goal" className="w-full rounded-lg border border-border-strong bg-surface p-3 text-sm focus:border-brand"
+              value={goal} onChange={event => setGoal(event.target.value)} maxLength={200} placeholder="例如，讲清楚项目里我做的技术取舍"/>
+            <div className="flex flex-wrap gap-2">{['说清个人贡献', '解释技术取舍', '用数据说明结果'].map(label =>
+              <button key={label} className="tool-button" onClick={() => setGoal(label)}>{label}</button>)}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <p className="text-xs text-muted">无需简历 · 使用默认聊天模型 · 不计入面试成绩</p>
+              <CrudButton disabled={!goal.trim()} loading={busy} onClick={() => open({ mode: 'coaching', goal: goal.trim() })}>开始陪练<ArrowRight size={15}/></CrudButton>
+            </div>
+          </fieldset>
+        </div>
+      </div>
+    </section>}
+    <section className="overflow-hidden rounded-2xl border border-border">
       <button aria-expanded={expanded} aria-controls="simulation-setup" className="flex w-full items-center gap-4 bg-brand-soft p-5 text-left text-brand md:p-6"
-        onClick={() => setExpanded(!expanded)}>
+        disabled={busy} onClick={() => { setExpanded(!expanded); setTraining(false); }}>
         <MessagesSquare className="shrink-0" size={28}/>
         <span className="flex-1"><span className="block text-lg font-semibold">实战模拟</span>
-          {!expanded && <span className="mt-1 block text-sm">选择一位面试官，完成逐题追问，获得四维评价。</span>}</span>
+          {!expanded && <span className="mt-1 block text-sm">{props.enabled ? '选择一位面试官，完成逐题追问，获得四维评价。' : '选择简历、岗位和题数，完成面试后查看评价。'}</span>}</span>
         {expanded ? <ChevronUp size={20}/> : <span className="flex items-center gap-1 text-sm font-medium">准备面试<ArrowRight size={16}/></span>}
       </button>
       <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
@@ -133,14 +179,23 @@ export default function SimulationWorkspace(props: Props) {
           {!props.resumeId && <p className="text-sm text-muted">请选择或导入简历。</p>}
           {person && <PersonaPicker items={items} selected={person} prompt={prompt} detailed={props.detailed} onPrompt={setPrompt} onSelect={choose}/>}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <p className="text-xs text-muted">文字回答 · {props.questionCount || '自适应 5–10'} 道主问题 · 最多 2 次追问</p>
-            <CrudButton loading={busy} disabled={!props.resumeId || !!props.materialError || !person || !prompt.trim()} onClick={start}>开始面试<ArrowRight size={16}/></CrudButton>
+            <p className="text-xs text-muted">文字回答 · {props.questionCount || '自适应 5–10'} {props.enabled ? '道主问题 · 最多 2 次追问' : '题'}</p>
+            {props.enabled ? <CrudButton loading={busy} disabled={!props.resumeId || !!props.materialError || !person || !prompt.trim()} onClick={start}>开始面试<ArrowRight size={16}/></CrudButton> : props.legacyStart}
           </div>
         </fieldset>
         </div>
       </div>
-    </section>}
+    </section>
     {error && <div role="alert" className="text-sm text-danger">{error} <button className="tool-button" onClick={() => window.location.reload()}>刷新</button></div>}
+    {summaries.length > 0 && <section className="space-y-2">
+      <h2 className="text-lg font-semibold">训练小结</h2>
+      {summaries.map(row => <button key={row.session_id} disabled={busy} onClick={() => setReviewId(row.session_id)}
+        className="flex w-full items-center justify-between gap-3 rounded-xl border border-border p-4 text-left hover:bg-surface-muted">
+        <span className="min-w-0"><span className="block truncate font-medium">{row.goal}</span>
+          <span className="text-xs text-muted">{new Date(row.completed_at).toLocaleDateString()} · {row.summary}</span></span>
+        <ArrowRight size={16} className="shrink-0"/>
+      </button>)}
+    </section>}
     <section><h2 className="mb-2 text-lg font-semibold">面试记录</h2><InterviewHistoryPage/></section>
   </main>;
 }

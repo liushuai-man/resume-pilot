@@ -4,7 +4,7 @@ import { Button, Loader, Text, Title } from '@mantine/core';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
 import { interviewApi, type InterviewResult } from '@/api/interview.api';
-import { retryReport } from '@/api/interview-run.api';
+import { retryReport, runs } from '@/api/interview-run.api';
 import InterviewPipelineStatus, { interviewNodeLabel } from '@/components/interview/InterviewPipelineStatus';
 import InterviewReportOverview from '@/components/interview/InterviewReportOverview';
 import InterviewReportSummary from '@/components/interview/InterviewReportSummary';
@@ -18,7 +18,11 @@ export default function InterviewResultPage() {
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<InterviewResult | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [coaching, setCoaching] = useState(false);
   const isGuest = useUserStore((state) => state.isGuest);
+  useEffect(() => {
+    if (!isGuest) runs.capabilities().then(caps => setCoaching(!!caps?.coaching)).catch(() => setCoaching(false));
+  }, [isGuest]);
 
   useEffect(() => {
     if (!id) return;
@@ -60,6 +64,9 @@ export default function InterviewResultPage() {
           <h3 className="break-words font-medium">{q?.followUpFrom && '追问 · '}{q?.content}</h3>
           <p className="whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-3">{answer.content || '已跳过 · 未计分'}</p>
           {evaluation && <p className="break-words text-muted">评价 {evaluation.score}/10 · {evaluation.feedback}</p>}
+          {coaching && q && <button className="tool-button" onClick={() => navigate('/interviews', {
+            state: { trainingGoal: (q.topic || q.content).slice(0, 200) },
+          })}>专项训练</button>}
         </article>;
       })}
     </section>}
