@@ -8,7 +8,18 @@ export async function loadInterviewState(
   return (await loadInterviewSnapshot(userId, sessionId)).state;
 }
 
-export async function loadInterviewSnapshot(userId: string, sessionId: string) {
+type GraphVersion = 'legacy' | 'main-v2';
+
+function assertVersion(state: LangGraphInterviewState, expected: GraphVersion) {
+  const version = 'graphVersion' in state ? state.graphVersion : undefined;
+  if (expected === 'legacy' ? version !== undefined : version !== expected) {
+    throw new Error('INTERVIEW_STATE_CONFLICT');
+  }
+}
+
+export async function loadInterviewSnapshot(
+  userId: string, sessionId: string, expected: GraphVersion = 'legacy'
+) {
   const session = await prisma.chatSession.findFirst({
     where: {
       id: sessionId,
@@ -22,8 +33,17 @@ export async function loadInterviewSnapshot(userId: string, sessionId: string) {
   if (!session) throw new Error('Interview session not found or forbidden');
   if (!session.summary) throw new Error('Interview session is no longer active');
 
+  let state: LangGraphInterviewState;
   try {
-    const state = JSON.parse(session.summary) as LangGraphInterviewState;
+    state = JSON.parse(session.summary);
+    if (!state || typeof state !== 'object') throw new Error();
+  } catch {
+    throw new Error('Interview session state is invalid');
+  }
+  assertVersion(state, expected);
+  if (expected === 'main-v2') return { state, summary: session.summary };
+
+  try {
     // 兼容升级前已经开始、尚未结束的面试会话。
     state.resumeSnapshot ||= {
       title: '简历',
@@ -45,7 +65,7 @@ export async function loadInterviewSnapshot(userId: string, sessionId: string) {
         { key: 'project', label: '项目深度', weight: 0.3 },
       ],
     };
-    return { state, summary: session.summary as string };
+    return { state, summary: session.summary };
   } catch {
     throw new Error('Interview session state is invalid');
   }
@@ -54,8 +74,11 @@ export async function loadInterviewSnapshot(userId: string, sessionId: string) {
 export async function saveInterviewState(
   sessionId: string,
   state: LangGraphInterviewState,
-  expectedSummary: string | null = null
+  expectedSummary: string | null = null,
+  version: GraphVersion = 'legacy'
 ): Promise<boolean> {
+  assertVersion(state, version);
+  if (expectedSummary !== null) assertVersion(JSON.parse(expectedSummary), version);
   // Compare the original bytes, before legacy state normalization.
   const result = await prisma.chatSession.updateMany({
     where: { id: sessionId, session_type: 'interview', is_deleted: false, summary: expectedSummary },

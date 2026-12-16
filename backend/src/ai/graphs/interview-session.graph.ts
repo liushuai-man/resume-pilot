@@ -78,7 +78,7 @@ export function createSessionGraph(generators: TurnGenerators) {
     const { userId, sessionId, submissionId, questionId, action } = command;
     const content = command.content.trim();
     requireState(submissionId && questionId && (action === 'skip' ? !content : action === 'answer' && content));
-    const snapshot = await loadInterviewSnapshot(userId, sessionId);
+    const snapshot = await loadInterviewSnapshot(userId, sessionId, 'main-v2');
     const state = snapshot.state;
     verifySession(state);
     const existing = state.answers.find(a => a.submissionId === submissionId);
@@ -118,7 +118,7 @@ export function createSessionGraph(generators: TurnGenerators) {
         commit(state, checkpoint.decision, last);
       }
     }
-    requireState(await saveInterviewState(sessionId, state, snapshot.summary));
+    requireState(await saveInterviewState(sessionId, state, snapshot.summary, 'main-v2'));
     return { result: step === 'commit' ? state : null };
   }
 
@@ -130,7 +130,7 @@ export function createSessionGraph(generators: TurnGenerators) {
     .addEdge('decide', 'commit').addEdge('commit', END).compile();
 
   async function resume(userId: string, sessionId: string): Promise<SessionV2> {
-    const { state } = await loadInterviewSnapshot(userId, sessionId);
+    const { state } = await loadInterviewSnapshot(userId, sessionId, 'main-v2');
     verifySession(state);
     if (state.phase !== 'awaiting_next') {
       requireState(!state.turnCheckpoint && ['awaiting_answer', 'reviewing', 'ready_to_finish'].includes(state.phase));

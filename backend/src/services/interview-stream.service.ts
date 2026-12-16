@@ -58,13 +58,14 @@ export async function runInterviewStream(
     await publisher.committed({ result });
     await publisher.completed();
   } catch (error) {
+    const conflict = error instanceof Error && error.message === 'INTERVIEW_STATE_CONFLICT';
     const failure: StreamFailure = {
-      code:
+      code: conflict ? 'SESSION_CONFLICT' :
         error instanceof Error && error.message === 'MODEL_CONFIG_REQUIRED'
           ? 'MODEL_OUTPUT_INVALID'
           : 'INTERNAL_ERROR',
-      message: error instanceof Error ? error.message : '流式执行失败',
-      retryable: true,
+      message: conflict ? '面试进度或版本已变化，请刷新后核对' : error instanceof Error ? error.message : '流式执行失败',
+      retryable: !conflict,
       retryFrom: request.operation,
       committed: false,
     };

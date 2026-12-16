@@ -21,6 +21,7 @@ export const getActiveInterviewSessionHandler = async (req: Request, res: Respon
     return success(res, result, '面试会话已恢复');
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
+    if (message === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     if (message.includes('not found') || message.includes('forbidden')) return error(res, '面试会话不存在或无权访问', 404);
     if (message.includes('no longer active')) return error(res, '面试会话已经结束', 410);
     return error(res, '恢复面试会话失败');
@@ -37,6 +38,7 @@ export const retryInterviewNodeHandler = async (req: Request, res: Response) => 
     return success(res, result, result.status === 'completed' ? '报告已生成' : '节点执行失败');
   } catch (err) {
     const code = err instanceof Error ? err.message : '';
+    if (code === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     if (code === 'INTERVIEW_RESULT_NOT_FOUND') return error(res, '未找到面试结果', 404);
     if (code === 'INTERVIEW_SESSION_UNAVAILABLE') return error(res, '完整问答记录不可用', 409);
     if (code === 'INTERVIEW_CHECKPOINT_STALE') return error(res, '面试输入已变化，请刷新后重新生成', 409);
@@ -54,6 +56,7 @@ export const retryInterviewReportHandler = async (req: Request, res: Response) =
     const result = await retryInterviewReport(userId, req.params.id);
     return success(res, result, result.status === 'completed' ? '报告已生成' : '报告生成失败');
   } catch (err) {
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     if (err instanceof Error && err.message === 'INTERVIEW_RESULT_NOT_FOUND') return error(res, '未找到面试结果', 404);
     if (err instanceof Error && err.message === 'INTERVIEW_SESSION_UNAVAILABLE') return error(res, '完整问答记录不可用，无法重试', 409);
     return error(res, '重试报告生成失败');
@@ -162,6 +165,7 @@ export const finishInterviewHandler = async (req: Request, res: Response) => {
 
     return success(res, result, '面试已完成');
   } catch (err) {
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     console.error('完成面试失败');
     return error(res, '完成面试失败');
   }
