@@ -15,7 +15,7 @@ function cleanJson(str: string): string {
 export class EvaluationAgent {
   async evaluateBatch(
     questions: Question[], answers: Answer[], resumeText: string,
-    targetPosition: string, rubricSnapshot: unknown, userId?: string
+    targetPosition: string, rubricSnapshot: unknown, userId?: string, explicitSkip = false
   ): Promise<{ evaluations: Evaluation[]; modelCallCount: number }> {
     const transcript = questions.map((question) => ({
       questionId: question.id, question: question.content, type: question.type,
@@ -27,7 +27,7 @@ export class EvaluationAgent {
       resumeContent: resumeText.slice(0, 6000), transcript: JSON.stringify(transcript),
     });
     const expected = transcript.filter(item => item.answer !== null).map(item => item.questionId);
-    const skipped = questions.filter(q => q.isIntroduction && answers.some(
+    const skipped = explicitSkip ? [] : questions.filter(q => q.isIntroduction && answers.some(
       a => a.questionId === q.id && ['跳过', 'skip'].includes(a.content.trim().toLowerCase())
     )).map(q => q.id);
     let modelCallCount = 0;

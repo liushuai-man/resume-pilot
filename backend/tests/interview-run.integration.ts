@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSessionGraph, type SessionV2 } from '../src/ai/graphs/interview-session.graph';
 import { startSimulation } from '../src/services/interview-run.service';
+import { publishSimulationReport } from '../src/services/interview-run-report.service';
+import type { EvaluationAgent } from '../src/ai/agents/interview/evaluation.agent';
 import { submitAnswer } from '../src/services/interview.service';
 import { prisma } from '../src/database/prisma';
 
@@ -81,7 +83,9 @@ test('PostgreSQL 场次开场去重、修订回滚、暂停、跨进程恢复与
   assert.equal(advanced.answers.length, 1);
   assert.equal(advanced.questions.length, 2);
   assert.equal(advanced.phase, 'awaiting_answer');
-  const ended = await graph.control({ ...key, kind: 'finish', revision: advanced.revision });
+  const skipped = await graph.submit({ ...key, revision: advanced.revision,
+    action: 'skip', questionId: advanced.questions[1].id, submissionId: randomUUID(), content: '' });
+  const ended = await graph.control({ ...key, kind: 'finish', revision: skipped.revision });
   assert.equal(ended.phase, 'ready_to_finish');
   assert.deepEqual(await snapshot(), ended);
 
@@ -89,4 +93,26 @@ test('PostgreSQL 场次开场去重、修订回滚、暂停、跨进程恢复与
   const closed = await graph.control({ userId, sessionId: empty.sessionId, kind: 'finish', revision: 0 });
   assert.equal(closed.phase, 'closed');
   assert.equal(await prisma.interviewResult.count({ where: { user_id: userId } }), 0);
+
+  await assert.rejects(publishSimulationReport(randomUUID(), sessionId), /NOT_FOUND/);
+  let calls = 0;
+  const evaluator: EvaluationAgent = {
+    async evaluateBatch(questions, answers) {
+      assert.equal(questions.length, 1);
+      assert.deepEqual(answers.map(a => a.questionId), [submission.questionId]);
+      if (++calls === 1) throw new Error('fixture timeout');
+      return { modelCallCount: 1, evaluations: [{ questionId: submission.questionId, score: 8, feedback: '有依据' }] };
+    },
+  };
+  const publish = () => publishSimulationReport(userId, sessionId, evaluator);
+  await assert.rejects(publish(), /fixture timeout/);
+  assert.equal((await prisma.interviewRun.findUnique({ where })).phase, 'failed');
+  const concurrent = await Promise.allSettled([publish(), publish()]);
+  assert.ok(concurrent.some(r => r.status === 'fulfilled'));
+  const published = await publish();
+  assert.equal(calls, 2);
+  assert.equal(published.status, 'completed');
+  assert.equal(published.score, 80);
+  assert.equal(await prisma.interviewResult.count({ where: { user_id: userId } }), 1);
+  assert.equal((await prisma.chatSession.findUnique({ where: { id: sessionId } })).summary, null);
 });
