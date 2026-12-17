@@ -82,3 +82,14 @@ The repository ships `.codex/skills/frontend-design/SKILL.md` for new UI or
 substantial visual redesign. Read it when applicable. Preserve the established
 product design for routine fixes. Personal skills installed outside this repository
 are not shared project dependencies or automatically enabled workflows.
+
+<!-- change-handoff:start -->
+## Change handoff
+
+For coding tasks in this project, read and follow the change-handoff skill at
+`C:/Users/ls/.codex/skills/change-handoff/SKILL.md`.
+Maintain one lightweight local notes file per task under .change-handoff/tasks/.
+Record material decisions and actual verification; checkpoint successful commits.
+Keep ordinary recording unobtrusive. Push does not generate another document.
+Generate or refresh a review report only when the user requests review or a report.
+<!-- change-handoff:end -->
