@@ -24,6 +24,7 @@ export type PracticeAction = 'hint' | 'replace' | 'advance' | 'retry';
 export interface Run {
   mode?: 'simulation' | 'coaching';
   summaryId?: string;
+  personalization?: { resultIds: string[]; focus?: string };
   practice?: { stages?: string[]; goal: string; hint?: string; attempts: Attempt[]; replacementsLeft: number };
   sessionId: string;
   phase: 'awaiting_answer' | 'awaiting_next' | 'awaiting_feedback' | 'reviewing' | 'paused' | 'ready_to_finish' | 'closed' | 'completed' | 'failed' | 'generating';
@@ -42,6 +43,7 @@ export interface Run {
 }
 export type TrainingPlan = 'project' | 'decisions' | 'outcomes';
 export type StartInput = { mode: 'coaching'; goal: string; plan?: TrainingPlan; personaRef?: { id: string; revision: number } } | {
+  personalized?: boolean;
   resumeId: string; jobProfileId?: string; questionCount?: number;
   personaRef: { id: string; revision: number }; override?: string; practiceTopic?: string;
 };

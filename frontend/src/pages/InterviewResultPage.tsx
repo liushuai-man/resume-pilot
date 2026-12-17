@@ -64,6 +64,12 @@ export default function InterviewResultPage() {
 
   return <main className="mx-auto max-w-3xl px-5 py-8 text-[#17211D]">
     <InterviewReportOverview report={result.report} position={result.position} date={formatDateTime(result.created_at)}/>
+    {result.report.interviewContext?.personalization && <div className="mb-4 flex flex-wrap gap-3 text-sm text-muted">
+      <span>{result.report.interviewContext.personalization.focus
+        ? '本场优先考察' + result.report.interviewContext.personalization.focus : '历史依据不足，沿用岗位大纲'}</span>
+      {result.report.interviewContext.personalization.resultIds.map((source, i) =>
+        <button className="underline" key={source} onClick={() => navigate('/interviews/results/' + source)}>历史报告 {i + 1}</button>)}
+    </div>}
     <SimulationReviewSummary report={result.report} train={coaching && !isGuest
       ? trainingGoal => navigate('/interviews', { state: { trainingGoal } }) : undefined}/>
     <InterviewReportSummary report={result.report}/>

@@ -19,6 +19,7 @@ export interface Submission {
 
 export interface SessionV2 extends LangGraphInterviewState {
   practice?: Practice;
+  personalization?: { resultIds: string[]; focus?: string };
   graphVersion: 'main-v2';
   turnPromptVersion?: string;
   persona?: Persona;

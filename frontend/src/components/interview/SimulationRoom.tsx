@@ -67,6 +67,9 @@ export default function SimulationRoom({ session: s, busy, error, draft, setDraf
         </div>)}
       </div>
       <div className="py-3">
+        {s.personalization && <p className="text-xs text-muted">{s.personalization.focus
+          ? '参考最近两场可比实战，优先考察' + s.personalization.focus
+          : '暂无足够依据调整顺序，沿用岗位大纲'}</p>}
         <p className="break-words text-sm font-medium">{interviewer} <span className="text-muted"> · {s.interviewer?.traits ?? '实战模拟'}</span></p>
         <p className="mt-2 text-xs text-brand">第 {s.progress.mainIndex} 题 · {s.progress.mainMin === s.progress.mainLimit ? '共 ' + s.progress.mainLimit + ' 题' : '自适应 ' + s.progress.mainMin + '–' + s.progress.mainLimit + ' 题'}{question?.followUpFrom && ' · 追问'}</p>
         <h2 aria-live="polite" className="mt-4 whitespace-pre-wrap break-words text-xl font-semibold leading-relaxed">

@@ -11,6 +11,7 @@ const revision = z.number().int().nonnegative();
 const start = z.object({
   operation: z.literal('start'), startKey: id, resumeId: id, mode: z.literal('simulation').optional(),
   personaRef: z.object({ id, revision }).strict().optional(), override: promptText.optional(),
+  personalized: z.boolean().optional(),
   practiceTopic: z.string().trim().max(200).optional(),
   jobProfileId: id.optional(), targetPosition: z.string().trim().max(200).optional(),
   questionCount: z.number().int().min(3).max(10).optional(),

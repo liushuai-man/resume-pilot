@@ -35,6 +35,7 @@ export default function SimulationWorkspace(props: Props) {
   const [goal, setGoal] = useState(typeof trainingGoal === 'string' ? trainingGoal.slice(0, 200) : '');
   const [plan, setPlan] = useState<TrainingPlan>('project');
   const [coachId, setCoachId] = useState('');
+  const [personalized, setPersonalized] = useState(false);
   const [training, setTraining] = useState(!!goal && props.coaching);
   const [items, setItems] = useState<Persona[]>([]);
   const coach = items.find(p => p.id === coachId);
@@ -108,6 +109,7 @@ export default function SimulationWorkspace(props: Props) {
     }
     const input = {
       resumeId: props.resumeId, jobProfileId: props.jobProfileId, questionCount: count,
+      personalized: !query.get('practice') && personalized,
       practiceTopic: query.get('practice')?.slice(0, 200) || undefined,
       personaRef: { id: person.id, revision: person.revision },
       override: prompt.trim() === person.prompt ? undefined : prompt.trim(),
@@ -199,6 +201,10 @@ export default function SimulationWorkspace(props: Props) {
           <div><h2 className="mb-2 text-sm font-semibold">本场材料与题数</h2>{props.toolbar}</div>
           {props.materialError && <p className="text-sm text-danger" role="alert">{props.materialError}</p>}
           {!props.resumeId && <p className="text-sm text-muted">请选择或导入简历。</p>}
+          {props.enabled && !query.get('practice') && <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" checked={personalized} onChange={event => setPersonalized(event.target.checked)}/>
+            <span>本场启用历史个性化<span className="block text-xs text-muted">参考最近两场同岗、同口径实战，优先考察相对薄弱的维度。关闭时出题不读取历史。</span></span>
+          </label>}
           {props.enabled && person && <PersonaPicker items={items} selected={person} prompt={prompt} detailed={props.detailed} onPrompt={setPrompt} onSelect={choose}/>}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
             <p className="text-xs text-muted">文字回答 · {props.questionCount || '自适应 5–10'} {props.enabled ? '道主问题 · 最多 2 次追问' : '题'}</p>

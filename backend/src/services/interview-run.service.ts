@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { prisma } from '../database/prisma';
+import { personalizePlan } from './interview-growth';
 import { prepareInterview } from './interview.service';
 import { createSessionGraph, elapsedTime, type SessionV2, type Submission } from '../ai/graphs/interview-session.graph';
 import { mainProgress } from '../ai/graphs/interview-turn.graph';
@@ -20,6 +21,7 @@ export interface StartSimulation {
   personaRef?: { id: string; revision: number };
   override?: string;
   practiceTopic?: string;
+  personalized?: boolean;
 }
 
 export async function startSimulation(userId: string, input: StartSimulation) {
@@ -31,15 +33,21 @@ export async function startSimulation(userId: string, input: StartSimulation) {
   }
   const hash = createHash('sha256').update(JSON.stringify([
     'main-v2', 'simulation', resumeId, jobProfileId, position, questionCount,
-    input.personaRef?.id, input.personaRef?.revision, input.override, input.practiceTopic,
+    input.personaRef?.id, input.personaRef?.revision, input.override, input.practiceTopic, ...(input.personalized ? [true] : []),
   ])).digest('hex');
 
   return openRun(userId, startKey, hash, async () => {
     const persona = await freezePersona(userId, input.personaRef, input.override);
-    const { session, firstQuestion } = await prepareInterview(userId, resumeId, position, questionCount, jobProfileId, input.practiceTopic);
+    const { session, firstQuestion, modelVersion } = await prepareInterview(userId, resumeId, position, questionCount, jobProfileId, input.practiceTopic);
+    const personalization = await personalizePlan(!!input.personalized && !input.practiceTopic, session, modelVersion,
+      () => prisma.interviewResult.findMany({
+        where: { user_id: userId, position: session.targetPosition, status: 'completed', is_deleted: false,
+          run: { user_id: userId, mode: 'simulation', phase: 'completed' } },
+        orderBy: [{ completed_at: 'desc' }, { id: 'desc' }], take: 50, select: { id: true, report: true },
+      }));
     firstQuestion.content = '请简单介绍一下你自己，包括教育背景、技术栈和项目经历。';
     return {
-      ...session, graphVersion: 'main-v2', revision: 0, mode: 'simulation', turnPromptVersion, persona,
+      ...session, graphVersion: 'main-v2', revision: 0, mode: 'simulation', turnPromptVersion, persona, personalization,
       phase: 'awaiting_answer', skipped: [], elapsedMs: 0, activeSince: Date.now(),
     };
   });
@@ -137,7 +145,7 @@ export async function runDetail(userId: string, sessionId: string) {
   }
   const { mainIndex, followUpsUsed } = mainProgress(state, state.skipped);
   return {
-    ...base, elapsedMs: elapsedTime(state), targetPosition: state.targetPosition,
+    ...base, personalization: state.personalization, elapsedMs: elapsedTime(state), targetPosition: state.targetPosition,
     interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, style: state.persona.style },
     resumeId: state.resumeId, resumeTitle: state.resumeSnapshot.title,
     questions: state.questions, answers: state.answers, skipped: state.skipped,

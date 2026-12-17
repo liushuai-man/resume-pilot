@@ -57,7 +57,7 @@ export interface InterviewReportData {
   dimensionScores: InterviewDimensionScore[];
   questionEvaluations: QuestionEvaluation[];
   candidateProfile?: { skills?: Record<string, unknown> };
-  interviewContext?: { resume?: { title: string }; jobProfile?: { jobTitle: string; version: number } | null; interviewer?: { name: string; traits: string } };
+  interviewContext?: { personalization?: { resultIds: string[]; focus?: string }; resume?: { title: string }; jobProfile?: { jobTitle: string; version: number } | null; interviewer?: { name: string; traits: string } };
   reportVersion?: string;
   rubricVersion?: string;
   evaluationAudit?: { modelVersion: string; promptVersion: string; rubricVersion: string; modelCallCount: number; reusedCheckpoint: boolean; durationMs: number };

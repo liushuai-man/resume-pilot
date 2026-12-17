@@ -1,3 +1,4 @@
+import { evaluationVersion as promptVersion, scoringVersion } from './interview-growth';
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { EvaluationAgent, validateBatchEvaluations } from '../ai/agents/interview/evaluation.agent';
@@ -11,7 +12,7 @@ import { getDefaultModelConfig } from './model-config.service';
 
 const database: PrismaClient = prisma;
 const json = (value: unknown): Prisma.InputJsonValue => JSON.parse(JSON.stringify(value));
-const promptVersion = 'interview-batch-evaluation-v1';
+
 const conflict = () => new Error('INTERVIEW_STATE_CONFLICT');
 
 // Report ownership is fenced by the index revision. The activity summary
@@ -44,7 +45,7 @@ export async function publishSimulationReport(
   const inputHash = createHash('sha256').update(JSON.stringify({
     questions, answers, skipped: state.skipped, position: state.targetPosition,
     resume: state.resumeSnapshot, job: state.jobProfileSnapshot, rubric: state.rubricSnapshot,
-    promptVersion, model: [model.provider, model.model_name], scoring: 'main-group-v1',
+    promptVersion, model: [model.provider, model.model_name], scoring: scoringVersion,
   })).digest('hex');
   const checkpoint = run.result?.evaluation_input_hash === inputHash ? run.result.evaluation_checkpoint : null;
   const task = await database.$transaction(async tx => {
@@ -86,13 +87,14 @@ export async function publishSimulationReport(
       review: composeReview(questions, answers, evaluations, state.resumeText),
       questionEvaluations: evaluations, questions: state.questions, answers: state.answers, skipped: state.skipped,
       interviewContext: {
+        personalization: state.personalization,
         interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, revision: state.persona.revision },
         resume: { title: state.resumeSnapshot.title, updatedAt: state.resumeSnapshot.updatedAt },
         jobProfile: state.jobProfileSnapshot, rubric: state.rubricSnapshot,
       },
       evaluationAudit: { promptVersion, turnPromptVersion: state.turnPromptVersion,
         modelVersion: model.model_name, rubricVersion: state.rubricSnapshot.version,
-        modelCallCount: batch.modelCallCount, reusedCheckpoint: reuse, scoring: 'main-group-v1' },
+        modelCallCount: batch.modelCallCount, reusedCheckpoint: reuse, scoring: scoringVersion },
     };
     node = 'report_publication';
     return await database.$transaction(async tx => {

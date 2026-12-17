@@ -134,6 +134,7 @@ export async function prepareInterview(
   return {
     session,
     firstQuestion,
+    modelVersion: modelConfig.model_name,
     context: {
       position,
       resumeTitle: resume.title,

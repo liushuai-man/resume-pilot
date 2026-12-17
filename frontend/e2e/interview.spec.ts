@@ -130,7 +130,7 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
     if (path.endsWith('/capabilities')) return ok({ enabled: true, detailed: true, coaching: true });
     if (path.endsWith('/personas')) return ok(personas);
     if (path.endsWith('/start')) {
-      expect(req.postDataJSON()).toMatchObject({ personaRef: { id: 'lin', revision: 1 }, override: '关注可访问性。' });
+      expect(req.postDataJSON()).toMatchObject({ personalized: true, personaRef: { id: 'lin', revision: 1 }, override: '关注可访问性。' });
       return ok(run);
     }
     if (path.endsWith('/pause')) return ok({ ...run, revision: 2, phase: 'paused' });
@@ -179,6 +179,9 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   await page.locator('#role-prompt').fill('关注可访问性。');
   await page.screenshot({ path: test.info().outputPath('setup.png'), fullPage: true, animations: 'disabled', scale: 'css' });
   await expect(page).toHaveURL(/\/interviews$/);
+  const personalize = page.getByRole('checkbox', { name: /本场启用历史个性化/ });
+  await expect(personalize).not.toBeChecked();
+  await personalize.check();
   await click('开始面试');
   const input = page.getByLabel('文字回答');
   await input.fill('做了一个编辑器');
@@ -269,4 +272,28 @@ test('报告进入 Chat，切到追问重答并返回原题，来源删除后不
   await page.locator('#answer-follow').getByText('重新作答').click();
   await expect(page.getByText(/无法读取复盘/)).toBeVisible();
   await expect(box).toHaveCount(0);
+});
+
+test('成长趋势按同口径分组，样本不足时隐藏分数变化', async ({ page }) => {
+  const user = { id: 'growth-user', github_login: 'fixture' };
+  await page.addInitScript(user => localStorage.setItem('user-storage', JSON.stringify({
+    state: { user, isLoggedIn: true, isGuest: false }, version: 0,
+  })), user);
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    const trend = ['a', 'a', 'b', undefined].map((comparisonKey, i) => ({
+      comparisonKey, id: 'r' + i, position: '开发', date: '2026-12-1' + i, score: 60 + i,
+    }));
+    const data = path.endsWith('/profile/overview') ? {
+      user, interview: { trend }, positionProfiles: [], capabilityProfile: [], capabilityMinimumSamples: 3,
+    } : user;
+    return route.fulfill({ json: { code: 200, data } });
+  });
+  await page.goto('/profile/insights');
+  const selector = page.getByLabel('选择趋势分组');
+  await expect(selector.locator('option')).toHaveCount(2);
+  await expect(page.getByRole('button', { name: /的面试报告/ })).toHaveCount(2);
+  await selector.selectOption('b');
+  await expect(page.getByText(/可比证据不足/)).toBeVisible();
+  await expect(page.getByRole('button', { name: /的面试报告/ })).toHaveCount(0);
 });
