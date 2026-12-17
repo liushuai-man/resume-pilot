@@ -8,6 +8,7 @@ function fixture(invoke = async (_request: AIChatRequest, delta: (text: string) 
   const messages: any[] = [];
   const resumes = [{ id: 'resume-a', user_id: 'a', content: { evidence: 'server content' }, is_deleted: false }];
   const matches = (row: any, where: any): boolean => Object.entries(where).every(([key, value]: [string, any]) => {
+    if (key === 'NOT') return !row.id.startsWith(value.id.startsWith);
     if (value?.in) return value.in.includes(row[key]);
     if (value?.path) return row[key][value.path[0]] === value.equals;
     return row[key] === value;
@@ -18,7 +19,19 @@ function fixture(invoke = async (_request: AIChatRequest, delta: (text: string) 
     Object.assign(row, structuredClone(data), { updated_at: new Date() });
     return structuredClone(row);
   };
+  const report = {
+    reportVersion: 'interview-report-v4-main-group', skipped: ['skip'],
+    questions: [{ id: 'q', content: '原题' }, { id: 'f', content: '追问', followUpFrom: 'q' }, { id: 'skip', content: '跳过' }],
+    answers: ['q', 'f', 'skip'].map(questionId => ({ questionId, content: questionId + '原答' })),
+    questionEvaluations: ['q', 'f', 'skip'].map(questionId => ({ questionId, score: 7, feedback: '评价' })),
+  };
+  const result = { id: 'result', user_id: 'a', is_deleted: false, status: 'completed', report, review_link: null };
   const db: any = {
+    interviewResult: { findFirst: async ({ where: { session, ...where } }: any) => {
+      assert.deepEqual(session, { user_id: where.user_id, is_deleted: false, session_type: 'interview' });
+      return matches(result, where) ? structuredClone(result) : null;
+    } },
+    interviewReviewLink: { create: async ({ data }: any) => { result.review_link = data; } },
     $queryRawUnsafe: async () => [],
     resume: { findFirst: async ({ where }: any) => resumes.find((r) => matches(r, where)) },
     jobProfile: { findFirst: async ({ where }: any) => {
@@ -51,7 +64,7 @@ function fixture(invoke = async (_request: AIChatRequest, delta: (text: string) 
     aiMemory: { deleteMany: async () => undefined },
     $transaction: async (fn: any) => fn(db),
   };
-  return { service: createWorkbenchChatService(db, invoke), sessions, messages, resumes };
+  return { result, service: createWorkbenchChatService(db, invoke), sessions, messages, resumes };
 }
 
 test('sessions isolate owners, resumes, general chat and interview types', async () => {
@@ -163,4 +176,57 @@ test('expired attempt cannot overwrite a successful retry of the same request', 
   assert.equal(restored.messages.length, 2);
   assert.equal(restored.messages[1].content, 'new result');
   assert.equal(restored.messages[1].status, 'done');
+});
+
+test('复盘复用通用会话，按题隔离、重答独立，删除后禁止读取和重放', async () => {
+  const calls: AIChatRequest[] = [];
+  const { service, result, sessions } = fixture(async request => {
+    calls.push(request);
+    return '对比反馈';
+  });
+  const original = structuredClone(result.report);
+  const main = { resultId: 'result', questionId: 'q', mode: 'discuss' as const };
+  const follow = { ...main, questionId: 'f' };
+  const retry = { ...follow, mode: 'retry' as const };
+  await assert.rejects(service.openReview('b', main), /无权/);
+  await assert.rejects(service.openReview('a', { ...main, questionId: 'skip' }), /无权/);
+  const { id } = await service.openReview('a', main);
+  assert.equal((await service.openReview('a', follow)).id, id);
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].session_type, 'workbench_general');
+  assert.equal((await service.list('a')).length, 0);
+  await assert.rejects(service.detail('a', id), /面试报告/);
+  await assert.rejects(service.detail('b', id, main), /无权/);
+  const send = (n: string, scope: typeof main | typeof retry) =>
+    service.send('a', id, n, '我的消息', () => {}, undefined, scope);
+  await send('1', main);
+  await assert.rejects(send('1', follow), /同一请求/);
+  await send('2', follow);
+  await send('3', retry);
+  await send('3', retry);
+  await send('4', follow);
+  assert.deepEqual(calls.map(c => c.messages.length), [1, 1, 1, 5]);
+  assert.equal(calls[2].interviewReview?.parent, '原题');
+  assert.equal(calls[2].interviewReview?.answer, 'f原答');
+  assert.equal(calls[2].interviewReview?.mode, 'retry');
+  assert.equal((await service.detail('a', id, main)).messages.length, 2);
+  assert.equal((await service.detail('a', id, follow)).messages[3].review?.mode, 'retry');
+  assert.deepEqual(result.report, original);
+  result.is_deleted = true;
+  await assert.rejects(service.detail('a', id, follow), /无权/);
+  await assert.rejects(send('3', retry), /无权/);
+  await assert.rejects(service.openReview('a', main), /无权/);
+});
+
+test('复盘生成期间来源被删除，不向客户端输出模型内容', async () => {
+  const { service, result } = fixture(async (_request, delta) => {
+    delta('未发布的反馈');
+    result.is_deleted = true;
+    return '未发布的反馈';
+  });
+  const scope = { resultId: 'result', questionId: 'q', mode: 'retry' as const };
+  const { id } = await service.openReview('a', scope);
+  const chunks: string[] = [];
+  await assert.rejects(service.send('a', id, '1', '重答', chunk => chunks.push(chunk), undefined, scope), /无权/);
+  assert.deepEqual(chunks, []);
 });

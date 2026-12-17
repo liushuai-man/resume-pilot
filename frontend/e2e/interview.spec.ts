@@ -210,3 +210,60 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   await click('练习这个目标');
   await expect(page.getByLabel('训练目标')).toHaveValue('解释编辑器性能指标');
 });
+
+test('报告进入 Chat，切到追问重答并返回原题，来源删除后不可读', async ({ page }) => {
+  const user = { id: 'review-user', github_login: 'fixture' };
+  await page.addInitScript(user => localStorage.setItem('user-storage', JSON.stringify({
+    state: { user, isLoggedIn: true, isGuest: false }, version: 0,
+  })), user);
+  const questions = [{ id: 'main', content: '介绍一次性能优化' },
+    { id: 'follow', content: '如何确认收益？', followUpFrom: 'main' }];
+  let removed = false;
+  let sent;
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    if (path.endsWith('/auth/me')) return ok(user);
+    if (path.endsWith('/capabilities')) return ok({ coaching: false });
+    if (path.endsWith('/results/r')) return ok({
+      id: 'r', status: 'completed', position: '开发', created_at: '2026-12-16T00:00:00Z',
+      report: { reportVersion: 'interview-report-v4-main-group', overallScore: 70,
+        dimensionScores: [], strengths: [], weaknesses: [], suggestions: [], questions,
+        answers: questions.map(q => ({ questionId: q.id, content: q.id + '原回答' })),
+        questionEvaluations: questions.map(q => ({ questionId: q.id, score: 7, feedback: '补充依据' })) },
+    });
+    if (path.endsWith('/interview-review')) {
+      if (removed) return route.fulfill({ status: 404, json: { code: 404, message: '来源已删除' } });
+      const q = questions.find(q => q.id === req.postDataJSON().questionId)!;
+      return ok({ id: 'review-s', options: questions, context: { question: q.content, answer: q.id + '原回答',
+        evaluation: { score: 7, feedback: '补充依据' } } });
+    }
+    if (path.endsWith('/sessions/review-s')) return ok({ id: 'review-s', resumeId: null, messages: [] });
+    if (path.endsWith('/review-s/messages/stream')) {
+      sent = req.postDataJSON();
+      return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"completed","content":"新回答补充了基线"}\n\n' });
+    }
+    return ok([]);
+  });
+  await page.goto('/interviews/results/r');
+  await page.getByText('在 Chat 讨论').first().click();
+  await page.getByLabel('向 Agent 发送消息').fill('第一题草稿');
+  await page.getByLabel('切换复盘题目').selectOption('follow');
+  await page.getByRole('button', { name: '重新作答' }).click();
+  const box = page.getByLabel('向 Agent 发送消息');
+  await expect(box).toHaveValue('');
+  await box.fill('基线是三秒');
+  await page.getByRole('button', { name: '发送消息', exact: true }).click();
+  await expect(page.getByText('新回答补充了基线')).toBeVisible();
+  expect(sent).toMatchObject({ review: { resultId: 'r', questionId: 'follow', mode: 'retry' }, text: '基线是三秒' });
+  await page.screenshot({ path: test.info().outputPath('review-chat.png'), scale: 'css' });
+  await page.getByText('返回报告原题').click();
+  await expect(page).toHaveURL(/results\/r#answer-follow/);
+  await expect(page.locator('#answer-follow')).toBeInViewport();
+  await expect(page.locator('#answer-follow')).toContainText('7/10');
+  removed = true;
+  await page.locator('#answer-follow').getByText('重新作答').click();
+  await expect(page.getByText(/无法读取复盘/)).toBeVisible();
+  await expect(box).toHaveCount(0);
+});

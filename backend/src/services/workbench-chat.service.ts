@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { openReview, reviewSource, type ReviewScope } from './interview-review-link';
 import { prisma } from '../database/prisma';
 import { chatAgent } from '../ai/agents/chat.agent';
 import { vectorMemoryManager } from '../ai/memory/vector-memory';
@@ -8,11 +9,11 @@ export const WORKBENCH_TYPES = ['workbench_general', 'workbench_resume'];
 const LEASE_MS = 5 * 60 * 1000;
 const fail = (message: string, statusCode = 404): never => { throw Object.assign(new Error(message), { statusCode }); };
 type JobScope = { jobId: string; jobProfileId: string };
-type MessageBody = { text: string; status: 'streaming' | 'done' | 'failed'; requestId: string; attempt?: string; jobScope?: JobScope };
+type MessageBody = { review?: ReviewScope; text: string; status: 'streaming' | 'done' | 'failed'; requestId: string; attempt?: string; jobScope?: JobScope };
 const body = (message: any): MessageBody => message.content;
 const messageView = (message: any) => ({ id: message.id, role: message.role, content: body(message).text,
   status: body(message).status === 'streaming' && Date.now() - new Date(message.updated_at).getTime() > LEASE_MS ? 'failed' : body(message).status,
-  requestId: body(message).requestId, ...(body(message).jobScope ? { jobScope: body(message).jobScope } : {}) });
+  requestId: body(message).requestId, review: body(message).review, ...(body(message).jobScope ? { jobScope: body(message).jobScope } : {}) });
 
 // Pair by request identity: database timestamps can tie within one transaction.
 function ordered(records: any[]): any[] {
@@ -36,6 +37,10 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
     return { session, resume };
   }
   return {
+    async openReview(userId: string, scope: ReviewScope) {
+      // Concurrent first opens can require a cold second PostgreSQL connection.
+      return db.$transaction((tx: any) => openReview(tx, userId, scope), { maxWait: 5000 });
+    },
     async create(userId: string, resumeId?: string) {
       if (resumeId && !await db.resume.findFirst({ where: { id: resumeId, user_id: userId, is_deleted: false } })) return fail('简历不存在或无权访问');
       return db.chatSession.create({ data: { id: randomUUID(), user_id: userId, resume_id: resumeId || null,
@@ -43,14 +48,16 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
     },
     async list(userId: string, resumeId?: string) {
       if (resumeId && !await db.resume.findFirst({ where: { id: resumeId, user_id: userId, is_deleted: false } })) return fail('简历不存在或无权访问');
-      return db.chatSession.findMany({ where: { user_id: userId, resume_id: resumeId || null, is_deleted: false,
+      return db.chatSession.findMany({ where: { NOT: { id: { startsWith: 'review-' } }, user_id: userId, resume_id: resumeId || null, is_deleted: false,
         session_type: resumeId ? 'workbench_resume' : 'workbench_general' }, orderBy: [{ updated_at: 'desc' }, { id: 'desc' }], take: 100,
         select: { id: true, title: true, resume_id: true, updated_at: true } });
     },
-    async detail(userId: string, id: string) {
+    async detail(userId: string, id: string, review?: ReviewScope) {
+      if (id.startsWith('review-') !== !!review) return fail('请从面试报告进入复盘');
       const { session } = await owned(userId, id);
+      if (review) await reviewSource(db, userId, review, id);
       const messages = await db.chatMessage.findMany({ where: { session_id: id, is_deleted: false }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
-      return { id: session.id, resumeId: session.resume_id, messages: ordered(messages).map(messageView) };
+      return { id: session.id, resumeId: session.resume_id, messages: ordered(messages).filter(m => !review || body(m).review?.questionId === review.questionId).map(messageView) };
     },
     async getReviewDraft(userId: string, id: string) {
       await owned(userId, id);
@@ -86,23 +93,27 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
         await owned(userId, id, tx);
         await tx.chatSession.update({ where: { id }, data: { is_deleted: true } });
         await tx.chatMessage.updateMany({ where: { session_id: id }, data: { is_deleted: true } });
+        if (id.startsWith('review-')) await tx.interviewReviewLink.deleteMany({ where: { chat_session_id: id, user_id: userId } });
         await tx.aiMemory.deleteMany({ where: { user_id: userId, session_id: id } });
       });
     },
-    async send(userId: string, id: string, requestId: string, text: string, delta: (text: string) => void, jobScope?: JobScope) {
+    async send(userId: string, id: string, requestId: string, text: string, delta: (text: string) => void, jobScope?: JobScope, review?: ReviewScope) {
+      if (id.startsWith('review-') !== !!review || (review && jobScope)) return fail('复盘引用不匹配', 409);
       const attempt = randomUUID();
       const assistantId = createHash('sha256').update(`${id}:${requestId}:assistant`).digest('hex');
       const userMessageId = createHash('sha256').update(`${id}:${requestId}:user`).digest('hex');
       const prepared = await db.$transaction(async (tx: any) => {
         await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);
         const { session, resume } = await owned(userId, id, tx);
+        const source = review ? await reviewSource(tx, userId, review, id) : undefined;
         const records = await tx.chatMessage.findMany({ where: { session_id: id, is_deleted: false }, orderBy: [{ created_at: 'asc' }, { id: 'asc' }] });
         const previous = records.find((m: any) => m.id === assistantId);
         const previousUser = records.find((m: any) => m.id === userMessageId);
         if (previousUser) {
           const prior = body(previousUser);
-          if (prior.text !== text || prior.jobScope?.jobId !== jobScope?.jobId || prior.jobScope?.jobProfileId !== jobScope?.jobProfileId) {
-            return fail('同一请求标识不能修改消息内容或岗位材料', 409);
+          if (prior.review?.questionId !== review?.questionId || prior.review?.mode !== review?.mode
+            || prior.review?.resultId !== review?.resultId || prior.text !== text || prior.jobScope?.jobId !== jobScope?.jobId || prior.jobScope?.jobProfileId !== jobScope?.jobProfileId) {
+            return fail('同一请求标识不能修改消息内容或岗位材料及复盘引用', 409);
           }
         }
         if (previous && body(previous).status === 'done') return { replay: body(previous).text };
@@ -115,30 +126,34 @@ export function createWorkbenchChatService(db = prisma, invoke = (request: AICha
         for (const m of records.filter((m: any) => m.role === 'assistant' && body(m).status === 'streaming')) {
           await tx.chatMessage.update({ where: { id: m.id }, data: { content: { ...body(m), status: 'failed' } } });
         }
-        if (!previousUser) await tx.chatMessage.create({ data: { id: userMessageId, session_id: id, role: 'user', content: { text, status: 'done', requestId, ...(jobScope ? { jobScope } : {}) } } });
-        await tx.chatMessage.upsert({ where: { id: assistantId }, create: { id: assistantId, session_id: id, role: 'assistant', content: { text: '', status: 'streaming', requestId, attempt } }, update: { content: { text: '', status: 'streaming', requestId, attempt } } });
+        if (!previousUser) await tx.chatMessage.create({ data: { id: userMessageId, session_id: id, role: 'user', content: { text, status: 'done', requestId, ...(review ? { review } : {}), ...(jobScope ? { jobScope } : {}) } } });
+        await tx.chatMessage.upsert({ where: { id: assistantId }, create: { id: assistantId, session_id: id, role: 'assistant', content: { text: '', status: 'streaming', requestId, attempt, ...(review ? { review } : {}) } }, update: { content: { text: '', status: 'streaming', requestId, attempt, ...(review ? { review } : {}) } } });
         await tx.chatSession.update({ where: { id }, data: { title: session.title === '新对话' ? text.slice(0, 40) : session.title, updated_at: new Date() } });
-        const completed = new Set(records.filter((m: any) => m.role === 'assistant' && body(m).status === 'done').map((m: any) => body(m).requestId));
+        const completed = new Set(records.filter((m: any) => m.role === 'assistant' && body(m).status === 'done'
+          && (!review || (review.mode === 'discuss' && body(m).review?.questionId === review.questionId))).map((m: any) => body(m).requestId));
         const messages = ordered(records).filter((m: any) => completed.has(body(m).requestId)).slice(-20).map((m: any) => ({ role: m.role, content: body(m).text }));
         messages.push({ role: 'user', content: text });
-        return { request: { sessionId: id, userId, resumeId: session.resume_id || undefined, resumeContent: resume?.content, messages, skipMemoryWrite: true,
+        return { request: { sessionId: id, userId, resumeId: session.resume_id || undefined, resumeContent: resume?.content, messages, skipMemoryWrite: true, interviewReview: source?.context,
           jobContext: profile ? { title: profile.job_title, version: profile.version, text: profile.job_description.raw_text.slice(0, 8000) } : undefined } as AIChatRequest };
       });
       if ('replay' in prepared) return prepared.replay as string;
       let content = '';
       try {
-        const result = await invoke(prepared.request!, (chunk) => { content += chunk; delta(chunk); });
+        const result = await invoke(prepared.request!, (chunk) => { content += chunk; if (!review) delta(chunk); });
         await db.$transaction(async (tx: any) => {
           await tx.$queryRawUnsafe('SELECT id FROM chat_sessions WHERE id = $1 FOR UPDATE', id);
           await owned(userId, id, tx);
+          if (review) await reviewSource(tx, userId, review, id);
           const current = await tx.chatMessage.findUnique({ where: { id: assistantId } });
           if (!current || body(current).status !== 'streaming' || body(current).attempt !== attempt || Date.now() - new Date(current.updated_at).getTime() >= LEASE_MS) return fail('生成已过期，请重新发送', 409);
-          await tx.chatMessage.update({ where: { id: assistantId }, data: { content: { text: result, status: 'done', requestId } } });
+          await tx.chatMessage.update({ where: { id: assistantId }, data: { content: { text: result, status: 'done', requestId, ...(review ? { review } : {}) } } });
         });
-        if (db === prisma) void vectorMemoryManager.addConversationTurn(id, text, result, userId, prepared.request?.resumeId).catch(() => console.warn('Unable to save scoped chat memory'));
+        // A report may be deleted during generation. Release review text only after revalidation.
+        if (review) delta(result);
+        if (!review && db === prisma) void vectorMemoryManager.addConversationTurn(id, text, result, userId, prepared.request?.resumeId).catch(() => console.warn('Unable to save scoped chat memory'));
         return result;
       } catch (cause) {
-        await db.chatMessage.updateMany({ where: { id: assistantId, is_deleted: false, content: { path: ['attempt'], equals: attempt } }, data: { content: { text: content, status: 'failed', requestId } } });
+        await db.chatMessage.updateMany({ where: { id: assistantId, is_deleted: false, content: { path: ['attempt'], equals: attempt } }, data: { content: { text: content, status: 'failed', requestId, ...(review ? { review } : {}) } } });
         throw cause;
       }
     },

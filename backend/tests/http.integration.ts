@@ -217,6 +217,26 @@ test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生
   const report = await prisma.interviewResult.findUnique({ where: { id: done.resultId } });
   assert.equal(report.report.interviewContext.interviewer.name, '苏禾');
   assert.equal(JSON.stringify(report.report).includes(input.override), false);
+  assert.equal(report.report.review.items.length, 3);
+  const { createWorkbenchChatService } = await import('../src/services/workbench-chat.service');
+  const review = createWorkbenchChatService(prisma, async request => {
+    assert.equal(request.interviewReview?.mode, 'retry');
+    assert.equal(request.interviewReview?.answer, '项目经历');
+    return '模拟对比反馈';
+  });
+  const scope = { resultId: done.resultId, questionId: report.report.questions[1].id, mode: 'retry' as const };
+  const [first, second] = await Promise.all([review.openReview(owner, scope), review.openReview(owner, scope)]);
+  assert.equal(first.id, second.id);
+  assert.notEqual(first.id, sessionId);
+  await assert.rejects(review.openReview(outsider, scope), /无权/);
+  await assert.rejects(review.openReview(owner, { ...scope, questionId: report.report.skipped[0] }), /无权/);
+  await review.send(owner, first.id, randomUUID(), '补充证据', () => {}, undefined, scope);
+  assert.equal((await review.detail(owner, first.id, scope)).messages.length, 2);
+  const unchanged = await prisma.interviewResult.findUnique({ where: { id: done.resultId } });
+  assert.equal(unchanged.score, report.score);
+  assert.deepEqual(unchanged.report, report.report);
+  await prisma.interviewResult.update({ where: { id: done.resultId }, data: { is_deleted: true } });
+  await assert.rejects(review.detail(owner, first.id, scope), /无权/);
 });
 
 test('owner can read a resume; another user cannot read, update, or delete it', async () => {

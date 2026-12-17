@@ -11,6 +11,7 @@ import { useUserStore } from '@/store/useUserStore';
 import { guestWorkspace } from '@/services/guest-workspace';
 import { contentToDocument } from '@/utils/resume-migration';
 import { DocumentPreview } from '@/components/preview/DocumentPreview';
+import InterviewReviewChat from '@/components/workbench/InterviewReviewChat';
 import WorkbenchChat from '@/components/workbench/WorkbenchChat';
 import JobCenterPage from './JobCenterPage';
 import ChatTaskPanel, { type ChatTask } from '@/components/workbench/ChatTaskPanel';
@@ -21,6 +22,19 @@ type Tool = 'preview' | 'jd' | 'analysis' | 'changes';
 const tools = [{ id: 'preview' as const, label: '简历预览', icon: FileText }, { id: 'jd' as const, label: 'JD 与岗位', icon: ScanText }, { id: 'analysis' as const, label: 'ATS 与评估', icon: FileCheck2 }, { id: 'changes' as const, label: '改动审阅', icon: History }];
 
 export default function WorkbenchPage() {
+  const [params] = useSearchParams();
+  const { user, isLoggedIn, isGuest } = useUserStore();
+  if (params.has('resultId')) {
+    if (!isLoggedIn || isGuest) return <p className="p-6">请登录原面试账号后查看复盘。</p>;
+    return <InterviewReviewChat key={user?.id + params.toString()} scope={{
+      resultId: params.get('resultId') || '', questionId: params.get('questionId') || '',
+      mode: params.get('mode') === 'retry' ? 'retry' : 'discuss',
+    }}/>;
+  }
+  return <GeneralWorkbench/>;
+}
+
+function GeneralWorkbench() {
   const [params, setParams] = useSearchParams();
   const { user, isLoggedIn, isGuest } = useUserStore();
   const navigate = useNavigate();

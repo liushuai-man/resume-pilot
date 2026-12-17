@@ -27,13 +27,23 @@ export default function InterviewResultPage() {
 
   useEffect(() => {
     if (!id) return;
+    let active = true;
+    setLoading(true);
+    setResult(null);
     const loadResult = isGuest
       ? guestWorkspace.listInterviewResults().then((items) => items.find((item) => item.id === id) || null)
       : interviewApi.getInterviewResult(id);
-    loadResult.then(setResult)
+    loadResult.then(row => { if (active) setResult(row); })
       .catch(() => notifications.show({ title: '错误', message: '获取面试结果失败', color: 'red' }))
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
   }, [id, isGuest]);
+
+  useEffect(() => {
+    if (loading || !result || result.id !== id) return;
+    const anchor = window.location.hash.slice(1);
+    if (anchor.startsWith('answer-')) document.getElementById(anchor)?.scrollIntoView();
+  }, [loading, result, id]);
 
   if (loading) return <div className="flex min-h-[50vh] items-center justify-center"><Loader size="xl" color="#176B52"/></div>;
   if (!result) return <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4"><Text c="dimmed">未找到面试结果</Text><Button variant="outline" onClick={() => navigate('/interviews/history')}>查看面试记录</Button></div>;
@@ -80,6 +90,12 @@ export default function InterviewResultPage() {
               <p className="text-muted">请核对项目、时间范围和统计口径。简历未修改。</p>
             </aside>)}
           </>}
+          {!isGuest && q && evaluation && !report.skipped?.includes(q.id) && <div className="flex flex-wrap gap-2">
+            {(['discuss', 'retry'] as const).map(mode => <button key={mode} className="tool-button"
+              onClick={() => navigate('/workbench?' + new URLSearchParams({ resultId: result.id, questionId: q.id, mode }))}>
+              {mode === 'retry' ? '重新作答' : '在 Chat 讨论'}
+            </button>)}
+          </div>}
           {coaching && q && <button className="tool-button" onClick={() => navigate('/interviews', {
             state: { trainingGoal: (q.topic || q.content).slice(0, 200) },
           })}>专项训练</button>}
