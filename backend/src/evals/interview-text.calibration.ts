@@ -1,3 +1,4 @@
+import { calibrationAnchors, compareScores, weak, strong, explained, type ScoreObservation } from './interview-score-cases';
 import { ChatOpenAI } from '@langchain/openai';
 import { prisma } from '../database/prisma';
 import { encryptSecret } from '../utils/secret-crypto';
@@ -17,11 +18,16 @@ const endpoint = 'https://api.deepseek.com';
 const original = globalThis.fetch;
 let requests = 0;
 const repeatScores = process.argv.includes('--repeat-scores');
-const limit = repeatScores ? 4 : 10;
+const anchored = process.argv.includes('--trial-anchors');
+const baseline = process.argv.includes('--compare-scores');
+const compare = anchored || baseline;
+if ((repeatScores && compare) || (anchored && baseline)) throw new Error('Choose one scoring mode');
+const limit = anchored ? 3 : baseline ? 9 : repeatScores ? 4 : 10;
 // This pinned LangChain version uses its own fetch. Bind the budget at SDK construction.
 type Client = { clientConfig: { fetch?: typeof fetch }; _getClientOptions(options: unknown): unknown };
 const prototype = ChatOpenAI.prototype as unknown as Client;
 const clientOptions = prototype._getClientOptions;
+if (typeof clientOptions !== 'function') throw new Error('SDK_TRANSPORT_UNAVAILABLE');
 const transport: typeof fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input);
   if (url !== endpoint + '/chat/completions' || requests >= limit) throw new Error('EVAL_REQUEST_BLOCKED');
@@ -45,15 +51,16 @@ const base = {
   currentTopic: '查询优化', topic: '团队沟通', question: '你如何优化商品列表查询，效果如何？',
   canFollowUp: true, shouldFinish: false, style: 'precise' as const, turnPromptVersion,
 };
-const weak = '我们做了优化，效果很好。';
-const strong = '我用执行计划发现全表扫描，增加店铺和时间的联合索引。同一批十万条数据、相同并发下压测，P95 从 200ms 降到 60ms，写入耗时增加 4%。';
+
 const cases = [
   { name: 'vague', answer: weak, expected: 'followup', pattern: /指标|量化|具体|证据|数据|验证|衡量|对比/ },
   { name: 'conflict', answer: '我通过缓存把耗时从20ms降低到50ms。', expected: 'followup', pattern: /20|50|耗时|数值|方向/ },
   { name: 'complete', answer: strong, expected: 'next', pattern: /沟通|协作|同事|团队|协调/ },
   { name: 'budget', answer: weak, expected: 'next', pattern: /沟通|协作|同事|团队|协调/ },
 ];
-const rubric = { version: 'interview-rubric-v2-four-dimensions', mode: 'general' as const,
+const rubric = {
+  ...(anchored ? calibrationAnchors : { version: 'interview-rubric-v2-four-dimensions' }),
+  mode: 'general' as const,
   dimensions: ['technical_depth', 'project_articulation', 'communication', 'problem_solving'].map((key, i) =>
     ({ key, label: ['技术深度', '项目阐述', '表达沟通', '问题解决'][i], weight: [0.3, 0.25, 0.2, 0.25][i] })) };
 console.log({ model, turnPromptVersion, coachingVersion, evaluationVersion, rubric: rubric.version });
@@ -72,25 +79,38 @@ async function run(name: string, fn: () => Promise<{ ok: boolean; detail: unknow
   }
 }
 try {
-  if (!repeatScores) for (const c of cases) await run(c.name, async () => {
+  if (!repeatScores && !compare) for (const c of cases) await run(c.name, async () => {
     const decision = await askSimulationQuestion(user, { ...base, answer: c.answer, canFollowUp: c.name !== 'budget' });
     return { ok: decision.action === c.expected && 'content' in decision && c.pattern.test(decision.content), detail: decision };
   });
-  if (!repeatScores) await run('coach', async () => {
+  if (!repeatScores && !compare) await run('coach', async () => {
     const result = await new PracticeCoach().review(user, { ...base, answer: strong, previous: weak,
       rolePrompt: '温和简洁，关注验证依据。', position: '解释性能优化取舍' });
     return { ok: /索引|压测|P95|200/.test(result.content) && !/\d+分/.test(result.content), detail: result.content };
   });
-  const scores: number[] = [];
+  const scores: ScoreObservation[] = [];
   const pairs = [['weak', weak], ['strong', strong]];
-  for (const [name, answer] of repeatScores ? [...pairs, ...pairs] : pairs) await run(name, async () => {
+  const trio = [...pairs, ['explained', explained]];
+  const schedule = anchored ? trio : compare ? [...trio, ...trio, ...trio] : repeatScores ? [...pairs, ...pairs] : pairs;
+  for (const [name, answer] of schedule) await run(name, async () => {
     const questions = [{ id: 'q1', content: base.question, section: '项目', sectionKey: 'projects',
       type: 'project' as const, dimensionKeys: ['technical_depth', 'project_articulation'] }];
     const answers = [{ questionId: 'q1', content: answer }];
     const { evaluations } = await new EvaluationAgent().evaluateBatch(questions, answers, base.resumeExcerpt, base.position, rubric, user, true);
     const report = buildInterviewReport(questions, answers, evaluations, rubric, { skills: {}, overallLevel: 0 }, 'main-group');
-    scores.push(report.overallScore);
-    return { ok: name === 'weak' ? report.overallScore <= 50 : report.overallScore >= 70 && report.overallScore > scores[scores.length - 2],
+    const technical = evaluations[0].dimensionEvaluations?.find(d => d.key === 'technical_depth')?.score;
+    scores.push({ total: report.overallScore, technical });
+    if (name === 'explained') {
+      const n = scores.length;
+      const checks = compareScores(scores[n - 3], scores[n - 2], scores[n - 1]);
+      const reference = [0, 70, 90];
+      const deltas = scores.slice(-3).map((s, i) => s.total - reference[i]);
+      console.log(JSON.stringify({ round: n / 3, checks, reference, deltas }));
+      if (!Object.values(checks).every(Boolean)) failed = true;
+    }
+    const ok = name === 'weak' ? report.overallScore <= 50
+      : report.overallScore > scores[scores.length - 2].total && (name === 'explained' || report.overallScore >= 70);
+    return { ok,
       detail: { score: report.overallScore, version: report.reportVersion, dimensions: report.dimensionScores.map(d => [d.key, d.score]), feedback: evaluations[0].feedback } };
   });
 } catch {
