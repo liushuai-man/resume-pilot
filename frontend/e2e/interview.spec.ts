@@ -117,6 +117,7 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   let pending = '';
   let retries = 0;
   let published = false;
+  let deepReview = false;
   await page.route('**/api/**', async route => {
     const req = route.request();
     const path = new URL(req.url()).pathname;
@@ -144,7 +145,14 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
       report: published ? {
         reportVersion: 'interview-report-v4-main-group', overallScore: 80, dimensionScores: [],
         strengths: [], weaknesses: [], suggestions: [], questions: [q],
-        answers: [{ questionId: q.id, content: '做了一个编辑器' }],
+        answers: [{ questionId: q.id, content: deepReview ? '编辑器耗时降低20%' : '做了一个编辑器' }],
+        review: deepReview ? {
+          version: 'simulation-review-v1',
+          impressions: [{ questionId: q.id, text: '我希望了解测量方式', quote: '编辑器耗时降低20%' }],
+          plan: [{ questionId: q.id, goal: '解释编辑器性能指标', exercise: '重答并说明基线' }],
+          items: [{ questionId: q.id, intent: '验证效果', outline: '说明基线与结果',
+            checks: [{ resumeQuote: '耗时降低30%', answerQuote: '耗时降低20%' }] }],
+        } : undefined,
         questionEvaluations: [{ questionId: q.id, score: 8, feedback: '补充可访问性指标' }],
       } : null,
     });
@@ -190,4 +198,15 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   await expect(page.getByText(/补充可访问性指标/)).toBeVisible();
   await click('专项训练');
   await expect(page.getByLabel('训练目标')).toHaveValue(q.content);
+  deepReview = true;
+  await page.goto('/interviews/results/result-a');
+  await expect(page.getByText('面试官印象')).toBeVisible();
+  await page.getByText('查看第 1 次回答').first().click();
+  await expect(page.locator('#answer-q')).toBeInViewport();
+  await expect(page.getByText('简历数据待核实')).toBeVisible();
+  await expect(page.getByText(/参考思路 · 说明基线/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('review.png'), scale: 'css', fullPage: true });
+  await click('练习这个目标');
+  await expect(page.getByLabel('训练目标')).toHaveValue('解释编辑器性能指标');
 });

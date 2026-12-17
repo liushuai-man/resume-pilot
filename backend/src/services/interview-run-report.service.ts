@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { EvaluationAgent, validateBatchEvaluations } from '../ai/agents/interview/evaluation.agent';
+import { composeReview } from '../ai/agents/interview/simulation-review';
 import { MemoryAgent } from '../ai/agents/interview/memory.agent';
 import { buildInterviewReport } from '../ai/agents/interview/report-builder';
 import type { SessionV2 } from '../ai/graphs/interview-session.graph';
@@ -82,6 +83,7 @@ export async function publishSimulationReport(
       { skills: {}, overallLevel: 0 });
     const report = {
       ...buildInterviewReport(questions, answers, evaluations, state.rubricSnapshot, profile, 'main-group'),
+      review: composeReview(questions, answers, evaluations, state.resumeText),
       questionEvaluations: evaluations, questions: state.questions, answers: state.answers, skipped: state.skipped,
       interviewContext: {
         interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, revision: state.persona.revision },

@@ -7,6 +7,7 @@ import { interviewApi, type InterviewResult } from '@/api/interview.api';
 import { retryReport, runs } from '@/api/interview-run.api';
 import InterviewPipelineStatus, { interviewNodeLabel } from '@/components/interview/InterviewPipelineStatus';
 import InterviewReportOverview from '@/components/interview/InterviewReportOverview';
+import SimulationReviewSummary from '@/components/interview/SimulationReviewSummary';
 import InterviewReportSummary from '@/components/interview/InterviewReportSummary';
 import { formatDateTime } from '@/utils/format';
 import { useUserStore } from '@/store/useUserStore';
@@ -53,6 +54,8 @@ export default function InterviewResultPage() {
 
   return <main className="mx-auto max-w-3xl px-5 py-8 text-[#17211D]">
     <InterviewReportOverview report={result.report} position={result.position} date={formatDateTime(result.created_at)}/>
+    <SimulationReviewSummary report={result.report} train={coaching && !isGuest
+      ? trainingGoal => navigate('/interviews', { state: { trainingGoal } }) : undefined}/>
     <InterviewReportSummary report={result.report}/>
     {result.report.reportVersion === 'interview-report-v4-main-group' && <section className="mb-6 space-y-4 rounded-xl border border-border bg-surface p-5 text-ink">
       <h2 className="font-semibold">逐题复盘 · {result.report.interviewContext?.interviewer?.name ?? '实战模拟'}</h2>
@@ -60,10 +63,23 @@ export default function InterviewResultPage() {
         const report = result.report!;
         const q = report.questions?.find(item => item.id === answer.questionId);
         const evaluation = report.questionEvaluations.find(item => item.questionId === answer.questionId);
-        return <article className="space-y-2 border-t border-border pt-4 text-sm" key={answer.questionId}>
+        const detail = report.review?.items.find(item => item.questionId === answer.questionId);
+        return <article id={`answer-${answer.questionId}`} className="scroll-mt-20 break-words space-y-2 border-t border-border pt-4 text-sm" key={answer.questionId}>
           <h3 className="break-words font-medium">{q?.followUpFrom && '追问 · '}{q?.content}</h3>
-          <p className="whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-3">{answer.content || '已跳过 · 未计分'}</p>
+          {detail && <p className="text-muted">考察意图 · {detail.intent}</p>}
+          <p className="whitespace-pre-wrap break-words rounded-lg bg-surface-muted p-3">{report.skipped?.includes(answer.questionId) || !answer.content ? '已跳过 · 未计分' : answer.content}</p>
           {evaluation && <p className="break-words text-muted">评价 {evaluation.score}/10 · {evaluation.feedback}</p>}
+          {detail && <>
+            {evaluation?.strengths?.length ? <p>亮点 · {evaluation.strengths.join('；')}</p> : null}
+            {evaluation?.weaknesses?.length ? <p>待改进 · {evaluation.weaknesses.join('；')}</p> : null}
+            <p>参考思路 · {detail.outline}</p>
+            {detail.checks.map(check => <aside key={check.resumeQuote} className="rounded-lg border border-border p-3">
+              <h4 className="font-medium">简历数据待核实</h4>
+              <p>面试时的简历 “{check.resumeQuote}”</p>
+              <p>本题回答 “{check.answerQuote}”</p>
+              <p className="text-muted">请核对项目、时间范围和统计口径。简历未修改。</p>
+            </aside>)}
+          </>}
           {coaching && q && <button className="tool-button" onClick={() => navigate('/interviews', {
             state: { trainingGoal: (q.topic || q.content).slice(0, 200) },
           })}>专项训练</button>}

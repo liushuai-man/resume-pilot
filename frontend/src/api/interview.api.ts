@@ -36,7 +36,16 @@ export interface InterviewDimensionScore {
   evidence?: Array<{ questionId: string; answerExcerpt: string; rationale: string }>;
 }
 
+export interface SimulationReview {
+  version: string;
+  impressions: Array<{ questionId: string; quote: string; text: string }>;
+  plan: Array<{ questionId: string; goal: string; exercise: string }>;
+  items: Array<{ questionId: string; intent: string; outline: string;
+    checks: Array<{ resumeQuote: string; answerQuote: string }> }>;
+}
+
 export interface InterviewReportData {
+  review?: SimulationReview;
   questions?: Array<Question & { followUpFrom?: string }>;
   answers?: Answer[];
   skipped?: string[];
