@@ -235,6 +235,9 @@ export const deleteInterviewResultHandler = async (
 
     return success(res, null, '删除成功');
   } catch (err) {
+    if (err instanceof Error && ['INTERVIEW_NODE_ALREADY_RUNNING', 'INTERVIEW_STATE_CONFLICT'].includes(err.message)) {
+      return error(res.status(409), '报告正在生成或状态已变化，请刷新后重试', 409);
+    }
     console.error('删除面试结果失败');
     return error(res, '删除面试结果失败');
   }

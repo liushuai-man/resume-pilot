@@ -4,10 +4,10 @@ import { once } from 'node:events';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSessionGraph, type SessionV2 } from '../src/ai/graphs/interview-session.graph';
-import { startSimulation } from '../src/services/interview-run.service';
+import { listRuns, runDetail, startSimulation } from '../src/services/interview-run.service';
 import { publishSimulationReport } from '../src/services/interview-run-report.service';
 import type { EvaluationAgent } from '../src/ai/agents/interview/evaluation.agent';
-import { submitAnswer } from '../src/services/interview.service';
+import { deleteInterviewResult, submitAnswer } from '../src/services/interview.service';
 import { prisma } from '../src/database/prisma';
 
 if (process.env.NODE_ENV !== 'test' || !new URL(process.env.DATABASE_URL!).pathname.endsWith('_test')) {
@@ -115,4 +115,37 @@ test('PostgreSQL 场次开场去重、修订回滚、暂停、跨进程恢复与
   assert.equal(published.score, 80);
   assert.equal(await prisma.interviewResult.count({ where: { user_id: userId } }), 1);
   assert.equal((await prisma.chatSession.findUnique({ where: { id: sessionId } })).summary, null);
+  assert.equal(await deleteInterviewResult(published.id, userId), true);
+
+  const job = await prisma.jobDescription.create({ data: {
+    user_id: userId, raw_text: '测试岗位', profiles: { create: {
+      user_id: userId, version: 1, status: 'confirmed', job_title: '后端开发',
+      parser_version: 'fixture', prompt_version: 'fixture',
+    } },
+  }, include: { profiles: true } });
+  const scoped = { ...input, startKey: randomUUID(), jobProfileId: job.profiles[0].id };
+  const second = await startSimulation(userId, scoped);
+  await prisma.jobDescription.update({ where: { id: job.id }, data: { is_deleted: true } });
+  await assert.rejects(startSimulation(userId, { ...scoped, startKey: randomUUID() }), /JOB_PROFILE_NOT_CONFIRMED/);
+  const detail = await runDetail(userId, second.sessionId);
+  assert.ok('currentQuestion' in detail && detail.currentQuestion);
+  assert.equal(detail.targetPosition, '后端开发');
+  const next = await graph.submit({ ...submission, sessionId: second.sessionId,
+    submissionId: randomUUID(), questionId: detail.currentQuestion.id });
+  await graph.control({ userId, sessionId: second.sessionId, revision: next.revision, kind: 'finish' });
+  let failedId = '';
+  await assert.rejects(publishSimulationReport(userId, second.sessionId, {
+    async evaluateBatch() {
+      const pending = await prisma.interviewResult.findFirstOrThrow({ where: { session_id: second.sessionId } });
+      failedId = pending.id;
+      await assert.rejects(deleteInterviewResult(failedId, userId), /ALREADY_RUNNING/);
+      throw new Error('fixture deletion');
+    },
+  }), /fixture deletion/);
+  assert.equal(await deleteInterviewResult(failedId, randomUUID()), false);
+  assert.equal((await listRuns(userId)).length, 1);
+  assert.equal(await deleteInterviewResult(failedId, userId), true);
+  assert.deepEqual(await listRuns(userId), []);
+  await assert.rejects(runDetail(userId, second.sessionId), /NOT_FOUND/);
+  await assert.rejects(publishSimulationReport(userId, second.sessionId, evaluator), /NOT_FOUND/);
 });

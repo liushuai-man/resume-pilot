@@ -112,6 +112,7 @@ async function openRun(userId: string, startKey: string, hash: string, prepare: 
 export async function listRuns(userId: string) {
   return prisma.interviewRun.findMany({
     where: { user_id: userId, mode: { in: ['simulation', 'coaching'] }, phase: { notIn: ['completed', 'closed'] },
+      OR: [{ result_id: null }, { result: { is_deleted: false, user_id: userId } }],
       session: { user_id: userId, is_deleted: false, session_type: 'interview' } },
     select: { session_id: true, mode: true, phase: true, revision: true, updated_at: true,
       session: { select: { title: true } } },
