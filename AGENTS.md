@@ -26,8 +26,9 @@ local guides contain application-specific contracts.
   limitations. Prose-only changes need reference and diff checks, not a full build.
 - Preserve unrelated user changes. Update guidance for durable constraints, not as
   a task log. Do not read or expose credentials or commit local environment files.
-- When local commits are authorized, commit each small, coherent change promptly
-  after its relevant checks pass, before starting the next independent change.
+- Local commits are authorized by default in this project. Commit each small,
+  coherent change as soon as its relevant checks pass, before starting the next
+  independent change. Do not wait for a reminder or ask again for each commit.
   Keep related implementation, tests, and documentation together, and avoid
   batching unrelated work at the end. Push only when explicitly authorized.
 - Use `type(scope): 中文说明` for Git commit subjects, with an English type
