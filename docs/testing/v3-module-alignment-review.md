@@ -4,7 +4,7 @@
 
 ## 功能差距
 
-证据列中的前端路由统一以[路由表](../../frontend/src/router/routes.ts)为准。原型锚点可在[快照](../design/prototypes/resume-pilot-prototype-v2-refined.html)中查找。
+证据列中的前端路由统一以[路由表](../../frontend/src/router/routes.ts)为准。原型锚点可在[历史快照](https://github.com/liushuai-man/resume-pilot/blob/a22f4e83cf927c3c6e9be0ed6552b6f5938e6259/docs/design/prototypes/resume-pilot-prototype-v2-refined.html)中查找。
 
 | 编号及目标 | 状态与证据 | 验收场景 |
 | --- | --- | --- |

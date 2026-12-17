@@ -20,7 +20,7 @@
 
 2026-12-10 起，本轮方向以 [3.0 产品范围](./product/v3-product-spec.md) 和 [模块边界决策](./decisions/ADR-003-product-module-boundaries.md) 为准。当前应用侧栏依次为我的简历、Chat、模拟面试、岗位信息，与早期文档顺序有差异。Chat 集成业务能力，模拟面试独立管理场次。现状与字段见 [模块核对](./testing/v3-module-alignment-review.md)。
 
-[当前离线原型](../resume-pilot-prototype-v2-refined.html) 用于演示界面和交互。[历史评审快照](./design/prototypes/resume-pilot-prototype-v2-refined.html) 保留评审时的版本。两者使用示例数据，不能用于验证真实 AI 或登录。
+[统一离线原型](../resume-pilot-prototype-v2-refined.html) 包含[岗位信息](../resume-pilot-prototype-v2-refined.html#/jobs)、[模拟面试](../resume-pilot-prototype-v2-refined.html#/interviews)、简历与 Chat。下载根目录 HTML 即可离线体验。识别、匹配、后台任务与登录均为模拟，不能作为真实服务验收依据。[历史评审快照](https://github.com/liushuai-man/resume-pilot/blob/a22f4e83cf927c3c6e9be0ed6552b6f5938e6259/docs/design/prototypes/resume-pilot-prototype-v2-refined.html) 保留在 Git 历史中。
 
 ## 维护规则
 

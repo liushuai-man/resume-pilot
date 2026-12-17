@@ -6,7 +6,6 @@
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+CiAgPHJlY3Qgd2lkdGg9IjMyIiBoZWlnaHQ9IjMyIiByeD0iOCIgZmlsbD0iIzE3NmI1MiIvPgogIDxwYXRoIGQ9Ik05IDZoMTBsNSA1djE1SDl6IE0xOCA2djZoNiBNMTMgMTZoNyBNMTMgMjBoNSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIyIiBmaWxsPSJub25lIiBzdHJva2UtbGluZWpvaW49InJvdW5kIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPC9zdmc+Cg==">
 <title>AI 简历助手 · 交互修订版</title>
 <style>
-.history-wrap .iv-welcome{max-width:none;margin:0 0 24px;padding:20px}.history-wrap .iv-welcome h1{margin:0}.history-wrap .iv-welcome .route-actions{padding-left:0}.history-wrap .history-head h2{margin-right:auto;font-size:18px;color:rgb(var(--ink))}
 .chat-task{display:grid;gap:8px;margin:8px 0;padding:12px;border:1px solid rgb(var(--border));border-radius:10px}.chat-task label{display:grid;gap:4px}.chat-task input,.chat-task textarea,#iv-welcome select{color:rgb(var(--ink));background:rgb(var(--surface));border:1px solid rgb(var(--border-strong));border-radius:6px;padding:7px}.chat-task button{justify-self:start}.chat-task .route-actions{padding:0}#iv-jd-note{white-space:pre-wrap;max-height:130px;overflow:auto}
 .route-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;font-size:13px}.route-actions h1{font-size:20px;margin-right:auto}
 /* ============ 设计令牌（取自 frontend/src/theme/colors.css） ============ */
@@ -410,98 +409,7 @@ img{max-width:100%;display:block}
 .issue strong{font-weight:600}
 .issue span{display:block;color:rgb(var(--muted));font-size:11px;margin-top:2px}
 
-/* ============ 面试 ============ */
-.iv{height:100%;display:flex;min-height:0;background:rgb(var(--surface));overflow:hidden;position:relative}
-.iv-tools-toggle{display:none;position:absolute;right:12px;top:10px;z-index:25;background:rgb(var(--surface))}
-.iv-main{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;background:rgb(var(--surface-muted))}
-.iv-scroll{flex:1;min-height:0;overflow-y:auto;padding:32px 32px 200px}
-.iv-inner{max-width:820px;margin:0 auto}
-.iv-hint{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid rgb(var(--border));background:rgb(var(--surface));border-radius:8px;padding:10px 12px;margin-bottom:22px;font-size:12px;color:rgb(var(--muted))}
-.iv-hint .left{display:flex;align-items:center;gap:8px}
-.iv-hint .close{color:rgb(var(--subtle));padding:2px;border-radius:4px}
-.iv-q{margin-bottom:18px}
-.iv-q-head{display:flex;gap:12px}
-.iv-bot{width:32px;height:32px;border-radius:50%;background:rgb(var(--surface-muted));color:rgb(var(--ink));display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.iv-q-body{flex:1;min-width:0}
-.iv-q-label{font-size:11px;color:rgb(var(--muted));margin-bottom:4px}
-.iv-bubble{border:1px solid rgb(var(--border));border-radius:12px;background:rgb(var(--surface));padding:14px 16px;font-size:14px;line-height:1.85;color:rgb(var(--ink));box-shadow:0 1px 2px rgb(23 33 29/.04)}
-.iv-bubble ul{margin:6px 0 0 18px}
-.iv-bubble strong{font-weight:600}
-.iv-a{display:flex;justify-content:flex-end;gap:12px;margin:12px 0 18px}
-.iv-a-body{display:flex;flex-direction:column;align-items:flex-end;flex:1;min-width:0}
-.iv-a-label{font-size:11px;color:rgb(var(--muted));margin-bottom:4px}
-.iv-a-bubble{max-width:80%;background:rgb(var(--brand-soft));border:1px solid rgb(var(--border));border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.8;color:rgb(var(--ink));white-space:pre-wrap}
-.iv-me{width:32px;height:32px;border-radius:50%;background:rgb(var(--brand));color:rgb(var(--brand-contrast));display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.iv-welcome{max-width:640px;margin:40px auto 0;border:1px solid rgb(var(--border));border-radius:14px;background:rgb(var(--surface));padding:28px}
-.iv-welcome .icon{width:30px;height:30px;color:rgb(var(--ink));stroke-width:1.5}
-.iv-welcome h1{font-size:24px;font-weight:600;margin-top:16px;letter-spacing:-.01em}
-.iv-welcome p{font-size:13px;line-height:1.9;color:rgb(var(--muted));margin-top:10px}
-.iv-welcome ul{margin:14px 0 0 18px;font-size:12px;line-height:1.9;color:rgb(var(--muted))}
-.iv-composer-wrap{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:20px 24px 24px;background:linear-gradient(to top,rgb(var(--surface-muted)) 55%,rgb(var(--surface-muted)/0))}
-.iv-composer{max-width:820px;margin:0 auto;min-height:150px;display:flex;flex-direction:column;border:1px solid rgb(var(--border-strong));border-radius:16px;background:rgb(var(--surface-raised));padding:14px 16px;box-shadow:0 10px 30px rgb(var(--shadow)/.06);position:relative}
-.iv-composer:focus-within{border-color:rgb(var(--subtle))}
-.iv-composer textarea{flex:1;min-height:64px;resize:none;border:0;outline:none;background:transparent;font-size:14px;line-height:1.8;padding:2px 0}
-.iv-controls{display:flex;align-items:flex-end;gap:8px;border-top:1px solid rgb(var(--border));padding-top:8px;margin-top:8px;padding-right:44px;min-height:38px}
-.iv-controls .pick{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 8px;border-radius:7px;font-size:11px;color:rgb(var(--muted));border:1px solid rgb(var(--border));background:rgb(var(--surface));max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.iv-progress{display:flex;align-items:center;gap:8px;font-size:10px;color:rgb(var(--muted));margin-left:auto}
-.iv-progress .bar{width:90px;height:3px;border-radius:3px;background:rgb(var(--border));overflow:hidden}
-.iv-progress .bar i{display:block;height:100%;width:42%;background:rgb(var(--ink))}
-.iv-finish{display:inline-flex;align-items:center;gap:5px;color:rgb(var(--danger));font-size:11px;padding:5px 7px;border-radius:6px}
-.iv-finish:hover{background:rgb(181 71 71/.08)}
-.iv-send{position:absolute;right:14px;bottom:14px;width:36px;height:36px;border-radius:50%;background:rgb(var(--brand));color:rgb(var(--brand-contrast));display:flex;align-items:center;justify-content:center}
-.iv-send:disabled{background:rgb(var(--border-strong));cursor:not-allowed}
-.iv-tools{width:520px;flex-shrink:0;border-left:1px solid rgb(var(--border));display:flex;flex-direction:column;min-height:0;background:rgb(var(--surface))}
-.iv-tabs{height:48px;flex-shrink:0;display:flex;align-items:center;gap:3px;border-bottom:1px solid rgb(var(--border));background:rgb(var(--canvas));padding:0 8px}
-.iv-tab{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:7px;font-size:12px;color:rgb(var(--muted));white-space:nowrap}
-.iv-tab:hover{background:rgb(var(--surface)/.7)}
-.iv-tab.is-active{background:rgb(var(--surface));color:rgb(var(--ink));font-weight:500;box-shadow:0 1px 3px rgb(var(--shadow)/.08);border:1px solid rgb(var(--border))}
-.iv-collapse{margin-left:auto;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:7px;color:rgb(var(--muted))}
-.iv-collapse:hover{background:rgb(var(--surface))}
-.iv-tool-body{flex:1;min-height:0;overflow-y:auto;padding:16px;background:rgb(var(--canvas))}
-.iv-notes{width:100%;min-height:320px;border:1px solid rgb(var(--border));border-radius:8px;padding:12px;font-size:13px;line-height:1.8;background:rgb(var(--surface));resize:vertical}
-.transcript-item{border:1px solid rgb(var(--border));border-radius:8px;background:rgb(var(--surface));padding:12px;margin-bottom:10px;font-size:12px}
-.transcript-item .q{font-weight:500;line-height:1.7}
-.transcript-item .a{margin-top:6px;color:rgb(var(--muted));line-height:1.7}
-.iv-collapsed .iv-tools{display:none}
-
-/* ============ 报告 / 记录 ============ */
-.report-wrap{max-width:780px;margin:0 auto;padding:32px 20px 56px}
-.report-banner{display:flex;align-items:center;justify-content:space-between;gap:24px;border:1px solid rgb(var(--border));border-radius:14px;padding:28px;background:rgb(var(--surface))}
-.report-banner h1{display:flex;align-items:center;gap:8px;font-size:20px;font-weight:700}
-.report-banner .sub{font-size:12px;color:rgb(var(--muted));margin-top:6px}
-.ring{width:100px;height:100px;border-radius:50%;position:relative;display:flex;align-items:center;justify-content:center;background:conic-gradient(rgb(var(--brand)) calc(var(--p) * 1%),rgb(var(--border)) 0);flex-shrink:0}
-.ring::before{content:'';position:absolute;inset:9px;border-radius:50%;background:rgb(var(--surface))}
-.ring .ring-text{position:relative;text-align:center;font-size:24px;font-weight:700;line-height:1}
-.ring .ring-text small{font-size:10px;color:rgb(var(--muted));font-weight:400}
-.ring-label{text-align:center;font-size:12px;font-weight:500;margin-top:6px}
-.report-section{border:1px solid rgb(var(--border));border-radius:14px;background:rgb(var(--surface));padding:20px;margin-top:16px}
-.report-section h2{font-size:15px;font-weight:600;margin-bottom:14px}
-.dim-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.dim{border:1px solid rgb(var(--border));border-radius:10px;background:rgb(var(--surface));padding:14px}
-.dim-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
-.dim-head strong{font-weight:600}
-.dim-head span{color:rgb(var(--ink));font-weight:700;font-size:12px}
-.dim-bar{height:6px;border-radius:6px;background:rgb(var(--border));overflow:hidden;margin-top:8px}
-.dim-bar i{display:block;height:100%;background:rgb(var(--ink));border-radius:6px}
-.dim p{font-size:10px;color:rgb(var(--subtle));margin-top:6px}
-.dim details{margin-top:6px}
-.dim summary{font-size:10px;color:rgb(var(--ink));cursor:pointer;text-decoration:underline;text-underline-offset:2px}
-.dim .evidence{margin-top:6px;border:1px solid rgb(var(--border));border-radius:6px;background:rgb(var(--surface));padding:7px;font-size:10px;line-height:1.7;color:rgb(var(--muted))}
-.report-actions{display:flex;justify-content:center;gap:12px;border-top:1px solid rgb(var(--border));margin-top:28px;padding-top:24px}
-.history-wrap{max-width:900px;margin:0 auto;padding:26px 20px 48px}
-.history-head{border-bottom:1px solid rgb(var(--border));padding-bottom:16px;margin-bottom:20px;font-size:13px;color:rgb(var(--muted))}
-.history-card{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid rgb(var(--border));border-radius:12px;background:rgb(var(--surface));padding:18px 20px;margin-bottom:12px;transition:border-color .15s,box-shadow .15s}
-.history-card:hover{border-color:rgb(var(--border-strong));box-shadow:0 8px 22px rgb(var(--shadow)/.05)}
-.history-card h3{font-size:14px;font-weight:600}
-.history-card .meta{font-size:11px;color:rgb(var(--muted));margin-top:5px}
-.history-card .score{font-size:24px;font-weight:600;color:rgb(var(--ink))}
-.history-card .score small{font-size:10px;color:rgb(var(--subtle));font-weight:400}
-.history-actions{display:flex;align-items:center;gap:8px;margin-top:10px}
-.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;text-align:center;color:rgb(var(--muted))}
-.empty-state .icon{width:48px;height:48px;stroke-width:1.2;color:rgb(var(--border-strong));margin-bottom:16px}
-.empty-state strong{font-size:15px;color:rgb(var(--ink))}
-.empty-state p{font-size:12px;margin-top:6px}
-
+.module-frame{display:block;width:100%;height:100%;border:0;background:white}
 /* ============ 个人中心 / 设置 / 登录 ============ */
 .profile-layout{max-width:1440px;margin:0 auto;padding:28px}
 .profile-user{display:flex;align-items:center;gap:12px;border-bottom:1px solid rgb(var(--border));padding-bottom:20px;margin-bottom:20px}
@@ -620,19 +528,11 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   .shell.is-collapsed .user-mini{justify-content:flex-start;padding:8px 10px}
   .shell.is-collapsed .user-mini>svg{display:block}
   .mobile-bar{display:flex}
-  .iv-tools{width:420px}
   .metric-grid{grid-template-columns:1fr 1fr}
   .profile-layout{padding:20px}
   .report-banner{flex-direction:column;align-items:flex-start}
 }
 @media (max-width:767px){
-  .iv-tools{position:absolute;inset:0 0 0 auto;z-index:40;width:92%;max-width:420px;box-shadow:-12px 0 32px rgb(0 0 0/.18);transform:translateX(102%);transition:transform .2s}
-  .iv{overflow:clip}.iv-tools{display:none}.iv.show-tools .iv-tools{display:flex;transform:none}.iv-tools-toggle{display:inline-flex}
-  .iv-scroll{padding:20px 16px 230px}
-  .iv-composer-wrap{padding:12px 12px 16px}
-  .iv-controls .pick{max-width:104px}
-  .iv-progress{display:none}
-  .iv-a-bubble{max-width:92%}
   .history-wrap,.opt-wrap,.settings-wrap,.report-wrap{padding:20px 16px 40px}
   .history-card{flex-wrap:wrap}
   .metric-grid{grid-template-columns:1fr}
@@ -689,92 +589,6 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   .wb-empty h1{font-size:clamp(24px,3cqi,40px)}
   .suggestion-row{justify-content:center}
   .wb-composer-wrap,.msg-list{max-width:clamp(760px,54cqi,1000px)}
-.jobs-desk{overflow:auto;flex:1;container-type:inline-size;background:rgb(var(--surface));--rule:1px solid rgb(var(--border))}
-.jobs-sheet{max-width:1410px;margin:auto;padding:32px clamp(20px,4cqi,60px) 90px;overflow-wrap:anywhere}
-.jobs-sheet .icon,.jobs-modal .icon{width:16px;height:16px;flex-shrink:0}
-.jobs-head,.jobs-bar,.jobs-flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.jobs-head h1{font-size:23px;letter-spacing:-.04em;font-weight:650}
-.jobs-head small,.jobs-meta{font-size:12px;color:rgb(var(--muted))}
-.jobs-search{margin-left:auto;display:flex;align-items:center;gap:8px;padding:0 12px;border-radius:9px;background:rgb(var(--canvas));height:36px;color:rgb(var(--muted))}
-.jobs-search input{width:156px;border:none;outline:none;background:transparent!important;color:rgb(var(--ink))}
-.jobs-search:focus-within{box-shadow:0 0 0 1px rgb(var(--brand))}
-.jobs-strip{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 24px)/3);gap:12px;overflow-x:auto;scroll-snap-type:x proximity;margin:22px 0 24px;padding-bottom:6px}
-.jobs-choice{display:flex;align-items:center;gap:13px;padding:17px 16px;text-align:left;border:var(--rule);border-radius:12px;scroll-snap-align:start}
-.jobs-choice:hover,.jobs-item:hover,.jobs-score:hover{background:rgb(var(--canvas))}
-.jobs-choice[aria-pressed=true],.jobs-score[aria-pressed=true]{border-color:rgb(var(--brand));background:rgb(var(--brand-soft)/.55);box-shadow:inset 0 0 0 .5px rgb(var(--brand))}
-.jobs-mark{display:grid;place-items:center;color:#fff;border-radius:11px;background:var(--crud);width:40px;height:40px;flex:none}
-.jobs-mark svg{width:26px;height:26px}
-.jobs-choice strong,.jobs-choice small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.jobs-choice strong{font-size:15px;font-weight:600}
-.jobs-choice small{margin-top:4px;color:rgb(var(--muted));font-size:12px}
-.jobs-choice em{font-style:normal;font-size:11px;color:rgb(var(--brand));white-space:nowrap}
-.jobs-choice em.pending{color:rgb(var(--warning))}
-.jobs-bar{border-bottom:var(--rule);margin-bottom:24px;gap:22px}
-.jobs-tab{font-size:14px;font-weight:550;display:flex;gap:7px;align-items:center;padding:14px 0;border-bottom:2px solid transparent;color:rgb(var(--muted))}
-.jobs-tab[aria-pressed=true]{border-color:rgb(var(--brand));color:rgb(var(--brand))}
-.jobs-actions{margin-left:auto;display:flex;gap:8px;align-items:center;padding-bottom:8px}
-.jobs-split{display:grid;grid-template-columns:minmax(0,1.34fr) minmax(0,1fr);gap:clamp(22px,4cqi,54px);align-items:start}
-.jobs-sheet h2,.jobs-modal h2{font-size:19px;font-weight:620}
-.jobs-sheet h3{font-size:14px;font-weight:600}
-.jobs-detail{min-width:0}
-.jobs-facts{color:rgb(var(--muted));font-size:13px;margin:6px 0 16px}
-.jobs-group{margin:22px 0}
-.jobs-group h3{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.jobs-group h3:before{content:"";height:13px;width:3px;border-radius:3px;background:rgb(var(--brand))}
-.jobs-item{width:100%;display:flex;gap:13px;align-items:flex-start;text-align:left;border-radius:9px;padding:12px 14px}
-.jobs-item strong,.jobs-item span{display:block}
-.jobs-item strong{font-size:14px;font-weight:550}
-.jobs-item span span{font-size:13px;line-height:1.75;margin-top:3px;color:rgb(var(--muted))}
-.jobs-item b,.jobs-source b{font-size:11px;font-weight:550;font-variant-numeric:tabular-nums;color:rgb(var(--subtle));padding-top:3px}
-.jobs-item[aria-pressed=true]{background:rgb(var(--brand-soft))}
-.jobs-item[aria-pressed=true] :is(b,strong){color:rgb(var(--brand))}
-.jobs-source{background:rgb(var(--canvas));border-radius:14px;padding:22px 24px;position:sticky;top:16px;min-width:0}
-.jobs-split .jobs-source{max-height:calc(100dvh - 96px);overflow:auto}
-.jobs-source header{border-bottom:var(--rule);padding-bottom:15px;margin-bottom:16px}
-.jobs-source h3{margin:20px 0 8px;font-size:13px}
-.jobs-source p{display:flex;gap:12px;line-height:1.95;font-size:13px;padding:6px 0;color:rgb(var(--muted))}
-.jobs-source mark{background:rgb(var(--brand)/.14);color:rgb(var(--brand));border-bottom:1px solid currentColor}
-.jobs-source .jobs-meta{display:block;margin-top:6px}
-.jobs-empty{padding:48px 8px;text-align:center;color:rgb(var(--muted));line-height:2}
-.jobs-empty h2{color:rgb(var(--ink));margin-bottom:6px}
-.jobs-empty .btn{margin-top:16px}
-.jobs-scores{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:24px 0}
-.jobs-score{text-align:left;padding:18px;border:var(--rule);border-radius:12px;font-size:13px}
-.jobs-score strong{display:block;font-size:28px;line-height:1.5;font-weight:600}
-.jobs-score i{display:block;height:5px;background:rgb(var(--border));border-radius:5px;overflow:hidden}
-.jobs-score i:before{display:block;content:"";width:var(--score);height:100%;background:rgb(var(--brand))}
-.jobs-modal{margin:auto;width:min(570px,94vw);max-height:88dvh;border:var(--rule);border-radius:16px;background:rgb(var(--surface));color:rgb(var(--ink));padding:24px}
-.jobs-modal::backdrop{background:#10221d55;backdrop-filter:blur(3px)}
-.jobs-modal label{display:grid;gap:5px;font-size:13px;margin-top:16px}
-.jobs-modal textarea{width:100%;resize:vertical}
-.jobs-modal footer{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}
-.jobs-rule{display:grid;grid-template-columns:104px 1fr 32px;gap:6px;margin:12px 0}
-.jobs-rule textarea{grid-column:1/-1}
-.jobs-modal .input,.jobs-modal .select,.jobs-modal .textarea{min-width:0;width:100%;font-size:13px}
-.jobs-rule .textarea{min-height:62px}
-.jobs-modal .jobs-meta{margin:12px 0}
-.jobs-inline{display:none}
-@container(max-width:1040px){
- .jobs-choice{padding:14px 10px;gap:9px}.jobs-mark{width:33px;height:33px}.jobs-choice em{font-size:10px}
- .jobs-split{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
-}
-@container(max-width:860px){
- .jobs-strip{grid-auto-columns:clamp(230px,44%,320px)}
- .jobs-split{grid-template-columns:minmax(0,1fr)}
- .jobs-split .jobs-source:has(header){display:none}
- .jobs-inline{display:block;font-size:12px;line-height:1.8;color:rgb(var(--brand));margin:8px 0 0;border-left:2px solid currentColor;padding-left:10px}
- .jobs-bar{gap:16px}
-}
-@container(max-width:640px){
- .jobs-sheet{padding:18px 16px 80px}.jobs-head{gap:8px}.jobs-head h1{font-size:20px}.jobs-head .btn{margin-left:auto}
- .jobs-search{order:3;width:100%}.jobs-search input{width:100%}
- .jobs-strip{margin:14px 0 8px;grid-auto-columns:85%}
- .jobs-actions{order:2;width:100%;padding:0;margin:0}.jobs-bar{border:0;gap:10px 20px;margin-bottom:20px}
- .jobs-tab{font-size:13px;padding:10px 0}.jobs-tab .icon{display:none}
- .jobs-scores{gap:6px}.jobs-score{padding:10px;font-size:12px}.jobs-score strong{font-size:22px}
- .jobs-sheet .btn{font-size:12px;padding:0 10px}.jobs-sheet h2{font-size:17px}
- .jobs-modal{padding:16px}.jobs-source{padding:16px}
-}
 </style>
 </head>
 <body>
@@ -1370,175 +1184,8 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
         </div>
       </section>
 
-      <!-- ============ 岗位信息 ============ -->
-      <section class="view view-jobs" data-view="jobs">
-        <div class="jobs-desk">
-          <main class="jobs-sheet">
-            <header class="jobs-head">
-              <h1>岗位信息</h1><button id="jobs-count" class="jobs-flex jobs-meta" aria-haspopup="dialog"></button>
-              <label class="jobs-search"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="jobs-filter" aria-label="搜索岗位或公司" placeholder="搜索岗位或公司"></label>
-              <button class="btn btn-brand" id="jobs-add"><svg class="icon"><use href="#i-plus"/></svg>添加岗位</button>
-            </header>
-            <nav class="jobs-strip" aria-label="目标岗位"></nav>
-            <div id="jobs-content"></div>
-          </main>
-          <dialog class="jobs-modal" aria-labelledby="jobs-dialog-title"><form id="jobs-form"></form></dialog>
-        </div>
-      </section>
-
-      <!-- ============ 面试 ============ -->
-      <section class="view view-interview" data-view="interview">
-        <div class="iv" id="iv">
-          <main class="iv-main">
-            <button class="tool-btn iv-tools-toggle" type="button" id="iv-show-tools"><svg class="icon" style="width:14px;height:14px"><use href="#i-panel-right-close"/></svg>简历与笔记</button>
-            <div class="iv-scroll" id="iv-scroll">
-              <div class="iv-inner">
-                <div class="iv-hint" id="iv-hint" hidden>
-                  <span class="left"><svg class="icon" style="width:14px;height:14px"><use href="#i-bot"/></svg><span id="iv-hint-text">AI 面试官已就位，正在生成问题...</span></span>
-                  <button class="close" type="button" aria-label="关闭提示" id="iv-hint-close"><svg class="icon" style="width:14px;height:14px"><use href="#i-x"/></svg></button>
-                </div>
-
-                <div id="iv-questions" hidden>
-                  <div class="iv-q" data-q="1">
-                    <div class="iv-q-head">
-                      <span class="iv-bot"><svg class="icon"><use href="#i-bot"/></svg></span>
-                      <div class="iv-q-body">
-                        <p class="iv-q-label">AI 面试官 · 工作经历</p>
-                        <div class="iv-bubble">你在 ABC 科技负责核心产品前端架构，简历里提到首屏性能优化使加载时间下降 <strong>38%</strong>。请说明你如何定位瓶颈、做了哪些取舍，以及最后如何验证效果。</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="iv-thread" id="iv-thread"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="iv-composer-wrap">
-              <div class="iv-composer">
-                <textarea id="iv-answer" placeholder="开始练习后输入回答" aria-label="面试回答" rows="3" disabled></textarea>
-                <div class="iv-controls">
-                  <div class="iv-progress" id="iv-progress" hidden><span>进度</span><span id="iv-progress-text" aria-live="polite">0 / 3 已答</span><span class="bar"><i id="iv-progress-bar"></i></span></div>
-                  <button class="iv-finish" type="button" id="iv-finish" hidden><svg class="icon" style="width:13px;height:13px"><use href="#i-square"/></svg>结束</button>
-                  <div class="grow"></div>
-                </div>
-                <button class="iv-send" type="button" id="iv-send" disabled aria-label="发送回答"><svg class="icon" style="width:15px;height:15px"><use href="#i-play"/></svg></button>
-              </div>
-            </div>
-          </main>
-
-          <aside class="iv-tools" aria-label="面试工具">
-            <div class="iv-tabs">
-              <button class="iv-tab is-active" type="button" data-iv-panel="resume"><svg class="icon" style="width:14px;height:14px"><use href="#i-file-text"/></svg>简历</button>
-              <button class="iv-tab" type="button" data-iv-panel="job"><svg class="icon" style="width:14px;height:14px"><use href="#i-briefcase"/></svg>岗位</button>
-              <button class="iv-tab" type="button" data-iv-panel="transcript"><svg class="icon" style="width:14px;height:14px"><use href="#i-list-checks"/></svg>记录</button>
-              <button class="iv-tab" type="button" data-iv-panel="notes"><svg class="icon" style="width:14px;height:14px"><use href="#i-notebook"/></svg>笔记</button>
-              <button class="iv-collapse" type="button" aria-label="收起侧边栏" id="iv-collapse"><svg class="icon"><use href="#i-panel-right-close"/></svg></button>
-            </div>
-            <div class="iv-tool-body">
-              <div data-iv-content="resume"><div id="iv-paper-slot"></div></div>
-              <div data-iv-content="job" hidden>
-                <pre class="jc-pre" id="iv-job-material" style="white-space:pre-wrap"></pre><button class="tool-btn" data-go="jobs" id="iv-sample-job" hidden>查看完整岗位画像</button>
-              </div>
-              <div data-iv-content="transcript" hidden>
-                <div class="transcript-item"><p class="q">Q1 · 请说明你如何定位性能瓶颈、做了哪些取舍，以及如何验证效果。</p><p class="a">待回答</p></div>
-                <div class="transcript-item"><p class="q">Q2 · 你如何推动多个业务团队复用组件与测试规范？</p><p class="a">待回答</p></div>
-                <div class="transcript-item"><p class="q">Q3 · 如果目标岗位更偏 AI 产品，你会如何补齐经验？</p><p class="a">待回答</p></div>
-              </div>
-              <div data-iv-content="notes" hidden>
-                <p style="font-size:11px;color:rgb(var(--muted));line-height:1.8;margin-bottom:8px">面试笔记仅保存在本场工作区，不进入正式简历。</p>
-                <textarea class="iv-notes" placeholder="记录回答思路、待补充的证据…">性能优化：先做指标拆解，再定位首屏关键路径；取舍是延后非关键模块。
-跨团队：先用试点团队验证，再沉淀文档与模板。</textarea>
-              </div>
-            </div>
-          </aside>
-        </div>
-      </section>
-
-      <!-- ============ 面试报告 ============ -->
-      <section class="view view-report" data-view="report">
-        <div class="page-scroll">
-          <main class="report-wrap">
-            <div class="report-banner">
-              <div><h1><svg class="icon" style="width:22px;height:22px;color:rgb(var(--ink))"><use href="#i-trophy"/></svg>面试报告</h1><p class="sub">高级产品经理 · 2026-11-02 20:16</p><p class="sub" style="margin-top:10px;max-width:420px">本场共 5 道题，覆盖工作经历、项目经历与岗位匹配。评价仅基于本场回答，不推断未覆盖的能力。</p></div>
-              <div><div class="ring" style="--p:78"><span class="ring-text">78<small> /100</small></span></div><p class="ring-label">良好</p></div>
-            </div>
-
-            <section class="report-section">
-              <h2>能力维度</h2>
-              <div class="dim-grid">
-                <div class="dim">
-                  <div class="dim-head"><strong>技术深度</strong><span>82 分</span></div>
-                  <div class="dim-bar"><i style="width:82%"></i></div>
-                  <p>2 道题提供评价证据</p>
-                  <details><summary>查看评分依据</summary><div class="evidence"><strong style="font-weight:600">能拆解性能指标并说明关键路径。</strong><br>回答摘录：“先按加载阶段拆分指标，再定位阻塞首屏的依赖。”</div></details>
-                </div>
-                <div class="dim">
-                  <div class="dim-head"><strong>项目阐述</strong><span>75 分</span></div>
-                  <div class="dim-bar"><i style="width:75%"></i></div>
-                  <p>2 道题提供评价证据</p>
-                  <details><summary>查看评分依据</summary><div class="evidence"><strong style="font-weight:600">背景与行动清楚，结果量化略少。</strong><br>回答摘录：“组件规范先在两个团队试点，再推广到六个团队。”</div></details>
-                </div>
-                <div class="dim">
-                  <div class="dim-head"><strong>表达沟通</strong><span>80 分</span></div>
-                  <div class="dim-bar"><i style="width:80%"></i></div>
-                  <p>3 道题提供评价证据</p>
-                  <details><summary>查看评分依据</summary><div class="evidence"><strong style="font-weight:600">结构清晰，先结论后展开。</strong><br>回答摘录：“我的做法分三步：定位、取舍、验证。”</div></details>
-                </div>
-                <div class="dim">
-                  <div class="dim-head"><strong>问题解决</strong><span>74 分</span></div>
-                  <div class="dim-bar"><i style="width:74%"></i></div>
-                  <p>1 道题提供评价证据</p>
-                  <details><summary>查看评分依据</summary><div class="evidence"><strong style="font-weight:600">能说明取舍，但对失败复盘较少。</strong><br>回答摘录：“如果指标没有改善，会回退并重新拆解原因。”</div></details>
-                </div>
-              </div>
-            </section>
-
-            <section class="report-section">
-              <h2>整体评价</h2>
-              <p style="font-size:13px;line-height:1.9;color:rgb(var(--muted))">候选人对前端架构与性能优化有扎实经验，能清晰说明技术取舍。项目阐述中结果与影响可以更具体；面对 AI 产品岗位时，建议补充与算法、数据团队协作的证据。</p>
-              <div style="margin-top:14px;display:grid;gap:8px">
-                <div class="issue"><span class="dot" style="background:rgb(var(--ok))"></span><div><strong>优势</strong><span>性能优化有完整方法论，能说明验证方式。</span></div></div>
-                <div class="issue"><span class="dot"></span><div><strong>可改进</strong><span>项目结果缺少业务指标，建议补充可核实的数字。</span></div></div>
-                <div class="issue"><span class="dot" style="background:rgb(var(--danger))"></span><div><strong>风险</strong><span>目标岗位要求的 AI 产品经验证据不足，未覆盖的维度不生成推断。</span></div></div>
-              </div>
-            </section>
-
-            <p id="practice-result" role="status">下方评分为固定报告示例。</p>
-            <div class="report-actions"><button class="btn btn-sm" type="button" id="report-back-job" hidden>返回岗位</button><button class="btn" type="button" data-go="interview">重新面试</button><button class="btn btn-brand" type="button" data-go="home">返回我的简历</button></div>
-          </main>
-        </div>
-      </section>
-
-      <!-- ============ 面试记录 ============ -->
-      <section class="view view-history" data-view="history">
-        <div class="page-scroll">
-          <div class="history-wrap">
-            <div class="iv-welcome" id="iv-welcome">
-                  <h1>准备模拟面试</h1>
-                  <p id="iv-context"></p><div class="route-actions"><label>简历 <select id="iv-resume"></select></label><label>岗位 / JD <select id="iv-job"></select></label></div><p id="iv-jd-note"></p>
-                  <button class="btn btn-sm" type="button" id="iv-back-job" hidden>返回岗位</button>
-                  <p>本场共 3 题。答完可查看练习进度和报告示例。</p>
-                  <button class="btn btn-brand" type="button" id="iv-start" style="margin-top:20px"><svg class="icon"><use href="#i-play"/></svg>开始面试</button>
-                </div>
-            <div class="history-head route-actions"><h2>面试记录</h2><button class="btn btn-sm" id="iv-resume-practice" type="button" hidden>继续当前练习</button></div>
-            <div id="practice-records"></div>
-            <p class="route-actions">以下为历史状态示例。本页新练习的记录保留到刷新前。</p>
-            <article class="history-card">
-              <div><h3>高级产品经理 · 模拟面试</h3><p class="meta">2026-11-02 20:16 · 5 道题 · 四维评价已完成</p><div class="row gap-8" style="margin-top:8px"><span class="badge badge-success">已完成</span><span class="badge badge-muted">职业画像 V2</span></div></div>
-              <div class="row gap-16"><div style="text-align:right"><p class="score">78<small> /100</small></p><p class="meta">良好</p></div><div class="history-actions" style="margin:0"><button class="btn btn-sm" type="button" data-go="report">查看报告</button><button class="section-eye" type="button" data-toast="已删除这条面试记录（原型演示）" aria-label="删除记录"><svg class="icon" style="width:15px;height:15px"><use href="#i-trash"/></svg></button></div></div>
-            </article>
-            <article class="history-card">
-              <div><h3>AI 产品经理 · 练习场</h3><p class="meta">2026-10-28 10:42 · 6 道题 · 正在生成报告</p><div class="row gap-8" style="margin-top:8px"><span class="badge badge-warn">生成中</span><span class="badge badge-muted">当前步骤：生成面试报告</span></div></div>
-              <div class="row gap-16"><p class="meta">完整问答已保存</p><div class="history-actions" style="margin:0"><button class="btn btn-sm" type="button" data-toast="正在刷新状态…">刷新状态</button></div></div>
-            </article>
-            <article class="history-card">
-              <div><h3>前端工程师 · 校招练习</h3><p class="meta">2026-10-16 16:08 · 4 道题 · 报告生成失败</p><div class="row gap-8" style="margin-top:8px"><span class="badge badge-danger">失败</span><span class="badge badge-muted">评价回答未完成</span></div></div>
-              <div class="history-actions" style="margin:0"><button class="btn btn-sm" type="button" data-toast="正在重新执行评价…">重试</button><button class="section-eye" type="button" data-toast="已删除这条面试记录（原型演示）" aria-label="删除记录"><svg class="icon" style="width:15px;height:15px"><use href="#i-trash"/></svg></button></div>
-            </article>
-          </div>
-        </div>
-      </section>
-
+      <section class="view" data-view="jobs"><iframe title="岗位信息" class="module-frame" id="jobs-frame"></iframe></section>
+      <section class="view" data-view="history"><iframe title="模拟面试" class="module-frame" id="interview-frame"></iframe></section>
       <!-- ============ 个人中心 ============ -->
       <section class="view view-profile" data-view="profile">
         <div class="page-scroll">
@@ -1686,7 +1333,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     <button type="button" data-go="interview">模拟面试<span>06</span></button>
     <button type="button" data-go="report">面试报告<span>07</span></button>
     <p class="group">数据与设置</p>
-    <button type="button" data-go="history">面试记录</button>
+    <button type="button" data-go="history" data-records>面试记录</button>
     <button type="button" data-go="profile">个人中心</button>
     <button type="button" data-go="settings">设置</button>
     <button type="button" data-go="optimizations">优化历史</button>
@@ -1694,6 +1341,490 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<!-- 两个模块使用独立的样式作用域，路由与材料由外层统一管理。 -->
+<template id="jobs-source">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>岗位信息 · Resume Pilot</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;--g:#176b52;--soft:#e5f2ec;--line:#e5e7e4;--muted:#68716e;color:#202623;font:14px/1.65 "Microsoft YaHei UI",sans-serif}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:white;max-width:100%}
+button,select{cursor:pointer}
+button{font-weight:550;background:none;border-color:transparent}
+button:hover,.active{color:var(--g);background:var(--soft)}
+:focus-visible{outline:3px solid #70bca5;outline-offset:2px}
+.primary{background:var(--g);color:white;padding-inline:17px}
+.primary:hover{background:#104e3d;color:white}
+svg{width:18px;height:18px;vertical-align:-4px;margin-right:7px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#page{max-width:1350px;margin:auto;padding:42px clamp(24px,4vw,72px)}
+h1,h2,h3,p{margin:0}
+h1{font-size:26px}
+h2{font-size:19px}
+h3{font-size:16px}
+small{font-size:13px;color:var(--muted)}
+.row,.tabs,.tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row{justify-content:space-between}
+.tabs{border-bottom:1px solid var(--line);margin:24px 0;gap:24px}
+.tabs button{padding:10px 1px;border-radius:0;border-bottom:2px solid transparent;color:var(--muted)}
+.tabs .active{color:var(--g);border-bottom-color:currentColor;background:none}
+.tabs small{font:13px Consolas;margin-left:6px;color:inherit}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:18px}
+article,.panel{border:1px solid var(--line);border-radius:15px;padding:21px;min-width:0;overflow-wrap:anywhere}
+article{display:flex;flex-direction:column;cursor:pointer;transition:.18s}
+article:hover{border-color:#86b4a4;box-shadow:0 6px 18px #176b5210;transform:translateY(-2px)}
+.identity{display:flex;align-items:center;gap:12px}
+.identity div{flex:1;min-width:0}
+.identity h3{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.logo{display:grid;place-items:center;border-radius:12px;width:42px;height:42px;font:bold 24px Georgia;background:var(--soft);color:var(--g)}
+article p{margin:20px 0 12px;color:#535e59;font-size:13px}
+.tags{gap:6px;margin-bottom:22px}
+.tags span{background:#f4f6f5;color:#505956;font:12px/24px "Segoe UI","Microsoft YaHei UI",sans-serif;padding:0 8px;border-radius:6px}
+article footer{margin-top:auto;border-top:1px solid var(--line);padding-top:16px;min-height:64px}
+.action{color:var(--g);padding:5px 0}
+.status{font-size:13px;color:var(--g)}
+.warn{color:#995616}
+.score{font:bold 22px/1.2 Consolas;color:var(--g);margin-right:6px}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:22px;align-items:start}
+.stack>*+*{margin-top:18px}
+.block{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2}
+aside select,aside button,label input,textarea{width:100%}
+label{display:block;font-size:13px}
+label input,textarea{display:block;margin-top:5px;font-size:14px}
+textarea{min-height:170px;resize:vertical}
+.summary{padding:22px;border-radius:12px;background:var(--soft);color:var(--g)}
+.summary strong{font:bold 38px Consolas}
+details{padding:15px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:bold}
+details p{padding:10px 0;color:var(--muted)}
+dialog{margin:auto;width:min(540px,94vw);max-width:none;max-height:90dvh;padding:24px;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 72px #142f242b;color:inherit}
+dialog::backdrop{background:#11271f52}
+.drop{display:block;width:100%;text-align:center;border:1px dashed #8ab6a5;background:#f6fbf8;border-radius:12px;padding:56px 8px;cursor:pointer}
+.drop svg{display:block;width:32px;height:32px;color:var(--g);margin:0 auto 14px}
+img{width:60px;height:82px;object-fit:cover;object-position:top}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#203f35;color:white;border-radius:12px;padding:10px 20px}
+#toast:empty{display:none}
+@media(max-width:950px){
+.split{grid-template-columns:1fr}#page{padding:24px 16px}.tabs{gap:14px;margin:16px 0}
+}
+@media(max-width:540px){.tools{width:100%}.tools input{flex:1;min-width:0}.tabs{font-size:13px;gap:12px}.tabs small{margin-left:3px}dialog{padding:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<main><div id="page"></div></main>
+<dialog id="modal" aria-labelledby="heading"></dialog>
+<div id="toast" role="status"></div>
+<script>
+const $=id=>document.getElementById(id)
+const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const paths=[
+'M5 3h10l4 4v14H5zM9 11h6m-6 5h6',
+'M4 4h16v13H9l-5 4zM8 9h8m-8 4h4',
+'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0m-7 7v3',
+'M3 7h18v13H3zM9 7V4h6v3M3 12q9 4 18 0m-9 1v3',
+'M3 10 21 3l-7 18-3-8-8-3Zm8 3L21 3',
+'M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6',
+'M5 12h14M12 5v14']
+const icon=k=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[k]}"/></svg>`
+const btn=(label,action,cls='')=>`<button type="button" class="${cls}" onclick="${action}">${label}</button>`
+const resumes=['我的求职简历','校招 · 前端开发','产品经理 · 求职简历']
+const sample={title:'前端开发工程师',company:'青禾科技',meta:'杭州 · 3–5 年 · 本科',jd:'负责数据看板与组件库建设。\n熟悉 React 和 TypeScript。\n具备前端性能优化经验。'}
+function seed(){
+ return [
+ ['高级前端工程师','字节跳动','北京 · 3–5 年 · 本科','React TypeScript 性能优化',86,'#e3f2ff','#187dcc','B'],
+ ['Web 开发工程师','腾讯','深圳 · 1–3 年 · 本科','Vue Node.js Webpack',0,'#edf1ff','#365ac7','T'],
+ ['全栈开发工程师','美团','上海 · 3–5 年 · 本科','Java React MySQL',1,'#fff3bd','#805413','M'],
+ ['前端架构师','阿里巴巴','杭州 · 5–10 年 · 本科','微前端 工程化 TypeScript',75,'#fff0df','#cc5d15','A'],
+ ['可视化开发工程师','小红书','上海 · 3–5 年 · 本科','Canvas WebGL D3.js',0,'#ffe9ec','#cb3552','R'],
+ ['跨端开发工程师','网易','广州 · 3–5 年 · 本科','Flutter Dart Android',-1,'#eeeafe','#6c50a8','N']
+ ].map(([title,company,meta,tags,n,bg,fg,mark],id)=>{
+ const skills=tags.split(' ')
+ const jd=`负责${company}核心产品开发与维护。\n熟练使用 ${skills[0]} 构建业务模块。\n有 ${skills[1]} 项目经验。\n能独立推动${skills[2]}相关的技术实践。`
+ return {title,company,meta,skills,jd,profile:jd,id,bg,fg,mark,r:0,confirmed:n>0,failed:n<0,reports:n>1?{0:{score:n,rev:n===75?1:2}}:{}}
+ })
+}
+const key='rp-unified-jobs-v1'
+let s
+try{s=JSON.parse(sessionStorage.getItem(key))}catch{}
+s??={jobs:seed(),rev:[2,1,1],id:null,tab:0,filter:0,q:'',sort:0,y:0}
+const current=()=>s.jobs.find(j=>j.id===s.id)
+const save=()=>{try{sessionStorage.setItem(key,JSON.stringify(s))}catch{notify('浏览器未允许保存会话')}}
+let timer
+function notify(msg){$('toast').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',3000)}
+const states=['全部','待确认','待匹配','已匹配','需更新','生成中','匹配中','生成失败']
+function status(j){
+ if(j.task)return j.task.r==null?5:6
+ if(j.failed)return 7
+ if(!j.confirmed)return 1
+ const rep=j.reports[j.r]
+ return !rep?2:rep.rev===s.rev[j.r]?3:4
+}
+function tabs(labels,active,fn){
+ return '<div class="tabs">'+labels.map((x,i)=>btn(x,fn+'('+i+')',active===i?'active':'')).join('')+'</div>'
+}
+function go(id=null,tab=0){
+ if(s.id==null&&!s.away)s.y=scrollY
+ s.id=id;s.tab=tab;s.away=null;draw();scrollTo(0,id==null?s.y:0)
+}
+function moduleView(i){
+ const j=current()
+ parent.openMaterial(i===2?'history':'workbench',j.id,j.r)
+}
+function draw(){
+ save()
+ const j=current()
+ $('page').innerHTML=j?detail(j):overview()
+ if(parent.jobLocation)parent.jobLocation(j?.id)
+}
+function login(){Object.assign(s,{id:null,away:null,q:'',filter:0,y:0});draw();scrollTo(0,0)}
+function overview(){
+ return `<div class="row"><div><h1>岗位信息</h1><small>离线演示 · 识别、画像与匹配均使用示例数据</small></div>${btn(icon(6)+'新增岗位','openImport()','primary')}</div>
+ <div class="row" style="margin-top:26px"><div class="row tools"><input type="search" aria-label="搜索岗位或公司" placeholder="搜索岗位或公司" value="${esc(s.q)}" oninput="s.q=this.value;refreshList()">
+ <select aria-label="排序" onchange="s.sort=this.selectedIndex;refreshList()"><option>最近更新</option><option ${s.sort?'selected':''}>匹配分从高到低</option></select></div>
+ <small>Ctrl + V 粘贴截图或 JD</small></div>
+ <div id="list">${list()}</div>`
+}
+function refreshList(){save();$('list').innerHTML=list()}
+function filterBy(i){s.filter=i;refreshList()}
+function list(){
+ const jobs=s.jobs.filter(j=>(j.title+j.company).toLowerCase().includes(s.q.trim().toLowerCase()))
+ if(s.sort)jobs.sort((a,b)=>(b.reports[b.r]?.score||0)-(a.reports[a.r]?.score||0))
+ const rows=jobs.filter(j=>!s.filter||status(j)===s.filter)
+ return (s.draft?btn(s.draft.end?'正在识别截图…':'导入草稿已就绪 · 继续编辑 →','resumeDraft()','active'):'')+
+ tabs(states.slice(0,5).map((x,i)=>x+'<small>'+jobs.filter(j=>!i||status(j)===i).length+'</small>'),s.filter,'filterBy')+
+ (rows.length?'<div class="grid">'+rows.map(card).join('')+'</div>':'<p>暂无符合条件的岗位。</p>'+btn('查看全部','login()'))
+}
+function identity(j){
+ return `<span class="logo" style="background:${j.bg||'var(--soft)'};color:${j.fg||'var(--g)'}">${esc(j.mark||j.company[0]||'岗')}</span><div><h3>${esc(j.title)}</h3><small>${esc(j.company||'公司待补充')}</small></div>`
+}
+const chips=j=>'<div class="tags">'+j.skills.map(x=>'<span>'+esc(x)+'</span>').join('')+'</div>'
+function card(j){
+ const st=status(j),rep=j.reports[j.r]
+ const call=['','确认画像','匹配简历','查看报告','重新匹配','查看进度','查看进度','重试'][st]
+ return `<article onclick="go(${j.id})"><div class="identity">${identity(j)}
+ ${btn('•••',`event.stopPropagation();edit(${j.id})`)}</div>
+ <p>${esc(j.meta||'地点与经验待补充')}</p>${chips(j)}
+ <footer class="row"><div class="status ${[1,4,7].includes(st)?'warn':''}">
+ ${[3,4].includes(st)?`<span class="score">${rep.score}</span>${st===4?'分 · 需更新':'分'}<br><small>${resumes[j.r]} V${rep.rev}</small>`:states[st]}
+ </div>${btn(call+' →',`event.stopPropagation();${st===7?'start('+j.id+')':'go('+j.id+','+([2,3,4,6].includes(st)?1:0)+')'}`,'action')}</footer></article>`
+}
+function switchTab(i){s.tab=i;draw()}
+function detail(j){
+ const st=status(j),rep=j.reports[j.r]
+ const body=[
+ `<div class="row"><h2>岗位要求</h2>${!j.task?btn('编辑画像','profileEdit()','action'):''}</div>${chips(j)}<div id="requirements" class="stack"><p class="block">${esc(j.profile)}</p></div>`,
+ rep?report(j,rep):'<h2>简历匹配</h2><p>这份简历暂无报告。确认岗位要求后，开始匹配。</p>',
+ '<h2>面试准备</h2><p>准备一个项目案例，说明你的职责、遇到的技术难点和可验证的成果。</p>'+ (j.confirmed?btn('准备岗位面试 →','moduleView(2)','primary'):'请先确认画像并开始匹配。'),
+ '<h2>JD 原文</h2><p class="block">'+esc(j.jd)+'</p>'
+ ]
+ return `<div class="row">${btn('← 岗位总览','go()','action')}${btn('管理岗位','edit(s.id)')}</div>
+ <h1 style="margin-top:22px;overflow-wrap:anywhere">${esc(j.title)}</h1><small>${esc([j.company,j.meta].filter(Boolean).join(' · '))}</small>
+ ${tabs(['岗位画像','简历匹配','面试准备','JD 原文'],s.tab,'switchTab')}
+ <div class="split"><section class="panel stack">${[5,7].includes(st)&&s.tab!==3?states[st]+' · 岗位原文已保存':body[s.tab]}</section>
+ <aside class="panel stack"><h3>求职准备</h3><label>当前简历<select onchange="current().r=this.selectedIndex;draw()" ${j.task?'disabled':''}>${resumes.map((r,i)=>`<option ${i===j.r?'selected':''}>${r} V${s.rev[i]}</option>`).join('')}</select></label>
+ <p class="${st===4?'warn':'status'}">${st===4?'简历已更新，建议重新匹配':states[st]}</p>
+ ${j.task?'任务进行中，可离开此页。':st===7?btn('重试生成','start(s.id)','primary'):btn(!j.confirmed?'确认画像并开始匹配':rep?'重新匹配':'开始匹配','start(s.id,true)','primary')}
+ ${rep?btn('去 Chat 优化','moduleView(1)','active'):''}</aside></div>`
+}
+function report(j,rep){
+ return `<h2>匹配报告</h2><div class="summary"><strong>${rep.score}</strong> 分 · ${resumes[j.r]} V${rep.rev}<p>${rep.rev!==s.rev[j.r]?'旧版简历结果，仅供参考':'示例评估 · 请补充项目成果证据'}</p></div>
+ <h3>要求与简历证据</h3>${j.profile.split(/\n|。/).filter(x=>x.trim()).slice(-3).map((line,i)=>`<details ${i===0?'open':''}><summary>${['满足','部分满足','缺少证据'][i]} · ${esc(line)}</summary><p>${['项目经历中写明了技术选型和落地范围。','列出了相关技能，建议补充实际承担的工作。','未找到对应经历，可在 Chat 中梳理项目细节。'][i]}</p></details>`).join('')}`
+}
+// 模拟任务用结束时间恢复，报告绑定启动时的简历版本。
+function promote(j){s.jobs=[j,...s.jobs.filter(x=>x!==j)]}
+function start(id,match=false){
+ const j=s.jobs.find(x=>x.id===id)
+ if(j.task)return
+ j.failed=false
+ j.task={end:Date.now()+3500}
+ if(match){j.confirmed=true;Object.assign(j.task,{r:j.r,rev:s.rev[j.r]});s.tab=1}
+ promote(j);draw()
+}
+function tick(){
+ let changed=false
+ if(s.draft?.end<=Date.now()){
+ delete s.draft.end;changed=true
+ if($('waiting'))resumeDraft()
+ }
+ for(const j of [...s.jobs]){
+ const t=j.task
+ if(!t||t.end>Date.now())continue
+ if(t.r!=null)j.reports[t.r]={score:t.r?79:86,rev:t.rev}
+ delete j.task;changed=true;promote(j)
+ notify(j.title+(t.r==null?' · 画像已生成':' · 匹配完成'))
+ }
+ if(changed){save();if($('list'))refreshList();else if(!s.away&&!$('profile'))draw()}
+}
+const modal=$('modal')
+function show(title,html){
+ modal.innerHTML=`<div class="row"><h2 id="heading">${title}</h2>${btn('关闭 ×','modal.close()')}</div><div class="stack" style="margin-top:20px">${html}</div>`
+ if(!modal.open)modal.showModal()
+ modal.scrollTop=0
+}
+let images=[],raw=''
+function clearImages(){images.forEach(url=>URL.revokeObjectURL(url));images=[]}
+function openImport(){
+ if(s.draft)return resumeDraft()
+ clearImages();raw='';importTab(0)
+}
+function importTab(i){
+ show('新增岗位',tabs(['截图导入','粘贴文本'],i,'importTab')+(i?
+ `<textarea id="raw" placeholder="粘贴岗位名称与招聘要求" oninput="raw=this.value">${esc(raw)}</textarea>${btn('预览岗位','previewText()','primary')}`:
+ `<input hidden type="file" id="files" multiple accept="image/png,image/jpeg,image/webp" onchange="addFiles(this.files)">
+ <button class="drop" id="drop" onclick="$('files').click()">${icon(5)}点击上传或拖入岗位截图<br><small>支持 Ctrl + V · 最多 5 张连续截图</small></button>
+ <div>${images.map((url,k)=>btn(`<img src="${url}" alt="截图 ${k+1}"><br>移除`,`URL.revokeObjectURL(images.splice(${k},1)[0]);importTab(0)`)).join('')}</div>
+ <p><small>本地预览，不上传图片。离线识别使用固定示例。</small></p>
+ ${btn(images.length?'识别 '+images.length+' 张截图':'体验示例识别','recognize()','primary')}`))
+ if(!i){
+ $('drop').ondragover=e=>e.preventDefault()
+ $('drop').ondrop=e=>{e.preventDefault();addFiles(e.dataTransfer.files)}
+ }
+}
+function addFiles(files){
+ const all=[...files].filter(f=>['image/png','image/jpeg','image/webp'].includes(f.type))
+ if(!all.length||images.length+all.length>5)return alert('请选择最多 5 张 PNG、JPEG 或 WebP 截图')
+ images.push(...all.map(f=>URL.createObjectURL(f)));importTab(0)
+}
+document.onpaste=e=>{
+ if(!parent.jobsVisible()||s.id!=null||e.target.matches('input,textarea,[contenteditable]')||(modal.open&&!$('drop'))||s.draft)return
+ const data=e.clipboardData,text=data.getData('text/plain')
+ if(!data.files.length&&!text)return
+ e.preventDefault()
+ if(!modal.open)openImport()
+ if(data.files.length)addFiles(data.files)
+ else{raw=text;importTab(1)}
+}
+function recognize(){s.draft={...sample,end:Date.now()+2200};save();refreshList();resumeDraft()}
+function previewText(){
+ if(!raw.trim())return $('raw').focus()
+ s.draft={title:raw.trim().split('\n')[0].slice(0,24),company:'',meta:'',jd:raw.trim(),text:true}
+ save();refreshList();resumeDraft()
+}
+function resumeDraft(){
+ if(s.draft.end)return show('识别截图','<p id="waiting">正在模拟识别，可关闭抽屉，稍后从总览继续。</p>')
+ form(s.draft)
+}
+function edit(id){
+ const j=s.jobs.find(x=>x.id===id)
+ if(j.task)return show('岗位任务进行中','<p>任务结束后可编辑或删除岗位。</p>')
+ form(j)
+}
+function form(j){
+ const editing=j.id!=null
+ show(editing?'管理岗位':'核对岗位信息',`
+ <small>${editing?'修改后需重新确认画像，原匹配结果会清空。':j.text?'请核对岗位名称和原文。':'模拟识别结果 · 请核对后保存'}</small>
+ <form class="stack" id="fields">
+ ${['岗位名称','公司名称','地点、经验与学历','JD 原文'].map((label,i)=>{
+ const k=['title','company','meta','jd'][i]
+ return '<label>'+label+(i===3?`<textarea name="jd" required>${esc(j.jd)}</textarea>`:`<input name="${k}" value="${esc(j[k])}" ${!i?'required':''}>`)+'</label>'
+ }).join('')}
+ <div class="row">${editing?btn('删除岗位','removeJob('+j.id+')','warn'):btn('重新导入','delete s.draft;refreshList();openImport()')}
+ <button class="primary">保存并生成画像</button></div></form>`)
+ if(!editing)$('fields').oninput=()=>{Object.assign(s.draft,Object.fromEntries(new FormData($('fields'))));save()}
+ $('fields').onsubmit=e=>{
+ e.preventDefault()
+ const data=Object.fromEntries(new FormData(e.target))
+ if(editing&&Object.keys(data).every(k=>data[k]===j[k]))return modal.close()
+ if(!data.title.trim()||!data.jd.trim())return alert('请填写岗位名称与原文')
+ const item=editing?j:{id:Date.now(),r:0}
+ Object.assign(item,data,{skills:[...new Set(data.jd.match(/[a-zA-Z][\w.+-]*/g))].slice(0,3),profile:data.jd,reports:{},confirmed:false})
+ if(!editing){delete s.draft;clearImages();s.q='';s.sort=0;s.filter=0}
+ modal.close();promote(item);start(item.id)
+ }
+}
+function removeJob(id){
+ if(!confirm('删除此岗位和关联的匹配报告？'))return
+ s.jobs=s.jobs.filter(x=>x.id!==id);modal.close();go()
+}
+function profileEdit(){
+ if($('profile'))return $('profile').focus()
+ const j=current()
+ $('requirements').innerHTML='<label>岗位要求<textarea id="profile" rows="8">'+esc(j.profile)+'</textarea></label><small>更改要求后需要重新匹配，原报告会清空。</small><div class="row">'+btn('取消','draw()')+btn('保存画像','saveProfile()','primary')+'</div>'
+ $('profile').focus()
+}
+function saveProfile(){
+ const value=$('profile').value.trim()
+ if(!value)return $('profile').focus()
+ const j=current()
+ if(value!==j.profile)Object.assign(j,{profile:value,confirmed:false,reports:{}})
+ draw()
+}
+window.jobsAPI={
+ list:()=>s.jobs,
+ leave(){
+ if(modal.open)modal.close()
+ if(!s.away){s.left=Date.now();s[s.id==null?'y':'detailY']=scrollY}
+ s.away=true;save()
+ },
+ enter(id,reset,match){
+ if(reset||(!id&&s.away&&Date.now()-s.left>1800000)){s.id=null;s.y=0}
+ if(id!=null&&String(s.id)!==String(id)){
+ s.id=s.jobs.find(j=>String(j.id)===String(id))?.id??null
+ s.tab=0;s.detailY=0
+ }
+ if(match){s.id??=s.jobs[0]?.id;s.tab=1}
+ s.away=false;draw();scrollTo(0,s.id==null?s.y:s.detailY||0)
+ },
+ update(i){s.rev[i]++;save()},
+ add(title,company,jd){
+ const id=Date.now()
+ promote({title,company,jd,id,r:0,profile:jd,skills:[],reports:{}})
+ start(id);return String(id)
+ }
+}
+draw();tick();setInterval(tick,300);parent.moduleReady()
+</script>
+
+</template>
+<template id="interview-source">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模拟面试 · Resume Pilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;color:#1f1f1e;font:14px/1.6 "Noto Sans SC","Microsoft YaHei UI","Segoe UI",sans-serif;--g:#176b52;--l:#e5e5e3;--m:#6a6a67}button,input,select,textarea{color:inherit;font:inherit}button{border:0;background:none;padding:6px 10px;cursor:pointer;border-radius:8px;font-weight:550;transition:.2s}button:hover{background:#e7efeb;color:#125445}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #c68136;outline-offset:2px}button.on,.on:hover{background:#e4f0eb;color:var(--g)}.cta,.cta:hover{background:var(--g);color:white;padding:8px 16px}.cta:hover{background:#084535;transform:translateY(-1px)}.line{font-size:12px;min-height:34px;color:var(--m);border:1px solid var(--l);background:white}main{max-width:1024px;margin:auto;padding:32px 32px 80px}h1,h2,h3,p{margin:0}h1{font-size:24px;font-weight:600}h2{font-size:18px}h3{font-size:16px}small,.muted{color:var(--m);font-size:13px}small{display:block}p{margin:8px 0;overflow-wrap:anywhere;white-space:pre-line}.row,.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar{justify-content:space-between}.two,.room,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.grid{grid-template-columns:repeat(4,1fr)}.room{grid-template-columns:minmax(0,1fr) 290px}.box,dialog{background:white;border:1px solid var(--l);padding:24px;border-radius:12px}.mt{margin-top:22px}.modes{margin-top:24px;gap:18px;transition:gap .45s}.reveal{display:grid;grid-template-rows:0fr;transition:grid-template-rows .48s ease}.open{grid-template-rows:1fr}.clip{overflow:hidden;min-height:0}.clip>.box{margin-top:10px}.soft{background:#f7f7f6;border-radius:14px;padding:17px}.tag{display:inline-block;border-radius:6px;background:#e4f0eb;color:var(--g);padding:3px 9px;font-size:12px}.purple{background:#f1f1f0;color:#575755}.num{font-size:24px;font-weight:600;color:var(--g)}.stat{padding:0 16px;border-left:1px solid var(--l)}.track{height:5px;border-radius:8px;background:#e1ebe5;margin:9px 0;overflow:hidden}.track i{background:#348d73;display:block;height:100%}.rec{display:grid;grid-template-columns:1fr 105px 85px 110px;align-items:center;gap:16px;border-top:1px solid var(--l);padding:14px 0}.rec:first-child{border:0}.rec:last-child{padding-bottom:0}.rec button{color:var(--g)}label{display:block;font-size:14px;font-weight:600}input:not([type=checkbox]),select,textarea{display:block;width:100%;padding:11px;border-radius:8px;background:white;border:1px solid #cddcd5;margin:6px 0;font-weight:400;resize:vertical}textarea{min-height:100px}summary{cursor:pointer}.person{width:120px;border:1px solid var(--l);overflow-wrap:anywhere}.person.on{border-color:var(--g)}.avatar{width:54px;display:block;margin:0 auto 6px}.focus{text-align:center;padding:48px 8%}.focus .avatar{width:114px;filter:drop-shadow(0 10px 18px #12644e20)}.focus h2{font-size:24px;margin:24px auto 36px;max-width:630px}.bubble{background:#f0f4f2;padding:15px 20px;border-radius:4px 18px 18px;max-width:85%;margin:12px 0}.me{background:#dff3e9;margin-left:auto;border-radius:18px 4px 18px 18px}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:20px}.tabs button.on{box-shadow:inset 0 -2px var(--g)}dialog{width:min(610px,93%);max-height:85vh;color:inherit}dialog::backdrop{background:#0a282262;backdrop-filter:blur(4px)}.box,dialog{animation:enter .3s ease}@keyframes enter{from{opacity:.3;transform:translateY(5px)}}.rec b,.row b,h2,h3{overflow-wrap:anywhere}.shrink{flex:1;min-width:0}
+@media(max-width:850px){.mode svg{width:32%}.mode{padding:0 16px}.room{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){main{padding:22px 14px 50px}.two:not(.compact){grid-template-columns:1fr;gap:10px}.mode{height:158px}.mode svg{width:35%;max-height:145px}.mode em{margin-top:14px}.mode span{font-size:12px}.mode b{font-size:21px}.box{padding:16px}h1{font-size:24px}.rec{grid-template-columns:1fr auto;gap:4px}.person{width:calc(33.33% - 7px);padding:7px 2px}header small{max-width:130px;font-size:11px}.focus h2{font-size:20px}.stat{padding:0 6px}.compact .mode{padding:0}.mode span{max-width:68%}.focus{padding:25px 12px}button{padding:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.mode{display:flex;align-items:center;text-align:left;gap:16px;border:1px solid var(--l);border-radius:12px;height:148px;padding:0 24px;transition:height .45s,padding .45s,background .2s}
+.mode:hover{border-color:#9ab9ae;background:#fafcfb}
+.mode svg{width:42px;height:42px;flex-shrink:0;background:#e4f0eb;padding:10px;border-radius:10px;color:var(--g);transition:.35s}
+.mode b{display:block;font-size:18px;font-weight:600}.mode span{display:block;max-height:85px;overflow:hidden;transition:.35s;font-size:13px;color:var(--m);font-weight:400}
+.mode em{display:block;color:var(--g);font-style:normal;font-weight:600;margin-top:14px}
+.compact{gap:8px}.compact .mode{height:46px;justify-content:center;border-radius:8px;gap:7px}.compact .mode.on{border-color:#bcd8cc}
+.compact .mode b{font-size:14px}.compact span{max-height:0;opacity:0}.compact .mode svg{background:none;width:17px;height:17px;padding:0;border-radius:0}
+@media(max-width:970px){.mode{padding:0 14px;gap:10px}.room{grid-template-columns:1fr}.mode svg{width:32px;height:32px;padding:6px}}
+@media(max-width:767px){.mode{height:126px;padding:0 20px}.mode b{font-size:16px}.mode span{max-width:none}.mode em{margin-top:8px}.compact .mode{padding:0}.compact .mode svg{width:16px}.compact .mode span{max-height:0}h1{font-size:22px}.bar>.shrink.muted,small.shrink{display:none}}
+body{padding:0}main{padding-top:38px}</style>
+<main id="app"></main><dialog id="pop"></dialog>
+<script>
+const $=id=>document.getElementById(id),app=$('app'),pop=$('pop')
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(t,fn,c='')=>'<button class="'+c+'" onclick="'+esc(fn)+'">'+t+'</button>'
+const bar=(a,b)=>'<div class="bar">'+a+b+'</div>', title=t=>'<h2>'+t+'</h2>', box=s=>'<section class="box mt">'+s+'</section>'
+const choices=(items,v,fn)=>'<div class="row">'+items.map((s,i)=>btn(s,fn+'('+i+')',i===v?'on':'')).join('')+'</div>'
+const pick=(label,items,k)=>'<label>'+label+'<select onchange="cfg.'+k+'=this.selectedIndex">'+items.map((x,i)=>'<option '+(cfg[k]===i?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label>'
+function dialog(t,s){pop.innerHTML=bar(title(t),btn('关闭','pop.close()'))+'<div class="mt">'+s+'</div>';if(!pop.open)pop.showModal()}
+function art(i){return i?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 5zM7 9h10M7 13h6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 5h5M17 9h3"/></svg>'}
+function avatar(i){
+let c=['#99d4ba','#edb59b','#b2c7ef','#c9b8e5','#e8cb81'][i%5]
+return `<svg class="avatar" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="${c}"/><path fill="#223330" d="M${i%2?'16 59Q7 8 39 9Q71 5 65 59Z':'19 39Q10 10 36 11Q66 5 60 40Z'}"/><path fill="#fff" d="M10 66Q40 43 70 66Q40 94 10 66"/><rect fill="#ffdbb7" x="33" y="44" rx="6" width="14" height="19"/><path fill="#ffdbb7" d="M22 31Q34 30 ${i%2?39:50} 18L58 31Q59 55 40 55Q21 55 22 31"/><g stroke="#223330" fill="none" stroke-width="1.7"><path d="M32 34v4m16-4v4m-13 7q5 ${i===2?0:5} 10 0"/>${i%3?'':'<circle cx="32" cy="36" r="7"/><circle cx="48" cy="36" r="7"/>'}</g></svg>`}
+const modes=['实战模拟','AI 陪练'],jobs=['前端开发工程师','通用岗位'],resumes=['我的求职简历','校招 · 前端开发','产品经理 · 求职简历'],types=['综合面试','技术面试','项目深挖','HR 面试'],levels=['基础','标准','挑战']
+const presets=[['陈序','专业严谨','先问清技术背景，再追问决策依据。遇到笼统的描述，请候选人用具体案例说明。'],['林知夏','温和耐心','给候选人充分的思考时间。遇到困难时换一个角度提问，鼓励对方解释思路。'],['周锐','犀利直接','简洁直接地指出前后不一致的地方，追问证据。质疑方案，尊重候选人。'],['沈言','沉稳务实','请候选人区分个人贡献和团队成果，优先探讨实际业务影响。'],['顾亦辰','开放启发','尝试改变场景约束，请候选人比较替代方案与取舍。']]
+let saved=[]
+try{saved=JSON.parse(localStorage.getItem('rpInterviewRoles1')||'[]')}catch{}
+const roles=()=>presets.concat(saved)
+let mode=-1,role=0,promptText=presets[0][2],cfg={resume:0,job:0,type:0,level:1,goal:'技术选型与方案对比',personal:true},s,view,tab=0,qi=0,current,filter=0
+const dims=['技术深度','项目阐述','表达沟通','问题解决'],scores=[85,90,75,78]
+const stats=()=>'<div class="grid mt">'+dims.map((x,i)=>'<div class="stat"><small>'+x+'</small><span class="num">'+scores[i]+'</span><div class="track"><i style="width:'+scores[i]+'%"></i></div></div>').join('')+'</div>'
+const historyList=[{mode:0,name:jobs[0],person:'陈序',date:'12 月 15 日',answers:[['介绍一次你负责的性能优化。','我负责首页加载优化，用 Lighthouse 定位了首屏问题。'],['如何验证优化效果？','我们对比了上线前后的加载速度。']]},{mode:1,name:'React 组件缓存',person:'林知夏',date:'12 月 12 日',answers:[['React.memo 何时失效？','父组件传入了新的对象引用。']]}]
+function records(all=false){return historyList.map((r,i)=>all&&filter&&r.mode!==filter-1?'':'<div class="rec"><div><b>'+esc(r.name)+'</b><small>'+r.date+' · '+esc(r.person)+' · '+r.answers.length+' 次作答</small></div><div><span class="tag '+(r.mode?'purple':'')+'">'+modes[r.mode]+'</span></div><b>'+(r.mode?'已完成':'82 分')+'</b>'+btn(r.mode?'训练总结 ›':'查看报告 ›','report('+i+')')+'</div>').join('')}
+function home(){
+mode=-1
+app.innerHTML=bar('<h1>模拟面试</h1>','<div>'+btn('面试官库','library()','line')+' '+btn('面试记录','historyPage()','line')+'</div>')+
+(s?box(bar('<b>未完成 · '+esc(s.name)+'</b>',btn('继续面试','room()','cta'))):'')+
+'<div class="two modes" id="modes">'+modes.map((m,i)=>btn(art(i)+'<div><b>'+m+'</b><span>'+(i?'逐题获得反馈，练透一个难点':'跟随面试官追问，检验真实水平')+'<br><em>'+(i?'开始陪练':'开始模拟')+'　→</em></span></div>','setup('+i+')','mode')).join('')+'</div><div id="reveal" class="reveal"><div class="clip" id="config"></div></div>'+
+box(bar('<div><span class="tag">为你推荐</span>　<b>技术选型与方案对比</b><p class="muted">上次面试中，你讲清了实现过程，还可以补充为什么选择这个方案。</p></div>',btn('专项陪练 →','train()','line')))+
+box(bar(title('我的能力')+'<small class="shrink">前端开发 · 最近一次实战</small>',btn('能力画像 ›','profile()'))+stats())+
+box(bar(title('最近面试'),btn('查看全部 ›','historyPage()'))+records())+'<small class="mt">演示数据仅供体验。自定义角色保存在此浏览器，其他记录刷新后重置。</small>'
+scrollTo(0,0)}
+function train(goal='技术选型与方案对比'){cfg.goal=goal;if(!$('modes'))home();setup(1)}
+function setup(i){
+mode=i;$('modes').classList.toggle('compact',i>=0);[...$('modes').children].forEach((b,k)=>b.classList.toggle('on',k===i))
+$('reveal').classList.toggle('open',i>=0)
+if(i<0){$('modes').firstChild.focus();return}
+$('config').innerHTML='<div class="box">'+bar(title(i?'今天想练什么？':'准备实战模拟'),btn('收起 ↑','setup(-1)'))+
+(i?'<label>训练目标<input id="target" maxlength="80" value="'+esc(cfg.goal)+'" oninput="cfg.goal=this.value"></label>'+['技术选型','项目深挖','表达结构'].map(x=>btn(x,"train('"+x+"')",'line')).join(' '):'')+
+'<div class="two mt">'+pick('面试简历',i?[...resumes,'不关联简历']:resumes,'resume')+pick('目标岗位',jobs,'job')+'</div>'+
+(i?'':'<div class="two mt">'+pick('面试类型',types,'type')+pick('面试难度',levels,'level')+'</div>')+
+'<div class="mt">'+bar(title('选择'+(i?'陪练角色':'面试官')),btn('管理面试官','library()'))+'</div><div id="people"></div>'+
+'<label class="mt"><input type="checkbox" '+(cfg.personal?'checked':'')+' onchange="cfg.personal=this.checked"> 根据历史画像调整本场考察重点</label><div class="mt">'+bar('<small>演示为 3 题 · 文字作答 · 自定义提示词仅展示与保存</small>',btn(i?'开始训练 →':'开始面试 →','start()','cta'))+'</div></div>'
+people();$('config').querySelector('input,select').focus({preventScroll:true})
+}
+function people(){
+$('people').innerHTML='<div class="row">'+roles().map(([n,t],i)=>btn(avatar(i)+esc(n)+'<small>'+esc(t)+'</small>','choose('+i+')','person '+(role===i?'on':''))).join('')+btn('＋ 新建角色','edit()','line')+'</div><div class="soft mt"><label>角色提示词 · 可直接修改<textarea maxlength="2000" oninput="promptText=this.value">'+esc(promptText)+'</textarea></label>'+bar(btn('恢复默认','choose(role)'),btn('另存为新角色','copySelected()','line'))+'</div>'
+}
+function choose(i){role=i;promptText=roles()[i][2];if(mode>=0&&$('people'))people()}
+function library(){
+dialog('个人面试官库',bar('<small>预设可复制，个人角色可修改或删除。</small>',btn('＋ 新建角色','edit()','cta'))+roles().map(([n,t,p],i)=>'<div class="soft mt">'+bar('<b>'+esc(n)+' · '+esc(t)+'</b>','<div>'+btn('复制','edit('+i+',true)')+(i>=5?btn('编辑','edit('+i+')')+btn('删除','removeRole('+i+')'):'')+'</div>')+'<p>'+esc(p)+'</p></div>').join(''))}
+function persist(){try{localStorage.setItem('rpInterviewRoles1',JSON.stringify(saved))}catch{alert('当前浏览器仅支持本次使用。')}}
+function removeRole(i){if(confirm('删除此角色？已开始的面试不受影响。')){saved.splice(i-5,1);persist();choose(role===i?0:role>i?role-1:role);library()}}
+function copySelected(){edit(role,true)}
+function edit(i=-1,copy=false){
+let [n,t,p]=roles()[i]||['','','']
+dialog(copy||i<0?'新建角色':'编辑角色','<form onsubmit="saveRole(event,'+(copy?-1:i)+')"><label>姓名<input id="rn" required maxlength="16" value="'+esc(n+(copy?'副本':''))+'"></label><label>性格标签<input id="rt" required maxlength="12" value="'+esc(t)+'"></label><label>角色提示词<textarea required maxlength="2000" id="rp">'+esc(copy&&i===role?promptText:p)+'</textarea></label><button class="cta">保存并选用</button></form>')}
+function saveRole(e,i){e.preventDefault();let vals=['rn','rt','rp'].map(x=>$(x).value.trim());if(vals.includes(''))return;let idx=i<0?saved.length:i-5;saved[idx]=vals;persist();choose(idx+5);pop.close();if(mode<0)library()}
+function start(){
+if(!promptText.trim()||mode&&!cfg.goal.trim())return alert('请填写角色提示词和训练目标。')
+if(s&&!confirm('已有暂停场次。放弃它并开始新场次？'))return
+const topic=mode?cfg.goal:['项目中最有挑战的一次技术选型','前端首屏性能优化','项目中你独立完成的工作','团队协作中的分歧'][cfg.type]
+s={...cfg,jobTitle:jobs[cfg.job],mode,role,promptText,person:roles()[role][0],name:mode?topic:jobs[cfg.job],date:'刚刚',answers:[],draft:'',notes:'',q:0,qs:['请结合一个具体案例，谈谈'+topic+'。',cfg.personal?'当时还考虑过哪些替代做法？为什么没有采用？':'你在其中具体负责什么？',['你会如何总结这次经历？','你如何验证最终效果？','如果时间预算减半，你会怎样重新安排优先级？'][cfg.level]]}
+if(mode)s.qs[1]='围绕「'+topic+'」，你会如何比较两种不同的做法？'
+view=mode;room()}
+function question(){return s.follow||s.qs[s.q]}
+function transcript(a){return a.map(([q,v])=>'<div class="bubble">'+esc(q)+'</div><div class="bubble me"><p>'+esc(v)+'</p></div>').join('')}
+function room(){
+mode=s.mode;let coach=s.mode,done=s.feedback
+app.innerHTML=bar(btn('← 暂停并返回','home()')+'<b class="shrink">'+esc(s.name)+'</b>',choices(['沉浸式','对话式'],view,'switchView')+btn('结束并总结','finish(true)','line'))+
+'<div class="track"><i style="width:'+((s.q+1)*100/3)+'%"></i></div>'+
+'<div class="'+(view?'room':'')+'"><section class="box mt '+(view?'':'focus')+'">'+(view?transcript(s.answers):avatar(s.role))+
+'<b>'+esc(s.person)+'</b>　<span class="tag">第 '+(s.q+1)+' / 3 题'+(s.follow?' · 追问':'')+'</span>'+
+(done?'<div class="soft mt"><b>本题反馈 · 示例</b><p>试着补充一个备选方案，再说清你用什么标准做决定。</p>'+(!view?'<p>你的回答 · '+esc(s.answers.at(-1)[1])+'</p>':'')+btn('重新作答','redo()','line')+' '+btn(s.q===2?'查看训练总结':'下一题','advance()','cta')+'</div>':
+'<h2 class="mt">'+esc(question())+'</h2>'+(s.hint?'<p class="soft">提示 · 从目标、约束、选择和结果四步组织回答。</p>':'')+
+'<textarea id="answer" aria-label="文字回答" rows="4" placeholder="输入你的回答…" oninput="s.draft=this.value">'+esc(s.draft)+'</textarea>'+bar('<div>'+(coach?btn('回答提示','s.hint=true;room()')+btn('换一道题','replaceQ()'):'')+btn('跳过','submitAnswer(true)')+'</div>',btn('提交回答 ↑','submitAnswer()','cta')))+
+'<div class="row mt">'+btn('本场材料','materials()')+btn('问答记录','dialog(\'问答记录\',transcript(s.answers)||\'尚未提交回答\')')+btn('笔记','notes()')+'</div></section>'+
+(view?'<aside>'+box(title(coach?'训练计划':'本场面试')+(coach?s.qs.map((q,i)=>'<p class="'+(i===s.q?'soft':'muted')+'">'+(i<s.q?'✓ ':i+1+' · ')+esc(q)+'</p>').join(''):'<p>'+types[s.type]+' · '+levels[s.level]+'</p><small>面试结束后统一查看反馈。</small>')+'<p>'+esc(s.person)+'</p><small>'+esc(s.resume===3?'未关联简历':resumes[s.resume])+'</small>')+'</aside>':'')+'</div>'
+if(view)app.querySelector('section').lastElementChild.scrollIntoView({block:'nearest'});else scrollTo(0,0)}
+function switchView(i){view=i;room()}
+function notes(){dialog('本场笔记','<textarea aria-label="笔记" rows="7" oninput="s.notes=this.value">'+esc(s.notes)+'</textarea>')}
+function materials(){dialog('本场材料','<b>'+esc(s.jobTitle)+'</b><p>'+(resumes[s.resume]||'未关联简历')+'</p>'+(s.resume===2?'':'<p>项目经历 · 负责首页性能优化，使用 Lighthouse 分析加载瓶颈。</p>')+'<small>角色设定 · '+esc(s.promptText)+'</small>')}
+function replaceQ(){s.qs[s.q]='如果要向新同事解释「'+s.goal+'」，你会用什么例子？';s.draft='';room()}
+function submitAnswer(skip=false){
+if(!skip&&!s.draft.trim())return $('answer').focus()
+s.answers.push([question(),skip?'已跳过':s.draft,s.hint,s.q]);s.draft=''
+if(s.mode&&!skip){s.feedback=true;return room()}
+if(!s.mode&&!skip&&!s.q&&!s.follow){s.follow=['你能给出一个可核对的指标吗？','我们从一个小细节开始，你最先做了什么？','你如何证明结果来自你的方案？','这项工作给用户带来了什么变化？','如果换一种约束，结论还成立吗？'][s.role%5];return room()}
+advance()}
+function redo(){s.feedback=false;s.draft=s.answers.at(-1)[1];room()}
+function advance(){s.feedback=s.hint=s.follow=false;if(++s.q>=3)return finish();room()}
+function finish(early=false){if(early&&!confirm('结束本场？只保留已提交的回答。'))return
+if(!s.answers.length){s=null;return home()}
+historyList.unshift(s);s=null;report(0)}
+function historyPage(){app.innerHTML=bar(btn('← 模拟面试','home()')+title('面试记录'),choices(['全部',...modes],filter,'setFilter'))+box(records(true));scrollTo(0,0)}
+function setFilter(i){filter=i;historyPage()}
+function profile(){dialog('能力画像 · 前端开发',stats()+'<p class="mt">近期实战 · 示例趋势</p><div class="soft">11 月 28 日　74 分　→　12 月 15 日　82 分</div><p>项目阐述较完整，技术选型还缺少权衡依据。陪练中使用提示的回答单独记录。</p>'+btn('查看面试证据','pop.close();report(historyList.length-2,1)','line')+btn('练习技术选型','pop.close();train()','cta'))}
+function report(i,t=0,q=0){
+mode=-1;current=i;tab=t;qi=q;let r=historyList[i],a=r.answers[q]
+app.innerHTML=bar(btn('← 模拟面试','home()'),btn('面试记录','historyPage()','line'))+
+'<h1 class="mt">'+(r.mode?'训练总结':'面试报告')+' · '+esc(r.name)+'</h1><small>'+esc(r.person)+'　/　'+r.date+'　/　'+r.answers.length+' 次作答 · 示例分析</small>'+
+(r.mode?box(title('本次训练')+'<p>使用提示 '+r.answers.filter(x=>x[2]).length+' 次。下一轮试着独立说清约束、备选方案和实际结果。</p>'+btn('继续专项训练','train(historyList[current].name)','cta')+transcript(r.answers)):
+box(bar('<div><small>综合评分 · 示例</small><span class="num">82 / 100</span></div>',btn('专项陪练 →','train()','cta'))+stats()+'<p class="soft mt">'+esc(r.person)+' · 面试官印象\n你说明了项目背景。我还想听听你如何排除其他方案，以及用什么指标验证结果。</p>')+
+'<div class="tabs">'+choices(['综合分析','逐题复盘','简历风险','提升计划'],t,'tabTo')+'</div>'+
+box([
+title('把决策过程讲清楚')+'<p>亮点 · 能从具体项目切入，交代自己的任务。</p><p>待提升 · 在描述最终方案之前，先比较两种做法的成本和局限。</p>'+btn('查看逐题分析 →','tabTo(1)','line'),
+'<div class="row">'+r.answers.map(([x,y,h,n],j)=>btn(n===0&&j?'追问':'第 '+((n??j)+1)+' 题','report(current,1,'+j+')',j===q?'on':'line')).join('')+'</div><h2 class="mt">'+esc(a[0])+'</h2><p class="soft">'+esc(a[1])+'</p><p>考察点 · 能否用具体证据说明个人判断。</p><details><summary>参考思路</summary><p>说明目标与约束，列举备选方案，用真实数据解释最终决定。缺少数据时可说明验证计划。</p></details><div class="row mt">'+btn('在 Chat 中讨论 ↗','chat(false)','cta')+btn('重新作答 ↗','chat(true)','line')+'</div>',
+title('建议核实 · 项目经历')+'<p>简历摘录示例　“负责首页性能优化”</p><p>核对第 1 题是否讲清了个人贡献，缺少证据时可以补充负责的范围。</p>'+btn('回看第 1 题','tabTo(1)','line')+btn('讨论简历措辞 ↗','chat(false)'),
+title('优先练习技术选型')+'<p>选一个真实项目，分别从开发成本、性能和维护难度比较两种做法。</p>'+btn('开始专项陪练 →','train()','cta')
+][t]))
+if(!t)scrollTo(0,0);else app.lastElementChild.scrollIntoView({block:'nearest'})}
+function tabTo(i){report(current,i)}
+function chat(redo){
+let r=historyList[current],a=r.answers[qi]
+app.innerHTML=bar('<h1>Chat</h1>',btn('← 返回原题','report(current,1,qi)','line'))+
+box('<small>面试复盘 · '+esc(r.name)+'</small>'+transcript([a])+'<p>'+(redo?'请重新组织回答，原始成绩保持不变。':'这次想讨论评分依据，还是改进回答结构？')+'</p><div id="msgs">'+(a[4]||'')+'</div><textarea id="msg" aria-label="消息" placeholder="输入内容，体验示例反馈"></textarea>'+btn('发送','sendChat('+redo+')','cta'));scrollTo(0,0)}
+function sendChat(redo){let a=historyList[current].answers[qi];if(!$('msg').value.trim())return;a[4]=(a[4]||'')+'<div class="bubble me"><p>'+esc($('msg').value)+'</p></div><div class="bubble">示例反馈 · '+(redo?'对照原回答，检查新版是否增加了取舍依据和可验证的结果。':'可以先解释项目规模，再说明为什么较简单的方案就足够了。')+'</div>';$('msgs').innerHTML=a[4];$('msg').value=''}
+window.showInterview=(view,items,index,resume,records)=>{
+ if(pop.open)pop.close()
+ jobs.splice(0,jobs.length,...items,'通用岗位')
+ cfg.job=Math.max(0,index)
+ cfg.resume=resume>=0?resume:0
+ home()
+ if(records)historyPage()
+ else if(view==='report')report(0)
+ else if(index>=0)setup(0)
+}
+parent.moduleReady()
+</script>
+
+</template>
 <script>
 (function () {
   'use strict';
@@ -1743,11 +1874,31 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
 
   const routes = { landing: '/', login: '/auth/login', home: '/resumes', jobs: '/jobs', history: '/interviews', interview: '/interviews/new', report: '/interviews/sample/report', profile: '/profile', settings: '/settings', optimizations: '/resumes/optimizations' };
   const resumeIds = { sample: '我的求职简历', product: '产品经理 · 求职简历', campus: '校招 · 前端开发' };
-  const jobNames = { senior: '高级产品经理', ai: 'AI 产品经理' };
-  let jobContext = '';
-  let selectedJob = 'senior', currentJobView = '';
-  let activePractice = null;
-  const practiceRecords = new Map();
+
+  const jobsFrame = $('#jobs-frame'), interviewFrame = $('#interview-frame');
+  const resumeKeys = ['sample', 'campus', 'product'];
+  const jobNames = Object.create(null);
+  let jobContext = '', jobsAPI;
+  function syncJobs() {
+    for (const id of Object.keys(jobNames)) delete jobNames[id];
+    for (const job of jobsAPI.list()) jobNames[job.id] = job.title;
+  }
+  function registerJob(title, company, jd) {
+    const id = jobsAPI.add(title, company, jd);
+    syncJobs();
+    return id;
+  }
+  window.jobsVisible = () => currentView === 'jobs';
+  window.jobLocation = id => {
+    if (window.jobsVisible()) history.replaceState(null, '', '#/jobs' + (id == null ? '' : '/' + id));
+  };
+  window.openMaterial = (view, id, i) => go(view, { job: String(id), resume: resumeKeys[i] });
+  $('#wb-back-job').onclick = () => go('jobs', { job: jobContext });
+  document.addEventListener('paste', event => {
+    if (window.jobsVisible()) jobsFrame.contentDocument.onpaste(event);
+  });
+
+  const safeJob = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 
   function resumeId() {
     return Object.keys(resumeIds).find((id) => resumeIds[id] === currentResume);
@@ -1756,23 +1907,18 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   function go(view, options = {}) {
     if (view === 'workbench' && options.resume === 'general') selectResume('');
     if (options.resume && Object.hasOwn(resumeIds, options.resume)) selectResume(resumeIds[options.resume]);
-    if (view === 'jobs' && Object.hasOwn(jobNames, options.job)) selectedJob = options.job;
-    if (view === 'workbench' || view === 'interview') jobContext = Object.hasOwn(jobNames, options.job) ? options.job : '';
-    if (view === 'interview' && ivStarted && activePractice) {
-      jobContext = activePractice.job;
-    }
-    if (view === 'interview' && !ivStarted) view = 'history';
-    if (view === 'history') {
-      jobContext = Object.hasOwn(jobNames, options.job) ? options.job : '';
-      renderInterviewSetup(options.resume || resumeId());
-    }
+    syncJobs();
+    if (currentView === 'jobs' && view !== 'jobs') jobsAPI.leave();
+    if (currentView === 'login' && view === 'home') jobsAPI.enter(null,true);
+    if (['workbench','interview','history'].includes(view)) jobContext = Object.hasOwn(jobNames,options.job) ? options.job : '';
+    const interview = ['history','interview','report'].includes(view);
     if (view === 'editor' && currentResume !== '我的求职简历') {
       toast(currentResume ? '这份简历暂无编辑样例，已打开对应工作台。' : '请先从简历列表选择一份简历。');
       view = currentResume ? 'workbench' : 'home';
     }
     currentView = view;
     app.dataset.view = view;
-    $$('.view').forEach((section) => section.classList.toggle('is-active', section.dataset.view === view));
+    $$('.view').forEach((section) => section.classList.toggle('is-active', section.dataset.view === (interview ? 'history' : view)));
     shell.style.display = shellViews.includes(view) ? 'flex' : 'none';
     setSidebarNav(view);
     shell.classList.remove('mobile-open');
@@ -1780,41 +1926,25 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     const scroller = $(`.view[data-view="${view}"] .page-scroll`);
     if (scroller) scroller.scrollTop = 0;
     $$('#proto-menu button').forEach((button) => button.classList.toggle('is-active', button.dataset.go === view));
-    const jobLabel = jobContext ? jobNames[jobContext] : '未选择岗位';
+    if (interview) {
+      const items = jobsAPI.list().filter(j=>j.confirmed);
+      interviewFrame.contentWindow.showInterview(view, items.map(j=>j.title),
+        items.findIndex(j=>String(j.id)===jobContext), resumeKeys.indexOf(options.resume||resumeId()), options.records);
+    }
     const picker = $('#wb-job-context');
     picker.replaceChildren(new Option('选择目标岗位', ''), ...Object.entries(jobNames).map(([id, name]) => new Option(name, id)));
     picker.value = jobContext;
-    const material=positions.get(jobContext);
+    const material = jobsAPI.list().find(j=>String(j.id)===jobContext);
     $('#jobs-chat-source').innerHTML=material
-      ? '<h3>'+safeJob(material.title)+'</h3><pre class="jc-pre">'+safeJob(material.jd)+'</pre>'+material.items.map(item=>'<div class="jc-req"><strong>'+safeJob(item.name)+'</strong><p>'+safeJob(item.text)+'</p></div>').join('')
+      ? '<h3>'+safeJob(material.title)+'</h3><pre class="jc-pre">'+safeJob(material.jd)+'</pre>'+safeJob(material.profile)
       : '<p class="muted">在顶部选择目标岗位，查看原文与岗位要求。</p>';
     $('#wb-back-job').hidden = !jobContext;
-    $('#iv-context').textContent = activePractice ? '简历 · ' + activePractice.resume + '　｜　岗位 · ' + (jobLabel || '未选择岗位') : '选择本场使用的材料。原型使用示例问题和评分。';
-    $('#iv-back-job').hidden = !$('#iv-job').value;
-    $('#report-back-job').hidden = !practiceRecords.get(options.record)?.job;
-    if (view === 'jobs') {
-      if(!options.job && !options.fromHash) jobResume=resumeId() || 'sample';
-      if(currentJobView !== selectedJob) jobLine=0;
-      currentJobView=selectedJob;
-      searchJobs.value='';
-      renderJob();
-    }
-    if (view === 'report') {
-      const record = practiceRecords.get(options.record);
-      jobContext = record?.job || '';
-      $('#practice-result').textContent = record
-        ? record.resume + ' · ' + (jobNames[record.job] || '通用练习') + ' · 已回答 ' + record.count + ' / 3 题。评分为固定报告示例。'
-        : '示例报告 · 下方评分为固定示例。';
-    }
     let path = routes[view];
-    if (view === 'jobs' && selectedJob) path += '/' + selectedJob;
     if (view === 'workbench' || view === 'editor') path = '/resumes/' + (resumeId() || 'general') + '/' + (view === 'editor' ? 'edit' : 'workbench');
     if ((view === 'workbench' || view === 'history') && jobContext) path += '?jobId=' + jobContext;
     if (view === 'history' && options.resume) path += (jobContext ? '&' : '?') + 'resumeId=' + encodeURIComponent(options.resume);
-    if (view === 'interview' && activePractice) path = '/interviews/' + activePractice.id;
-    if (view === 'interview' && jobContext) path += '?jobId=' + jobContext + '&resumeId=' + ($('#iv-resume').value || 'sample');
-    if (view === 'report' && practiceRecords.has(options.record)) path = '/interviews/' + options.record + '/report';
     if (!options.fromHash && location.hash !== '#' + path) history.pushState(null, '', '#' + path);
+    if (view === 'jobs') jobsAPI.enter(options.job, options.fromHash && !options.job, options.match);
   }
 
   /* ---------- 主题 ---------- */
@@ -1899,7 +2029,6 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   }
   renderPaper($('#preview-paper-slot'), 'small');
   renderPaper($('#editor-paper-slot'), '');
-  renderPaper($('#iv-paper-slot'), 'mini');
 
   $('#contact-author').addEventListener('click', () => toast('此原型尚未配置作者联系方式。'));
 
@@ -1910,11 +2039,9 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
       event.preventDefault();
       const destination = goButton.dataset.go;
       const fromWorkbench = currentView === 'workbench' && destination === 'interview';
-      if(destination==='jobs' && currentView==='workbench' && !goButton.hasAttribute('data-match')){
-        jobTab='profile';
-        jobResume=resumeId()||'sample';
-        pickJob(jobContext||selectedJob);
-      }else go(destination, fromWorkbench ? { job: jobContext } : {});
+      if (destination === 'jobs') {
+        go('jobs', {job: currentView === 'workbench' && !goButton.closest('.sidebar') ? jobContext : null, match:goButton.hasAttribute('data-match')});
+      } else go(destination,fromWorkbench ? {job:jobContext} : {records:goButton.hasAttribute('data-records')});
       return;
     }
     const toastButton = event.target.closest('[data-toast]');
@@ -2277,6 +2404,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
       }
       if (currentResume !== request.resume) return;
       projectText = draft.value.trim();
+      jobsAPI.update(0);
       updatePreview();
       syncProjectPreview();
       openTool('preview');
@@ -2398,6 +2526,7 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   });
 
   $('#save-resume').addEventListener('click', () => {
+    if ($('#save-state-text').textContent === '未保存') jobsAPI.update(0);
     $('#save-state-text').textContent = '已保存 刚刚';
     toast('已标记保存（演示，刷新后重置）');
   });
@@ -2440,443 +2569,6 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     });
   });
 
-  /* ---------- 岗位信息 ---------- */
-  const desk = $('.jobs-desk');
-  const searchJobs = $('#jobs-filter');
-  const jobModal = $('.jobs-modal');
-  const jobForm = $('#jobs-form');
-  const jobBody = $('#jobs-content');
-  let jobTab = 'profile', jobLine = 0, jobMetric = 2, jobResume = 'sample', jobSequence = 0;
-  const groups = ['岗位职责','必备能力','加分项'];
-  const safeJob = value => String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-  const jobIcon = key => '<svg class="icon" aria-hidden="true"><use href="#i-'+key+'"/></svg>';
-  const jobNum = n => String(n+1).padStart(2,'0');
-  const positions = new Map();
-  function addPosition(id, title, company, facts, entries, version, color, symbol) {
-    const jd = entries.map(row => row[3]).join('\n');
-    const items = entries.map(([group,name,text],source) => ({group,name,text,source}));
-    positions.set(id,{title,company,facts,jd,items,version,color,symbol,headings:entries.map(row=>row[0])});
-    jobNames[id] = title;
-  }
-  addPosition('senior','高级产品经理','字节跳动','北京 · 3–5 年 · 互联网 / AI',[
-    [0,'AI 产品规划','设计求职产品的核心流程，制定版本计划。','负责 AI 求职产品的规划与落地，定义核心工作流。'],
-    [0,'跨团队交付','协调设计、算法和工程团队，推进迭代。','与设计、算法和工程团队协作，推动版本迭代。'],
-    [0,'数据驱动的迭代','结合用户访谈和行为数据验证改版效果。','基于用户反馈与数据分析，持续优化体验。'],
-    [1,'产品经验','具备至少 3 年产品经理工作经验。','3 年以上产品经理经验，有 AI 产品经验优先。'],
-    [1,'结构化思考','能拆解复杂需求，并推动多团队达成共识。','具备结构化思考与跨团队推动能力。'],
-    [2,'行业背景','有招聘、简历或教育产品经验。','熟悉简历、招聘或教育行业者优先。']
-  ],2,'#176b52','<path d="M4 9v7M9 4v14M14 7v13M19 5v9" stroke="white" stroke-width="3"/>');
-  addPosition('ai','AI 产品经理','云帆科技','上海 · 2–4 年 · 企业服务',[
-    [0,'智能助手设计','设计企业知识库搜索和问答流程。','负责企业知识助手的检索与问答体验。'],
-    [0,'效果评测','定义回答准确性和可用性指标。','搭建问答评测集并跟踪模型版本效果。'],
-    [1,'产品经验','有两年以上企业软件产品经验。','要求 2 年以上 B 端软件产品经验。'],
-    [2,'技术理解','了解检索增强生成。','熟悉 RAG 应用优先。']
-  ],0,'#337c89','<path d="M3 19 11 3l1 16zm11 0 1-11 7 11z" fill="white"/>');
-  addPosition('growth','增长产品经理','青禾教育','杭州 · 3–5 年 · 在线教育',[
-    [0,'转化分析','拆解注册到首课的转化漏斗。','分析注册、试听、付费各环节的流失原因。'],
-    [1,'实验设计','能独立设计与复盘 A/B 测试。','有完整的增长实验经验，能判读实验结果。'],
-    [2,'行业经验','了解在线课程的用户路径。','有教育行业经验优先。']
-  ],1,'#727e4c','<path d="M12 21C4 19 3 13 3 8c7 1 9 6 9 13M12 15C11 7 16 3 22 3c-1 7-4 11-10 12" fill="white"/>');
-
-  function registerJob(title,company,jd) {
-    const id = 'jd-' + (++jobSequence);
-    jobNames[id] = title;
-    positions.set(id,{title,company:company || '公司未填写',jd,facts:'本页添加',version:0,items:[],color:'var(--crud)'});
-    return id;
-  }
-  function jobButton(action,label,icon,primary=false){
-    return `<button type="button" data-job-action="${action}" class="btn ${primary?'btn-brand':''}">${icon?jobIcon(icon):''}${label}</button>`;
-  }
-  function jobSource(job,standalone=false){
-    let lastGroup;
-    const lines=job.jd.split('\n').map((line,i)=>{
-      const group=job.symbol ? job.headings[i] : null;
-      const heading=group!=null && lastGroup!==group ? '<h3>'+groups[group]+'</h3>' : '';
-      lastGroup=group;
-      const text=safeJob(line);
-      return heading+`<p><b>${jobNum(i)}</b><span style="white-space:pre-wrap;min-width:0">${!standalone && job.items[jobLine]?.source===i?'<mark>'+text+'</mark>':text}</span></p>`;
-    }).join('');
-    return `<aside class="jobs-source">
-      <header><div class="jobs-flex"><h3 class="grow" style="margin:0">${jobIcon('file-text')} JD 原文</h3>
-      ${standalone?'':jobButton('source','查看全文','')}</div>
-      <small class="jobs-meta">${safeJob(job.company)} · ${safeJob(job.title)}</small></header>
-      ${lines}</aside>`;
-  }
-  function jobProfile(job){
-    const info = job.version ? 'V'+job.version+' · 已确认' : job.items.length?'待确认':'待整理';
-    const rows=groups.map((group,index)=>{
-      const body=job.items.map((item,i)=>{
-        if(item.group!==index) return '';
-        const quote=job.jd.split('\n')[item.source];
-        return `<button class="jobs-item" data-line="${i}" aria-pressed="${jobLine===i}">
-          <b>${jobNum(i)}</b><span class="grow"><strong>${safeJob(item.name)}</strong><span>${safeJob(item.text)}</span>
-          ${jobLine===i && quote?'<small class="jobs-inline">原文 · '+safeJob(quote)+'</small>':''}</span>
-          ${jobLine===i?jobIcon('scan'):''}</button>`;
-      }).join('');
-      return body?`<section class="jobs-group"><h3>${group}</h3>${body}</section>`:'';
-    }).join('');
-    return `<div class="jobs-split"><section class="jobs-detail">
-      <div class="jobs-flex"><h2>${safeJob(job.title)}</h2><span class="jobs-meta brand-text">${info}</span>
-      <div class="grow"></div>${jobButton('edit',job.items.length?'编辑画像':'整理画像','edit')}
-      ${job.items.length && !job.version?jobButton('confirm','确认画像','check',true):''}</div>
-      <p class="jobs-facts">${safeJob(job.facts)} · ${job.symbol?'示例岗位':'仅本次打开有效'}</p>
-      ${rows||'<div class="jobs-empty">已保存 JD。点击「整理画像」从原文逐条核对要求。<br>离线原型不会调用 AI。</div>'}
-      </section>${jobSource(job)}</div>`;
-  }
-  const jobReports=[
-    ['ATS 结构',82,'基本信息与经历字段齐全','工作经历、教育和技能均可识别。建议为每段项目补上起止月份，便于核对时间线。','项目经历','把项目周期放在项目名称旁，统一日期格式。'],
-    ['内容质量',76,'项目结果还不够具体','简历说明了实现方式和技术栈，但读者无法判断改动给用户带来了什么。','工作经历','补充可核对的前后对比，例如上线前后的加载时间或用户反馈。'],
-    ['岗位匹配',71,'优先补充产品决策经历','简历体现了前端交付经验。目标岗位还要求定义核心流程、规划版本，现有描述不足以证明这些职责。','项目经历','如果参与过需求讨论，写清你的建议、取舍依据和上线后如何验证。没有承担过的职责不要补写。']
-  ];
-  function jobAnalysis(job){
-    const picker=`<div class="jobs-flex"><label for="jobs-resume">评估简历</label><select class="select" id="jobs-resume" style="width:auto;max-width:100%">${Object.entries(resumeIds).map(([key,title])=>`<option value="${key}" ${key===jobResume?'selected':''}>${title}</option>`).join('')}</select></div>`;
-    if(!job.version) return picker+'<div class="jobs-empty"><h2>先确认岗位画像</h2>核对职责与必备能力后，再与简历对照。<br>'+jobButton('profile','核对画像','list-checks',true)+'</div>';
-    if(selectedJob!=='senior'||jobResume!=='sample'||job.version!==2) return picker+'<div class="jobs-empty"><h2>这组材料还没有评估记录</h2>离线原型仅提供「高级产品经理 V2」与「我的求职简历」的示例报告。<br>'+ (positions.get('senior')?.version===2?jobButton('example','查看示例报告','bar-chart',true):'')+'</div>';
-    const report=jobReports[jobMetric];
-    return picker+`<div class="jobs-scores">${jobReports.map(([label,score],i)=>`<button class="jobs-score" aria-pressed="${i===jobMetric}" data-metric="${i}">${label}<strong>${score}<small class="jobs-meta"> / 100</small></strong><i style="--score:${score}%"></i></button>`).join('')}</div>
-      <div class="jobs-split"><section><p class="jobs-facts">示例报告 · 高级产品经理 V2 · 我的求职简历</p><h2>${report[2]}</h2><p class="jobs-facts" style="line-height:2">${report[3]}</p></section>
-      <aside class="jobs-source"><h3 style="margin-top:0">建议修改 · ${report[4]}</h3><p>${report[5]}</p></aside></div>`;
-  }
-  function renderJob(){
-    const query=searchJobs.value.trim().toLowerCase();
-    const result=[...positions].filter(([,j])=>(j.title+' '+j.company).toLowerCase().includes(query));
-    const active=result.find(([id])=>id===selectedJob)||result[0];
-    $('#jobs-count').innerHTML='全部岗位 · '+positions.size+jobIcon('chevron-down');
-    $('.jobs-strip').innerHTML=result.map(([id,j])=>`<button class="jobs-choice" data-pick="${id}" aria-pressed="${id===active[0]}">
-      <span class="jobs-mark" style="background:${j.color}">${j.symbol?'<svg viewBox="0 0 24 24">'+j.symbol+'</svg>':jobIcon('briefcase')}</span>
-      <span class="grow"><strong>${safeJob(j.title)}</strong><small>${safeJob(j.company)}</small></span>
-      <em class="${j.version?'':'pending'}">${j.version?'已确认':j.items.length?'待确认':'待整理'}</em></button>`).join('');
-    if(!active){jobBody.innerHTML='<div class="jobs-empty">'+(positions.size?'未找到岗位，请更换搜索词。':'添加一份 JD，开始整理岗位要求。')+'</div>';return}
-    if(selectedJob!==active[0]){selectedJob=active[0];jobLine=0;jobTab='profile'}
-    const job=active[1];
-    jobBody.innerHTML=`<div class="jobs-bar">
-      ${[['profile','岗位画像','list-checks'],['match','简历评估','bar-chart'],['source','JD 原文','file-text']].map(([key,label,icon])=>`<button class="jobs-tab" data-job-action="${key}" aria-pressed="${jobTab===key}">${jobIcon(icon)}${label}</button>`).join('')}
-      <div class="jobs-actions">${jobButton('chat','在 Chat 中调整','message')}${jobButton('practice','准备面试','user',true)}</div>
-      </div>${jobTab==='profile'?jobProfile(job):jobTab==='match'?jobAnalysis(job):jobSource(job,true)}
-      <footer style="margin-top:30px;padding-top:16px;border-top:var(--rule)" class="jobs-flex"><small class="grow jobs-meta">离线演示 · 所有修改仅在本次打开期间保留</small>${jobButton('remove','删除岗位','trash')}</footer>`;
-    const picked=$('.jobs-choice[aria-pressed=true]');
-    if(picked) {
-      const strip=$('.jobs-strip');
-      const x=picked.getBoundingClientRect().left-strip.getBoundingClientRect().left;
-      if(x<0 || x+picked.offsetWidth>strip.clientWidth) strip.scrollLeft+=x;
-    }
-  }
-  function pickJob(id,tab='profile'){
-    jobLine=0;
-    jobTab=tab;
-    searchJobs.value='';
-    go('jobs',{job:id});
-    desk.scrollTop=0;
-  }
-  function showJobForm(title,body,submit,save){
-    jobForm.innerHTML=`<div class="jobs-flex"><h2 id="jobs-dialog-title" class="grow">${title}</h2><button type="button" aria-label="关闭" data-dismiss>${jobIcon('x')}</button></div>
-      ${body}<footer><button type="button" class="btn" data-dismiss>取消</button><button class="btn btn-brand" type="submit">${submit}</button></footer>`;
-    jobForm.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>jobModal.close());
-    jobForm.onsubmit=e=>{
-      e.preventDefault();
-      if(save(new FormData(jobForm))!==false) jobModal.close();
-    };
-    jobModal.showModal();
-  }
-  $('#jobs-count').onclick=()=>{
-    jobForm.innerHTML='<header class="jobs-flex"><h2 class="grow" id="jobs-dialog-title">全部岗位</h2><button type="button" aria-label="关闭">'+jobIcon('x')+'</button></header>';
-    jobForm.querySelector('button').onclick=()=>jobModal.close();
-    if(!positions.size)jobForm.insertAdjacentHTML('beforeend','<p class="jobs-meta">尚未添加岗位</p>');
-    positions.forEach((job,id)=>{
-      const option=document.createElement('button');
-      option.type='button';
-      option.className='jobs-item';
-      option.setAttribute('aria-pressed',String(id===selectedJob));
-      option.innerHTML='<span><strong>'+safeJob(job.title)+'</strong><span>'+safeJob(job.company)+'</span></span>';
-      option.onclick=()=>{jobModal.close();pickJob(id)};
-      jobForm.append(option);
-    });
-    jobModal.showModal();
-  };
-  $('#jobs-add').onclick=()=>showJobForm('添加目标岗位',`
-    <label>岗位名称<input class="input" required pattern=".*\\S.*" maxlength="60" name="title" placeholder="例如，产品经理"></label>
-    <label>公司名称（选填）<input class="input" maxlength="50" name="company"></label>
-    <label>JD 原文<textarea name="jd" class="textarea" rows="9" maxlength="20000" required placeholder="粘贴岗位职责和任职要求，建议每条独立一行"></textarea></label>
-    <p class="jobs-meta">原文保留在当前页面。保存后可以手动整理画像。</p>`,'保存岗位',data=>{
-      const jd=data.get('jd').trim();
-      if(!jd){jobForm.elements.jd.focus();return false}
-      pickJob(registerJob(data.get('title').trim(),data.get('company').trim(),jd));
-    });
-  function editJob(job){
-    const lines=job.jd.split('\n');
-    const entries=job.items.length?job.items:lines.flatMap((line,source)=>line.trim()?[{source,group:0,name:line.slice(0,16),text:line}]:[]).slice(0,12);
-    function addRow(row){
-      const el=document.createElement('div');
-      el.className='jobs-rule';
-      el.dataset.source=row.source;
-      el.innerHTML=`<select aria-label="类别" class="select">${groups.map((g,i)=>`<option value="${i}" ${row.group===i?'selected':''}>${g}</option>`).join('')}</select>
-        <input aria-label="要求名称" required pattern=".*\\S.*" class="input" value="${safeJob(row.name)}">
-        <button type="button" aria-label="移除要求">${jobIcon('trash')}</button>
-        <textarea aria-label="要求说明" class="textarea" rows="2" required>${safeJob(row.text)}</textarea>`;
-      el.querySelector('button').onclick=()=>el.remove();
-      $('#jobs-rules').append(el);
-    }
-    showJobForm('编辑岗位画像',`<p class="jobs-meta">${safeJob(job.title)} · 保存为待确认草稿，JD 原文保持不变。</p>
-      <label>地点、年限与行业<input name="facts" class="input" value="${safeJob(job.facts)}"></label>
-      <div id="jobs-rules"></div><button type="button" class="btn" id="jobs-new-row">添加要求</button>
-      <p role="alert" class="danger-text"></p>`,'保存草稿',data=>{
-        const rows=$$('.jobs-rule').map(el=>({source:Number(el.dataset.source),group:Number(el.querySelector('select').value),name:el.querySelector('input').value.trim(),text:el.querySelector('textarea').value.trim()}));
-        if(!rows.length||rows.some(r=>!r.name||!r.text)){$('#jobs-form [role=alert]').textContent='请至少填写一条完整要求。';return false}
-        job.items=rows.sort((a,b)=>a.group-b.group);
-        job.facts=data.get('facts').trim();
-        job.lastVersion=job.version||job.lastVersion||0;
-        job.version=0;
-        jobLine=0;
-        renderJob();
-      });
-    entries.forEach(addRow);
-    $('#jobs-new-row').onclick=()=>{addRow({group:0,source:-1,name:'',text:''});$('.jobs-rule:last-child input').focus()};
-  }
-  searchJobs.oninput=()=>{
-    renderJob();
-    if(selectedJob && positions.has(selectedJob)) history.replaceState(null,'','#/jobs/'+selectedJob);
-  };
-  desk.onchange=e=>{if(e.target.id==='jobs-resume'){jobResume=e.target.value;renderJob()}};
-  desk.addEventListener('click',e=>{
-    const button=e.target.closest('button');
-    if(!button||jobModal.contains(button))return;
-    const {pick,line,metric,jobAction:action}=button.dataset;
-    if(pick)return pickJob(pick);
-    if(line!==undefined){
-      jobLine=Number(line);
-      $$('.jobs-item').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));
-      const y=button.getBoundingClientRect().top;
-      renderJob();
-      const next=$('.jobs-item[aria-pressed=true]');
-      const mark=$('.jobs-source mark');
-      if(mark){
-        const source=mark.closest('.jobs-source');
-        source.scrollTop+=mark.getBoundingClientRect().top-source.getBoundingClientRect().top-source.clientHeight/2;
-      }
-      next.focus({preventScroll:true});
-      desk.scrollTop+=next.getBoundingClientRect().top-y;
-      return;
-    }
-    if(metric!==undefined){jobMetric=Number(metric);renderJob();return}
-    const job=positions.get(selectedJob);
-    if(['profile','match','source'].includes(action)){jobTab=action;renderJob();return}
-    if(action==='edit') editJob(job);
-    if(action==='confirm'){
-      job.version=(job.lastVersion||0)+1;
-      renderJob();
-      toast('已确认岗位画像 V'+job.version);
-    }
-    if(action==='example'){jobResume='sample';pickJob('senior','match')}
-    if(action==='chat'){
-      go('workbench',{job:selectedJob,resume:jobResume});
-      startChatTask('修改简历');
-    }
-    if(action==='practice')go('history',{job:selectedJob,resume:jobResume});
-    if(action==='remove')showJobForm('删除岗位？','<p class="jobs-facts">将移除「'+safeJob(job.title)+'」和对应的岗位画像。本次打开期间无法撤销。</p>','确认删除',()=>{
-      positions.delete(selectedJob);
-      delete jobNames[selectedJob];
-      if(jobContext===selectedJob)jobContext='';
-      pickJob(positions.keys().next().value||'');
-    });
-  });
-  ['#wb-back-job', '#iv-back-job', '#report-back-job'].forEach((selector) => {
-    $(selector).addEventListener('click', () => go('jobs', { job: selector === '#iv-back-job' ? $('#iv-job').value : jobContext }));
-  });
-
-  /* ---------- 面试 ---------- */
-  const iv = $('#iv');
-  const ivAnswer = $('#iv-answer');
-  const ivSend = $('#iv-send');
-  const ivThread = $('#iv-thread');
-  const ivQuestions = [
-    { section: '工作经历', text: '你提到组件与测试规范支撑了 6 个业务团队复用。请说明你是如何推动跨团队采用、如何处理不配合的情况，以及最后如何衡量规范是否真正生效。' },
-    { section: '岗位匹配', text: '如果目标岗位更偏 AI 产品，你会如何补齐相关经验？请结合你已有的项目经历说明可迁移的能力。' }
-  ];
-  let ivStarted = false;
-  let ivAnswered = 0;
-
-
-  const firstInterviewQuestion = $('#iv-questions > .iv-q .iv-bubble').textContent.trim();
-  const genericQuestions = [
-    '请进一步说明你在这段经历中负责的部分、遇到的困难，以及如何验证结果。',
-    '如果加入目标团队，你会怎样将前面提到的经验应用到新岗位？'
-  ];
-  function renderInterviewSetup(selectedResume) {
-    const resume = $('#iv-resume');
-    const job = $('#iv-job');
-    resume.replaceChildren(...Object.entries(resumeIds).map(([id, name]) => new Option(name, id)));
-    job.replaceChildren(new Option('通用练习', ''), ...Object.entries(jobNames).map(([id, name]) => new Option(name, id)));
-    $('#iv-start').disabled = ivStarted;
-    $('#iv-resume-practice').hidden = !ivStarted;
-    resume.value = Object.hasOwn(resumeIds, selectedResume) ? selectedResume : 'sample';
-    job.value = jobContext;
-    updateInterviewJD();
-  }
-  function updateInterviewJD() {
-    const id = $('#iv-job').value;
-    $('#iv-jd-note').textContent = positions.get(id)?.jd || '';
-    $('#iv-back-job').hidden = !id;
-  }
-  $('#iv-job').addEventListener('change', updateInterviewJD);
-  $('#iv-resume-practice').addEventListener('click', () => go('interview'));
-
-  function updateProgress() {
-    const total = ivQuestions.length + 1;
-    $('#iv-progress-text').textContent = ivAnswered + ' / ' + total + ' 已答';
-    $('#iv-progress-bar').style.width = (ivAnswered / total) * 100 + '%';
-  }
-
-  function startInterview() {
-    if (ivStarted) return;
-    ivStarted = true;
-    jobContext = $('#iv-job').value;
-    const resume = resumeIds[$('#iv-resume').value];
-    activePractice = { id: String(Date.now()), resume, job: jobContext };
-    const specific = resume === resumeIds.sample && (!jobContext || jobContext === 'senior');
-    const first = $('#iv-questions > .iv-q .iv-bubble');
-    first.textContent = specific ? firstInterviewQuestion : '请结合「' + resume + '」介绍一段与' + (jobContext ? '「' + jobNames[jobContext] + '」岗位' : '你的目标') + '有关的经历，说明你采取的行动与结果。';
-    const paper = $('#iv-paper-slot');
-    if (resume === resumeIds.sample) renderPaper(paper, 'mini');
-    else paper.textContent = resume + ' · 暂无独立示例正文。';
-    const custom = positions.get(jobContext);
-    const jobMaterial = $('#iv-job-material');
-    jobMaterial.hidden = false;
-    jobMaterial.textContent = custom ? custom.title + '\n\n' + custom.jd : '本场为通用练习。';
-    $('#iv-sample-job').hidden = !custom;
-    $('#iv-hint-text').textContent = '';
-    go('interview', { job: jobContext });
-    ivAnswered = 0;
-    ivThread.replaceChildren();
-    $('#iv-questions > .iv-q > .iv-a')?.remove();
-    ivAnswer.value = '';
-    $('#iv-finish').disabled = true;
-    $('#iv-finish').textContent = '结束练习';
-    $('#iv-questions').hidden = false;
-    $('#iv-hint').hidden = false;
-    $('#iv-hint-text').textContent = '使用已选材料，共 3 道示例题。';
-    ivAnswer.disabled = false;
-    ivAnswer.placeholder = '请输入你的回答...';
-    ivAnswer.focus();
-    ivSend.disabled = true;
-    ivSend.innerHTML = '<svg class="icon" style="width:15px;height:15px"><use href="#i-send"/></svg>';
-    $('#iv-progress').hidden = false;
-    $('#iv-finish').hidden = false;
-    updateProgress();
-    iv.classList.remove('show-tools');
-  }
-
-  function questionHTML(index) {
-    return `<div class="iv-q" data-q="${index + 1}">
-      <div class="iv-q-head"><span class="iv-bot"><svg class="icon"><use href="#i-bot"/></svg></span>
-      <div class="iv-q-body"><p class="iv-q-label">AI 面试官 · ${activePractice.resume === resumeIds.sample && (!activePractice.job || activePractice.job === 'senior') ? ivQuestions[index].section : '经历与岗位'}</p><div class="iv-bubble">${activePractice.resume === resumeIds.sample && (!activePractice.job || activePractice.job === 'senior') ? ivQuestions[index].text : genericQuestions[index]}</div></div></div>
-    </div>`;
-  }
-
-  function submitAnswer() {
-    const text = ivAnswer.value.trim();
-    if (!ivStarted || ivAnswer.disabled || !text) return;
-    const answer = document.createElement('div');
-    answer.className = 'iv-a';
-    answer.innerHTML = '<div class="iv-a-body"><p class="iv-a-label">你的回答</p><p class="iv-a-bubble"></p></div><span class="iv-me"><svg class="icon" style="width:15px;height:15px"><use href="#i-user"/></svg></span>';
-    $('.iv-a-bubble', answer).textContent = text;
-    if (ivAnswered === 0) {
-      $('.iv-q[data-q="1"]').appendChild(answer);
-    } else {
-      const last = ivThread.lastElementChild;
-      if (last && last.classList.contains('iv-q')) last.appendChild(answer);
-    }
-    ivAnswer.value = '';
-    ivAnswered += 1;
-    ivSend.disabled = true;
-    updateProgress();
-    $('#iv-scroll').scrollTop = $('#iv-scroll').scrollHeight;
-
-    if (ivAnswered <= ivQuestions.length) {
-      ivThread.insertAdjacentHTML('beforeend', questionHTML(ivAnswered - 1));
-      ivAnswer.focus();
-    } else {
-      ivAnswer.disabled = true;
-      ivAnswer.placeholder = '本场 3 题已完成';
-      $('#iv-finish').textContent = '查看练习结果';
-    }
-    $('#iv-finish').disabled = false;
-    if (ivAnswer.disabled) $('#iv-finish').focus();
-    $('#iv-scroll').scrollTop = $('#iv-scroll').scrollHeight;
-  }
-
-  $('#iv-start').addEventListener('click', startInterview);
-  ivSend.addEventListener('click', () => {
-    if (!ivStarted) startInterview();
-    else submitAnswer();
-  });
-  ivAnswer.addEventListener('input', () => { ivSend.disabled = !ivAnswer.value.trim(); });
-  ivAnswer.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-      event.preventDefault();
-      submitAnswer();
-    }
-  });
-  $('#iv-finish').addEventListener('click', () => {
-    if (!ivStarted || !ivAnswered) return;
-    if (ivAnswered <= ivQuestions.length && !confirm('还有未回答的题目。结束本次练习？')) return;
-    $('#practice-result').textContent = '本次已回答 ' + ivAnswered + ' / ' + (ivQuestions.length + 1) + ' 题。下方评分为固定报告示例。';
-    ivStarted = false;
-    $('#iv-questions').hidden = true;
-    $('#iv-hint').hidden = true;
-    $('#iv-progress').hidden = true;
-    $('#iv-finish').hidden = true;
-    ivAnswer.disabled = true;
-    ivAnswer.placeholder = '开始练习后输入回答';
-    ivSend.disabled = true;
-    const record = { ...activePractice, count: ivAnswered };
-    practiceRecords.set(record.id, record);
-    activePractice = null;
-    const row = document.createElement('article');
-    row.className = 'history-card';
-    const title = document.createElement('h3');
-    title.textContent = (jobNames[record.job] || '通用练习') + ' · ' + record.resume + ' · ' + record.count + ' / 3 题';
-    const button = document.createElement('button');
-    button.className = 'btn btn-sm';
-    button.type = 'button';
-    button.textContent = '查看练习结果';
-    button.addEventListener('click', () => go('report', { record: record.id }));
-    const details = document.createElement('div');
-    const meta = document.createElement('p');
-    meta.className = 'meta';
-    meta.textContent = new Date(Number(record.id)).toLocaleString('zh-CN') + ' · ' + (record.count === 3 ? '已完成' : '提前结束');
-    details.append(title, meta);
-    row.append(details, button);
-    $('#practice-records').prepend(row);
-    go('report', { record: record.id });
-  });
-  $('#iv-hint-close').addEventListener('click', () => { $('#iv-hint').hidden = true; });
-  $$('[data-iv-panel]').forEach((tab) => tab.addEventListener('click', () => {
-    $$('[data-iv-panel]').forEach((item) => item.classList.toggle('is-active', item === tab));
-    $$('[data-iv-content]').forEach((panel) => { panel.hidden = panel.dataset.ivContent !== tab.dataset.ivPanel; });
-  }));
-  $('#iv-show-tools').addEventListener('click', () => iv.classList.add('show-tools'));
-  let ivExpandButton = null;
-  $('#iv-collapse').addEventListener('click', () => {
-    if (window.innerWidth <= 767) {
-      iv.classList.remove('show-tools');
-      return;
-    }
-    iv.classList.add('iv-collapsed');
-    if (!ivExpandButton) {
-      ivExpandButton = document.createElement('button');
-      ivExpandButton.type = 'button';
-      ivExpandButton.className = 'tool-btn';
-      ivExpandButton.style.cssText = 'position:absolute;right:12px;top:12px;z-index:30;background:rgb(var(--surface))';
-      ivExpandButton.innerHTML = '<svg class="icon" style="width:14px;height:14px"><use href="#i-panel-right-close"/></svg>展开侧边栏';
-      ivExpandButton.addEventListener('click', () => {
-        iv.classList.remove('iv-collapsed');
-        ivExpandButton.remove();
-        ivExpandButton = null;
-      });
-      $('.iv-main', iv).appendChild(ivExpandButton);
-    }
-  });
-
   /* ---------- 设置 ---------- */
   $$('[data-settings-tab]').forEach((tab) => tab.addEventListener('click', () => {
     $$('[data-settings-tab]').forEach((item) => item.classList.toggle('is-active', item === tab));
@@ -2899,7 +2591,6 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   document.addEventListener('click', (event) => {
     const card = event.target.closest('.resume-card');
     const destination = event.target.closest('[data-go]');
-    if (event.target.closest('[data-match]')) {jobTab='match';jobResume='sample';if(positions.has('senior'))selectedJob='senior';}
     if (card && destination && !card.classList.contains('imported')) selectResume(card.dataset.title);
   }, true);
 
@@ -2916,13 +2607,20 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
     if (resume) return go(resume[2] === 'edit' ? 'editor' : 'workbench', { ...options, resume: resume[1] });
     if (job) return go('jobs', { ...options, job: job[1] });
     if (record) return go('report', { ...options, record: record[1] });
-    if (practice) return go(activePractice?.id === practice[1] ? 'interview' : 'history', options);
+    if (practice) return go('history', options);
     let view = Object.keys(routes).find((key) => routes[key] === path) || path;
     if (view === 'editor' && !currentResume) options.resume = 'sample';
     go(shellViews.includes(view) || view === 'login' ? view : 'landing', options);
   }
-  window.addEventListener('hashchange', openRoute);
-  openRoute();
+  let ready = 0;
+  window.moduleReady = () => {
+    if (++ready !== 2) return;
+    jobsAPI = jobsFrame.contentWindow.jobsAPI;
+    window.addEventListener('hashchange', openRoute);
+    openRoute();
+  };
+  jobsFrame.srcdoc = '<!doctype html><html lang="zh-CN">' + $('#jobs-source').innerHTML + '</html>';
+  interviewFrame.srcdoc = '<!doctype html><html lang="zh-CN">' + $('#interview-source').innerHTML + '</html>';
 })();
 
 </script>

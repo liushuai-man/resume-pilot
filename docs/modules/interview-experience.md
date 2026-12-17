@@ -6,7 +6,7 @@
 
 面向正在准备求职面试的人。用户带着一份简历或一个训练目标进入，完成问答后能找到具体证据，决定下一步要讨论、修改简历还是练习。
 
-本文记录目标体验。现有契约见 [V3 产品范围](../product/v3-product-spec.md)、[ADR-003](../decisions/ADR-003-product-module-boundaries.md) 和 [模块核对](../testing/v3-module-alignment-review.md)。[离线交互原型](../design/prototypes/interview.html) 使用前端开发岗位样例，供评审交互。示例分数、题目和角色文案均不构成评分规则或模型评测结果。
+本文记录目标体验。现有契约见 [V3 产品范围](../product/v3-product-spec.md)、[ADR-003](../decisions/ADR-003-product-module-boundaries.md) 和 [模块核对](../testing/v3-module-alignment-review.md)。[离线交互原型](../../resume-pilot-prototype-v2-refined.html#/interviews) 使用前端开发岗位样例，供评审交互。示例分数、题目和角色文案均不构成评分规则或模型评测结果。
 
 ## 一、职责与优先级
 
