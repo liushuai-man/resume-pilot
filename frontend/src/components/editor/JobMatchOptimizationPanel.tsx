@@ -16,6 +16,7 @@ export default function JobMatchOptimizationPanel({
   onResumeChanged,
   restoredDraft,
   onSaveDraft,
+  onPendingChange,
 }: {
   jobId: string;
   resumeId: string;
@@ -24,6 +25,7 @@ export default function JobMatchOptimizationPanel({
   onResumeChanged: (resume: Resume) => void;
   restoredDraft?: string;
   onSaveDraft?: (text: string) => Promise<void>;
+  onPendingChange?: (text: string | null, busy: boolean) => void;
 }) {
   const [facts, setFacts] = useState('');
   const [result, setResult] = useState<JobMatchOptimizationResult | null>(null);
@@ -36,6 +38,10 @@ export default function JobMatchOptimizationPanel({
   const [rematchFailed, setRematchFailed] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
   const [rejected, setRejected] = useState(false);
+
+  useEffect(() => {
+    onPendingChange?.(versionId || rejected ? null : draft, loading);
+  }, [draft, loading, versionId, rejected, onPendingChange]);
 
   useEffect(() => {
     void jobApi.getLatestMatch(jobId, resumeId).then((response) => {

@@ -1,5 +1,5 @@
 import CrudButton from '@/components/common/CrudButton';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { aiApi, type ChatReviewDraft } from '@/api/ai.api';
 import { notification } from '@/components/common/Notification';
 import { jobApi } from '@/api/job.api';
@@ -30,9 +30,10 @@ interface Props {
   conversationId: string;
   onJobCreated: (job: JobDescription) => void;
   onResumeChanged: (resume: Resume) => void;
+  onReviewChange: (review: ChatReviewDraft | null | undefined, busy: boolean) => void;
 }
 
-export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, draftKey, conversationId, onJobCreated, onResumeChanged }: Props) {
+export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, draftKey, conversationId, onJobCreated, onResumeChanged, onReviewChange }: Props) {
   const [initialDraft] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey) || '{}') as { title?: string; rawText?: string }; }
     catch { return {}; }
@@ -46,6 +47,17 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
   const [requirementIndex, setRequirementIndex] = useState<number | null>(null);
   const [savedReview, setSavedReview] = useState<ChatReviewDraft | null>(null);
   const [restoredText, setRestoredText] = useState<string>();
+  const pendingChanged = useCallback((text: string | null, loading: boolean) => {
+    if (job && match && requirementIndex !== null) {
+      onReviewChange(text === null ? null : text ? {
+        jobId: job.id, jobProfileId: match.jobProfileId, analysisId: match.id, requirementIndex, text,
+      } : undefined, loading);
+    }
+  }, [job, match, requirementIndex, onReviewChange]);
+  useEffect(() => {
+    if (requirementIndex === null) onReviewChange(undefined, busy);
+  }, [requirementIndex, busy, onReviewChange]);
+  useEffect(() => () => onReviewChange(undefined, false), [onReviewChange]);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -159,7 +171,7 @@ export default function ChatTaskPanel({ task, resume, job, profile, isLoggedIn, 
           setSavedReview({ ...draft, jobProfileId: match.jobProfileId });
           notification.success('审阅草稿已存到账号');
         }}
-        onResumeChanged={onResumeChanged} />
+        onPendingChange={pendingChanged} onResumeChanged={onResumeChanged} />
     )}
   </section>;
 }

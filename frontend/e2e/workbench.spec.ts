@@ -113,7 +113,9 @@ test('job reports stay scoped during resume switching and historical evidence re
 });
 
 
-test('Chat confirms JD creation and runs structure checking through the business API', async ({ page }) => {
+for (const enterInterview of [false, true]) test(enterInterview
+  ? '面试准备核对编辑中和已保存的草稿，应用成功才跳转'
+  : 'Chat confirms JD creation and runs structure checking through the business API', async ({ page }) => {
   const date = '2026-01-01T00:00:00.000Z';
   const resume = { id: 'resume-a', title: '测试简历', updated_at: date, content: {} };
   const session = { id: '11111111-1111-4111-8111-111111111111', title: '测试会话' };
@@ -121,6 +123,7 @@ test('Chat confirms JD creation and runs structure checking through the business
   const confirmed = { id: 'profile-ready', jobDescriptionId: 'job-ready', jobTitle: '已确认岗位', version: 1, status: 'confirmed' };
   const readyJob = { id: 'job-ready', title: '已确认岗位', rawText: '岗位需要沟通', latestProfile: confirmed };
   let applied = 0;
+  let stale = false;
   let reviewDraft: object | null = null;
   const match = () => ({
     id: 'analysis', jobDescriptionId: readyJob.id, jobProfileId: confirmed.id, jobProfileVersion: 1,
@@ -155,7 +158,7 @@ test('Chat confirms JD creation and runs structure checking through the business
     }
     if (path === '/api/jobs') return ok([readyJob, ...jobs]);
     if (path === '/api/jobs/job-ready/profiles') return ok([confirmed]);
-    if (path === '/api/jobs/job-ready/match/latest') return ok(match());
+    if (path === '/api/jobs/job-ready/match/latest') return ok({ ...match(), stale });
     if (path === '/api/jobs/job-ready/match') {
       expect(req.postDataJSON()).toMatchObject({ resumeId: resume.id });
       return ok(match());
@@ -201,8 +204,40 @@ test('Chat confirms JD creation and runs structure checking through the business
   await page.getByRole('button', { name: '生成岗位定向建议' }).click();
   await expect(page.getByRole('textbox', { name: '建议文本（可调整）' })).toHaveValue('与产品团队共同维护后台');
   expect(applied).toBe(0);
+  const prepare = page.getByRole('button', { name: '准备面试', exact: true });
+  if (enterInterview) {
+    const editor = page.getByRole('textbox', { name: '建议文本（可调整）' });
+    await editor.fill('尚未保存的编辑');
+    await prepare.click();
+    await expect(page.getByRole('dialog')).toContainText('尚未保存的编辑');
+    await page.getByRole('button', { name: '返回审阅' }).click();
+    await expect(editor).toHaveValue('尚未保存的编辑');
+    await editor.fill('与产品团队共同维护后台');
+  }
   await page.getByRole('button', { name: '保存审阅草稿', exact: true }).click();
   await expect(page.getByText('此会话有已保存的审阅草稿。')).toBeVisible();
+  if (enterInterview) {
+    const target = /\/interviews\?resumeId=resume-a&jobId=job-ready&jobProfileId=profile-ready/;
+    await prepare.click();
+    await page.getByRole('button', { name: '使用正式版本' }).click();
+    await expect(page).toHaveURL(target);
+    expect(applied).toBe(0);
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText('此会话有已保存的审阅草稿。')).toBeVisible();
+    await prepare.click();
+    stale = true;
+    const apply = page.getByRole('button', { name: '应用后准备面试' });
+    await apply.click();
+    await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
+    expect(applied).toBe(0);
+    stale = false;
+    await apply.click();
+    await expect(page).toHaveURL(target);
+    expect(applied).toBe(1);
+    return;
+  }
   await page.reload();
   await page.getByRole('button', { name: '恢复审阅草稿', exact: true }).click();
   await expect(page.getByRole('textbox', { name: '建议文本（可调整）' })).toHaveValue('与产品团队共同维护后台');
