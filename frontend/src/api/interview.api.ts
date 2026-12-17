@@ -2,6 +2,7 @@ import request from '@/utils/request';
 import { postSse, type SseEnvelope } from './sse-client';
 
 export interface Question {
+  topic?: string;
   id: string;
   content: string;
   section: string;
@@ -35,7 +36,19 @@ export interface InterviewDimensionScore {
   evidence?: Array<{ questionId: string; answerExcerpt: string; rationale: string }>;
 }
 
+export interface SimulationReview {
+  version: string;
+  impressions: Array<{ questionId: string; quote: string; text: string }>;
+  plan: Array<{ questionId: string; goal: string; exercise: string }>;
+  items: Array<{ questionId: string; intent: string; outline: string;
+    checks: Array<{ resumeQuote: string; answerQuote: string }> }>;
+}
+
 export interface InterviewReportData {
+  review?: SimulationReview;
+  questions?: Array<Question & { followUpFrom?: string }>;
+  answers?: Answer[];
+  skipped?: string[];
   overallScore: number;
   introductionEvaluation?: string;
   strengths: string[];
@@ -43,14 +56,16 @@ export interface InterviewReportData {
   suggestions: string[];
   dimensionScores: InterviewDimensionScore[];
   questionEvaluations: QuestionEvaluation[];
+  answeredCount?: number;
   candidateProfile?: { skills?: Record<string, unknown> };
-  interviewContext?: { resume?: { title: string }; jobProfile?: { jobTitle: string; version: number } | null };
+  interviewContext?: { personalization?: { resultIds: string[]; focus?: string }; resume?: { title: string }; jobProfile?: { jobTitle: string; version: number } | null; interviewer?: { name: string; traits: string } };
   reportVersion?: string;
   rubricVersion?: string;
   evaluationAudit?: { modelVersion: string; promptVersion: string; rubricVersion: string; modelCallCount: number; reusedCheckpoint: boolean; durationMs: number };
 }
 
 export interface InterviewResult {
+  run?: { session_id: string; revision: number } | null;
   id: string;
   user_id: string;
   resume_id: string;

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { workbenchChatService as service } from '../services/workbench-chat.service';
+import { reviewScope } from '../services/interview-review-link';
 import { success } from '../utils/response';
 
 function failure(res: Response, cause: unknown) {
@@ -10,6 +11,10 @@ function failure(res: Response, cause: unknown) {
 const owner = (req: Request) => (req as any).user.id as string;
 const scope = z.object({ resumeId: z.string().uuid().optional() });
 
+export const openInterviewReview = async (req: Request, res: Response) => {
+  try { return success(res, await service.openReview(owner(req), reviewScope.parse(req.body))); }
+  catch (cause) { return failure(res, cause); }
+};
 export const createConversation = async (req: Request, res: Response) => {
   try { const input = scope.parse(req.body); return success(res, await service.create(owner(req), input.resumeId)); } catch (cause) { return failure(res, cause); }
 };
@@ -17,7 +22,7 @@ export const listConversations = async (req: Request, res: Response) => {
   try { const input = scope.parse(req.query); return success(res, await service.list(owner(req), input.resumeId)); } catch (cause) { return failure(res, cause); }
 };
 export const getConversation = async (req: Request, res: Response) => {
-  try { return success(res, await service.detail(owner(req), req.params.id)); } catch (cause) { return failure(res, cause); }
+  try { return success(res, await service.detail(owner(req), req.params.id, req.query.resultId ? reviewScope.parse(req.query) : undefined)); } catch (cause) { return failure(res, cause); }
 };
 export const deleteConversation = async (req: Request, res: Response) => {
   try { await service.remove(owner(req), req.params.id); return success(res, null); } catch (cause) { return failure(res, cause); }
@@ -38,15 +43,16 @@ export const streamConversation = async (req: Request, res: Response) => {
   const emit = (type: string, data: object) => { if (!res.destroyed) res.write(`data: ${JSON.stringify({ type, ...data })}\n\n`); };
   try {
     const input = z.object({
+      review: reviewScope.optional(),
       requestId: z.string().uuid(), text: z.string().trim().min(1).max(20000),
       jobId: z.string().uuid().optional(), jobProfileId: z.string().uuid().optional(),
     }).strict().refine((value) => Boolean(value.jobId) === Boolean(value.jobProfileId), '岗位和画像必须同时选择').parse(req.body);
     // Validate ownership before opening a successful event stream.
-    await service.detail(owner(req), req.params.id);
+    await service.detail(owner(req), req.params.id, input.review);
     res.status(200).set({ 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
     emit('started', {});
-    const content = await service.send(owner(req), req.params.id, input.requestId, input.text, (delta) => emit('delta', { delta }), input.jobId && input.jobProfileId ? { jobId: input.jobId, jobProfileId: input.jobProfileId } : undefined);
+    const content = await service.send(owner(req), req.params.id, input.requestId, input.text, (delta) => emit('delta', { delta }), input.jobId && input.jobProfileId ? { jobId: input.jobId, jobProfileId: input.jobProfileId } : undefined, input.review);
     emit('completed', { content });
     res.end();
   } catch (cause) {

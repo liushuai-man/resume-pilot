@@ -1,16 +1,18 @@
 import CrudButton from '@/components/common/CrudButton';
-import { useEffect, useMemo, useState } from 'react';
-import { Button, Menu, Select } from '@mantine/core';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Menu, Modal, Select } from '@mantine/core';
 import { ArrowUpRight, Columns2, FileCheck2, FileText, History, Plus, ScanText, UserRoundSearch, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { notification } from '@/components/common/Notification';
-import { aiApi } from '@/api/ai.api';
+import { aiApi, type ChatReviewDraft } from '@/api/ai.api';
 import { resumeApi } from '@/api/home.api';
+import { getApiErrorMessage } from '@/utils/api-error';
 import type { Resume } from '@/types/resume';
 import { useUserStore } from '@/store/useUserStore';
 import { guestWorkspace } from '@/services/guest-workspace';
 import { contentToDocument } from '@/utils/resume-migration';
 import { DocumentPreview } from '@/components/preview/DocumentPreview';
+import InterviewReviewChat from '@/components/workbench/InterviewReviewChat';
 import WorkbenchChat from '@/components/workbench/WorkbenchChat';
 import JobCenterPage from './JobCenterPage';
 import ChatTaskPanel, { type ChatTask } from '@/components/workbench/ChatTaskPanel';
@@ -21,6 +23,106 @@ type Tool = 'preview' | 'jd' | 'analysis' | 'changes';
 const tools = [{ id: 'preview' as const, label: '简历预览', icon: FileText }, { id: 'jd' as const, label: 'JD 与岗位', icon: ScanText }, { id: 'analysis' as const, label: 'ATS 与评估', icon: FileCheck2 }, { id: 'changes' as const, label: '改动审阅', icon: History }];
 
 export default function WorkbenchPage() {
+  const [params] = useSearchParams();
+  const { user, isLoggedIn, isGuest } = useUserStore();
+  if (params.has('resultId')) {
+    if (!isLoggedIn || isGuest) return <p className="p-6">请登录原面试账号后查看复盘。</p>;
+    return <InterviewReviewChat key={user?.id + params.toString()} scope={{
+      resultId: params.get('resultId') || '', questionId: params.get('questionId') || '',
+      mode: params.get('mode') === 'retry' ? 'retry' : 'discuss',
+    }}/>;
+  }
+  return <GeneralWorkbench/>;
+}
+
+function InterviewEntry({ disabled, resume, profile, chatId, review, onReview }: {
+  disabled: boolean;
+  resume: Resume | null;
+  profile?: JobProfile;
+  chatId?: string;
+  review?: ChatReviewDraft | null;
+  onReview: () => void;
+}) {
+  const navigate = useNavigate();
+  const [pending, setPending] = useState<ChatReviewDraft>();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
+  const prepare = () => {
+    if (!active.current) return;
+    setPending(undefined);
+    setError('');
+    const search = new URLSearchParams();
+    if (resume) search.set('resumeId', resume.id);
+    if (profile) {
+      search.set('jobId', profile.jobDescriptionId);
+      search.set('jobProfileId', profile.id);
+    }
+    navigate({ pathname: '/interviews', search: search.toString() });
+  };
+  const check = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      let draft = review;
+      if (draft === undefined && resume && chatId && chatId !== 'default') {
+        const response = await aiApi.getReviewDraft(chatId);
+        if (response.code !== 200) throw new Error(response.message);
+        draft = response.data;
+      }
+      if (draft && draft.jobId === profile?.jobDescriptionId && draft.jobProfileId === profile.id) {
+        setPending(draft);
+      } else prepare();
+    } catch (cause) {
+      setError(getApiErrorMessage(cause, '无法核对审阅草稿，请返回审阅或使用正式版本。'));
+    } finally { setBusy(false); }
+  };
+  const apply = async () => {
+    if (!pending || !resume || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      const latest = await jobApi.getLatestMatch(pending.jobId, resume.id);
+      if (!active.current) return;
+      if (latest.code !== 200 || latest.data?.id !== pending.analysisId || latest.data.stale ||
+          latest.data.resumeId !== resume.id || latest.data.jobProfileId !== pending.jobProfileId) {
+        throw new Error('草稿对应的材料已变化，请返回审阅并重新匹配。');
+      }
+      const response = await jobApi.applyMatchOptimization(pending.jobId, {
+        analysisId: pending.analysisId, requirementIndex: pending.requirementIndex, suggestedText: pending.text.trim(),
+      });
+      if (response.code !== 200) throw new Error(response.message);
+      prepare();
+    } catch (cause) {
+      setError(getApiErrorMessage(cause, '应用失败，请返回审阅后重试。'));
+    } finally { setBusy(false); }
+  };
+  const close = () => { setError(''); setPending(undefined); };
+  return <>
+    <Button color="teal" size="xs" radius="md" leftSection={<UserRoundSearch size={14}/>}
+      disabled={disabled || !!(resume && chatId === 'default')} loading={busy} onClick={check}>准备面试</Button>
+    <Modal centered opened={!!pending || !!error} onClose={() => !busy && close()} title="选择面试使用的简历">
+      <div className="space-y-4 text-sm">
+        {pending && <>
+          <p>「{resume?.title}」有一条待核对的改动。应用后会更新正式简历并保存修改前的快照。</p>
+          <p className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-canvas p-3">{pending.text}</p>
+        </>}
+        {error && <p role="alert" className="text-danger">{error}</p>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="subtle" disabled={busy} onClick={() => { close(); onReview(); }}>返回审阅</Button>
+          <Button variant="light" disabled={busy} onClick={prepare}>使用正式版本</Button>
+          {pending && <Button loading={busy} disabled={!pending.text.trim()} onClick={apply}>应用后准备面试</Button>}
+        </div>
+      </div>
+    </Modal>
+  </>;
+}
+
+function GeneralWorkbench() {
   const [params, setParams] = useSearchParams();
   const { user, isLoggedIn, isGuest } = useUserStore();
   const navigate = useNavigate();
@@ -41,6 +143,12 @@ export default function WorkbenchPage() {
   const confirmedProfile = profile?.jobDescriptionId === job?.id ? profile : undefined;
   const resumeId = params.get('resume') || '';
   const conversationId = params.get('chat') || 'default';
+  const [review, setReview] = useState<ChatReviewDraft | null>();
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const reviewChanged = useCallback((value: ChatReviewDraft | null | undefined, busy: boolean) => {
+    setReview(value);
+    setReviewBusy(busy);
+  }, []);
   const selected = resumes.find((resume) => resume.id === resumeId) || null;
   const document = useMemo(() => {
     if (!selected || selected.content?.isUploadedFile) return null;
@@ -105,7 +213,11 @@ export default function WorkbenchPage() {
       <div className="flex items-center gap-2 md:gap-2.5"><CrudButton iconOnly aria-label="新建对话" title="新建对话" disabled={loading || Boolean(resumeId && !selected)} onClick={() => { void (async () => { const id = isLoggedIn ? (await aiApi.createConversation(selected?.id)).data.id : crypto.randomUUID(); setParams((current) => { const next = new URLSearchParams(current); next.set('chat', id); return next; }); })().catch(() => setLoadError('新建对话失败，请稍后重试')); }}><Plus size={18}/></CrudButton>
         <Menu position="bottom-end" shadow="md"><Menu.Target><button className="tool-button" aria-label="添加工具"><Columns2 size={15}/><span className="hidden sm:inline">添加工具</span></button></Menu.Target><Menu.Dropdown><Menu.Label>工作台工具</Menu.Label>{tools.map(({ id, label, icon: Icon }) => <Menu.Item key={id} leftSection={<Icon size={15}/>} onClick={() => openTool(id)}>{label}{openedTools.includes(id) ? ' · 已添加' : ''}</Menu.Item>)}</Menu.Dropdown></Menu>
         {selected && <CrudButton className="hidden lg:flex" onClick={() => navigate(`/resumes/${selected.id}/edit`)}><ArrowUpRight size={14}/>手动编辑</CrudButton>}
-        <Button color="teal" size="xs" radius="md" leftSection={<UserRoundSearch size={14}/>} disabled={Boolean(jobId && !confirmedProfile)} onClick={() => navigate({ pathname: '/interviews', search: new URLSearchParams({ ...(selected ? { resumeId: selected.id } : {}), ...(job && confirmedProfile ? { jobId: job.id, jobProfileId: confirmedProfile.id } : {}) }).toString() })}>准备面试</Button>
+        <InterviewEntry key={[user?.id, resumeId, conversationId, jobId, confirmedProfile?.id].join(':')}
+          disabled={reviewBusy || !!(resumeId && !selected) || !!(jobId && !confirmedProfile)}
+          resume={selected} profile={confirmedProfile} review={review}
+          chatId={isLoggedIn && !isGuest ? conversationId : undefined}
+          onReview={() => openTask('match')} />
       </div>
     </header>
     {!loading && resumeId && !selected && <p role="alert" className="border-b border-border px-5 py-2 text-xs text-danger">当前简历不存在或无权访问，请选择其他简历或切换为通用对话。</p>}
@@ -114,7 +226,7 @@ export default function WorkbenchPage() {
     {job && !confirmedProfile && !jobError && <p className="border-b border-border px-5 py-2 text-xs text-muted"><Link to={`/jobs?jobId=${encodeURIComponent(job.id)}`} className="text-brand underline">前往岗位信息</Link>确认画像后可匹配和准备面试。</p>}
     {jobError && <p role="alert" className="border-b border-border px-5 py-2 text-sm text-danger">{jobError}</p>}
     <div className="relative flex min-h-0 flex-1">
-      <section className={`min-h-0 min-w-0 flex-1 ${activeTool ? 'hidden xl:block' : ''}`}>{!loading && !(resumeId && !selected) && <WorkbenchChat key={`${user?.id || 'guest'}:${resumeId}:${conversationId}`} resume={selected} conversationId={conversationId} invalidJobContext={Boolean(jobId && !confirmedProfile)} jobContext={job && confirmedProfile ? { jobId: job.id, jobProfileId: confirmedProfile.id } : undefined} onOpenTool={openTool} onTask={openTask} taskPanel={task && <ChatTaskPanel key={`${user?.id || 'guest'}:${conversationId}:${resumeId}:${jobId}:${confirmedProfile?.id || ''}:${task}`} task={task} conversationId={conversationId} draftKey={`resume-pilot:chat-jd:${user?.id || 'guest'}:${conversationId}:${resumeId}`} resume={selected} job={job} profile={confirmedProfile} isLoggedIn={isLoggedIn} onJobCreated={(item) => { setJobs((current) => [item, ...current]); selectJob(item.id, true); notification.success('JD 已保存到岗位信息'); }} onResumeChanged={(item) => setResumes((current) => current.map((entry) => entry.id === item.id ? item : entry))} />}/>}</section>
+      <section className={`min-h-0 min-w-0 flex-1 ${activeTool ? 'hidden xl:block' : ''}`}>{!loading && !(resumeId && !selected) && <WorkbenchChat key={`${user?.id || 'guest'}:${resumeId}:${conversationId}`} resume={selected} conversationId={conversationId} invalidJobContext={Boolean(jobId && !confirmedProfile)} jobContext={job && confirmedProfile ? { jobId: job.id, jobProfileId: confirmedProfile.id } : undefined} onOpenTool={openTool} onTask={openTask} taskPanel={task && <ChatTaskPanel onReviewChange={reviewChanged} key={`${user?.id || 'guest'}:${conversationId}:${resumeId}:${jobId}:${confirmedProfile?.id || ''}:${task}`} task={task} conversationId={conversationId} draftKey={`resume-pilot:chat-jd:${user?.id || 'guest'}:${conversationId}:${resumeId}`} resume={selected} job={job} profile={confirmedProfile} isLoggedIn={isLoggedIn} onJobCreated={(item) => { setJobs((current) => [item, ...current]); selectJob(item.id, true); notification.success('JD 已保存到岗位信息'); }} onResumeChanged={(item) => setResumes((current) => current.map((entry) => entry.id === item.id ? item : entry))} />}/>}</section>
       {activeTool && <aside aria-label="工作台工具面板" className="workbench-tool flex min-h-0 w-full flex-col border-l border-border bg-canvas xl:w-[55%] xl:max-w-[840px]">
         <div className="flex min-h-12 shrink-0 items-center justify-between gap-2 overflow-x-auto border-b border-border bg-surface px-3 md:px-4"><div role="tablist" aria-label="已添加工具" className="flex min-w-0 items-center gap-1">{openedTools.map((tool) => <button role="tab" id={`tool-tab-${tool}`} aria-controls="workbench-tool-content" tabIndex={activeTool === tool ? 0 : -1} aria-selected={activeTool === tool} key={tool} onClick={() => setActiveTool(tool)} onKeyDown={(event) => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); const index = openedTools.indexOf(tool); const next = event.key === 'Home' ? 0 : event.key === 'End' ? openedTools.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + openedTools.length) % openedTools.length; setActiveTool(openedTools[next]); event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus(); }} className={`whitespace-nowrap rounded-md px-3 py-2 text-xs font-medium ${activeTool === tool ? 'bg-surface-muted text-ink' : 'text-muted hover:bg-surface-muted'}`}>{tools.find((item) => item.id === tool)?.label}</button>)}</div><button aria-label="关闭当前工具" className="tool-icon-button" onClick={() => closeTool(activeTool)}><X size={15}/></button></div>
         <div id="workbench-tool-content" role="tabpanel" aria-labelledby={`tool-tab-${activeTool}`} className="min-h-0 flex-1 overflow-auto">

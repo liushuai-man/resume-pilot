@@ -14,6 +14,7 @@ import {
 } from '../controllers/interview.controllers';
 import { interviewStreamHandler } from '../controllers/interview-stream.controllers';
 import { authMiddleware } from '../middlewares/auth.middleware';
+import { runHandler } from '../controllers/interview-run.controllers';
 
 const router: Router = Router();
 
@@ -29,6 +30,27 @@ const interviewRateLimit = rateLimit({
     data: null,
   },
 });
+
+const v2 = Router();
+v2.use(authMiddleware, interviewRateLimit);
+v2.get('/capabilities', runHandler('capabilities'));
+v2.get('/personas', runHandler('personas'));
+v2.post('/personas', runHandler('createPersona'));
+v2.patch('/personas/:id', runHandler('updatePersona'));
+v2.delete('/personas/:id', runHandler('deletePersona'));
+v2.get('/sessions', runHandler('list'));
+v2.get('/practice-summaries', runHandler('summaries'));
+v2.get('/practice-summaries/:id', runHandler('summary'));
+v2.post('/sessions/:id/practice-actions', runHandler('practice'));
+v2.get('/sessions/:id', runHandler('detail'));
+v2.post('/sessions/:id/pause', runHandler('pause'));
+v2.post('/sessions/:id/resume', runHandler('resume'));
+v2.post('/start', runHandler('start'));
+v2.post('/answer', runHandler('answer'));
+v2.post('/next-question', runHandler('next_question'));
+v2.post('/finish', runHandler('finish'));
+v2.post('/streams', runHandler('streams'));
+router.use('/v2', v2);
 
 router.post(
   '/start',

@@ -17,10 +17,11 @@ const unique = (items: string[]) => [...new Set(items.map((item) => item.trim())
 
 export function buildInterviewReport(
   questions: Question[], answers: Answer[], evaluations: Evaluation[],
-  rubric: RubricSnapshot, profile: CandidateProfile
+  rubric: RubricSnapshot, profile: CandidateProfile, scoring: 'per-question' | 'main-group' = 'per-question'
 ): DeterministicInterviewReport {
   const evaluationById = new Map(evaluations.map((item) => [item.questionId, item]));
   const answerById = new Map(answers.map((item) => [item.questionId, item.content]));
+  const groupById = new Map(questions.map(q => [q.id, scoring === 'main-group' ? q.followUpFrom ?? q.id : q.id]));
   const dimensionScores = rubric.dimensions.map((dimension) => {
     const related = questions.flatMap((question) => {
       const evaluation = evaluationById.get(question.id);
@@ -29,9 +30,15 @@ export function buildInterviewReport(
       return evaluation && evaluation.score > 0 && question.dimensionKeys.includes(dimension.key)
         ? [{ questionId: question.id, score: evaluation.score, rationale: evaluation.feedback || '基于该题正式评价' }] : [];
     });
+    const groups = new Map<string, number[]>();
+    for (const item of related) {
+      const id = groupById.get(item.questionId)!;
+      groups.set(id, [...(groups.get(id) ?? []), item.score]);
+    }
+    const mean = (values: number[]) => values.reduce((sum, score) => sum + score, 0) / values.length;
     return { key: dimension.key, label: dimension.label,
-      score: related.length ? Math.round((related.reduce((sum, item) => sum + item.score, 0) / related.length) * 10) : 0,
-      weight: dimension.weight, questionCount: related.length,
+      score: groups.size ? Math.round(mean([...groups.values()].map(mean)) * 10) : 0,
+      weight: dimension.weight, questionCount: groups.size,
       evidence: related.map((item) => ({ questionId: item.questionId,
         answerExcerpt: (answerById.get(item.questionId) || '').trim().slice(0, 160), rationale: item.rationale })) };
   });
@@ -49,7 +56,7 @@ export function buildInterviewReport(
 
   return {
     overallScore,
-    introductionEvaluation: !introAnswer || ['跳过', 'skip'].includes(introAnswer.content.trim().toLowerCase())
+    introductionEvaluation: !introAnswer || (scoring === 'per-question' && ['跳过', 'skip'].includes(introAnswer.content.trim().toLowerCase()))
       ? '本次面试未包含有效自我介绍。'
       : introEvaluation?.feedback,
     strengths,
@@ -57,7 +64,7 @@ export function buildInterviewReport(
     suggestions,
     dimensionScores,
     candidateProfile: profile,
-    reportVersion: 'interview-report-v3-four-dimensions-evidence',
+    reportVersion: scoring === 'main-group' ? 'interview-report-v4-main-group' : 'interview-report-v3-four-dimensions-evidence',
     rubricVersion: rubric.version,
   };
 }

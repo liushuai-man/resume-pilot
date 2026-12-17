@@ -20,14 +20,14 @@ import {
   evaluationInputHash,
 } from './interview-retry-policy';
 
-export async function startInterview(
+export async function prepareInterview(
   userId: string,
   resumeId: string,
   targetPosition?: string,
   questionCount?: number,
   jobProfileId?: string,
   practiceTopic?: string
-): Promise<{ sessionId: string; firstQuestion: Question; context: any }> {
+) {
   const resume = await prisma.resume.findFirst({
     where: { id: resumeId, user_id: userId, is_deleted: false },
   });
@@ -36,7 +36,10 @@ export async function startInterview(
   }
   const jobProfile = jobProfileId
     ? await prisma.jobProfile.findFirst({
-        where: { id: jobProfileId, user_id: userId, status: 'confirmed' },
+        where: {
+          id: jobProfileId, user_id: userId, status: 'confirmed',
+          job_description: { user_id: userId, is_deleted: false },
+        },
       })
     : null;
   if (jobProfileId && !jobProfile) throw new Error('JOB_PROFILE_NOT_CONFIRMED');
@@ -113,14 +116,6 @@ export async function startInterview(
   if (!modelConfig) {
     throw new Error('MODEL_CONFIG_REQUIRED');
   }
-  const chatSession = await prisma.chatSession.create({
-    data: {
-      user_id: userId,
-      resume_id: resumeId,
-      title: `${resume.title} - 面试`,
-      session_type: 'interview',
-    },
-  });
   const { session, firstQuestion } = createInitialInterviewState(
     resumeId,
     resume.content,
@@ -139,10 +134,10 @@ export async function startInterview(
       interviewPlan,
     }
   );
-  if (!await saveInterviewState(chatSession.id, session)) throw new Error('INTERVIEW_STATE_CONFLICT');
   return {
-    sessionId: chatSession.id,
+    session,
     firstQuestion,
+    modelVersion: modelConfig.model_name,
     context: {
       position,
       resumeTitle: resume.title,
@@ -157,6 +152,18 @@ export async function startInterview(
       practiceTopic: practiceTopic?.trim() || null,
     },
   };
+}
+
+export async function startInterview(...args: Parameters<typeof prepareInterview>) {
+  const { session, firstQuestion, context } = await prepareInterview(...args);
+  const chatSession = await prisma.chatSession.create({
+    data: {
+      user_id: args[0], resume_id: session.resumeId,
+      title: `${context.resumeTitle} - 面试`, session_type: 'interview',
+      summary: JSON.stringify(session),
+    },
+  });
+  return { sessionId: chatSession.id, firstQuestion, context };
 }
 
 export async function submitAnswer(
@@ -444,6 +451,7 @@ export async function retryInterviewNode(
       user_id: userId,
       status: 'failed',
       failed_node: nodeKey,
+      is_deleted: false,
       evaluation_input_hash: expectedInputHash,
     },
     data: { status: 'generating', current_node: nodeKey, error_message: null },
@@ -455,7 +463,7 @@ export async function retryInterviewNode(
 export async function getInterviewResults(userId: string) {
   return prisma.interviewResult.findMany({
     where: { user_id: userId, is_deleted: false },
-    include: { resume: true },
+    include: { resume: true, run: { select: { session_id: true, revision: true } } },
     orderBy: { created_at: 'desc' },
   });
 }
@@ -463,14 +471,34 @@ export async function getInterviewResults(userId: string) {
 export async function getInterviewResult(resultId: string, userId: string) {
   return prisma.interviewResult.findFirst({
     where: { id: resultId, user_id: userId, is_deleted: false },
-    include: { resume: true },
+    include: { resume: true, run: { select: { session_id: true, revision: true } } },
   });
 }
 
 export async function deleteInterviewResult(resultId: string, userId: string) {
-  const result = await prisma.interviewResult.updateMany({
-    where: { id: resultId, user_id: userId, is_deleted: false },
-    data: { is_deleted: true },
+  const where = { id: resultId, user_id: userId, is_deleted: false };
+  return prisma.$transaction(async (tx: import('@prisma/client').Prisma.TransactionClient) => {
+    const row = await tx.interviewResult.findFirst({
+      where, select: { status: true, run: { select: { session_id: true, revision: true } } },
+    });
+    if (!row) return false;
+    if (row.status === 'generating') throw new Error('INTERVIEW_NODE_ALREADY_RUNNING');
+    // 与报告重试保持同一加锁顺序，只有一个请求能拿到当前修订。
+    if (row.run && row.status === 'failed') {
+      const closed = await tx.interviewRun.updateMany({
+        where: { ...row.run, user_id: userId, phase: 'failed', result_id: resultId },
+        data: { phase: 'closed', revision: { increment: 1 } },
+      });
+      if (!closed.count) throw new Error('INTERVIEW_STATE_CONFLICT');
+      await tx.chatSession.updateMany({
+        where: { id: row.run.session_id, user_id: userId, session_type: 'interview' },
+        data: { is_deleted: true, summary: null },
+      });
+    }
+    const removed = await tx.interviewResult.updateMany({
+      where: { ...where, status: row.status }, data: { is_deleted: true },
+    });
+    if (!removed.count) throw new Error('INTERVIEW_STATE_CONFLICT');
+    return true;
   });
-  return result.count > 0;
 }

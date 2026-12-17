@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模拟面试 · Resume Pilot</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;color:#1f1f1e;font:14px/1.6 "Noto Sans SC","Microsoft YaHei UI","Segoe UI",sans-serif;--g:#176b52;--l:#e5e5e3;--m:#6a6a67}button,input,select,textarea{color:inherit;font:inherit}button{border:0;background:none;padding:6px 10px;cursor:pointer;border-radius:8px;font-weight:550;transition:.2s}button:hover{background:#e7efeb;color:#125445}button:disabled{opacity:.4;cursor:default}:focus-visible{outline:3px solid #c68136;outline-offset:2px}button.on,.on:hover{background:#e4f0eb;color:var(--g)}.cta,.cta:hover{background:var(--g);color:white;padding:8px 16px}.cta:hover{background:#084535;transform:translateY(-1px)}.line{font-size:12px;min-height:34px;color:var(--m);border:1px solid var(--l);background:white}main{max-width:1024px;margin:auto;padding:32px 32px 80px}h1,h2,h3,p{margin:0}h1{font-size:24px;font-weight:600}h2{font-size:18px}h3{font-size:16px}small,.muted{color:var(--m);font-size:13px}small{display:block}p{margin:8px 0;overflow-wrap:anywhere;white-space:pre-line}.row,.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.bar{justify-content:space-between}.two,.room,.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.grid{grid-template-columns:repeat(4,1fr)}.room{grid-template-columns:minmax(0,1fr) 290px}.box,dialog{background:white;border:1px solid var(--l);padding:24px;border-radius:12px}.mt{margin-top:22px}.modes{margin-top:24px;gap:18px;transition:gap .45s}.reveal{display:grid;grid-template-rows:0fr;transition:grid-template-rows .48s ease}.open{grid-template-rows:1fr}.clip{overflow:hidden;min-height:0}.clip>.box{margin-top:10px}.soft{background:#f7f7f6;border-radius:14px;padding:17px}.tag{display:inline-block;border-radius:6px;background:#e4f0eb;color:var(--g);padding:3px 9px;font-size:12px}.purple{background:#f1f1f0;color:#575755}.num{font-size:24px;font-weight:600;color:var(--g)}.stat{padding:0 16px;border-left:1px solid var(--l)}.track{height:5px;border-radius:8px;background:#e1ebe5;margin:9px 0;overflow:hidden}.track i{background:#348d73;display:block;height:100%}.rec{display:grid;grid-template-columns:1fr 105px 85px 110px;align-items:center;gap:16px;border-top:1px solid var(--l);padding:14px 0}.rec:first-child{border:0}.rec:last-child{padding-bottom:0}.rec button{color:var(--g)}label{display:block;font-size:14px;font-weight:600}input:not([type=checkbox]),select,textarea{display:block;width:100%;padding:11px;border-radius:8px;background:white;border:1px solid #cddcd5;margin:6px 0;font-weight:400;resize:vertical}textarea{min-height:100px}summary{cursor:pointer}.person{width:120px;border:1px solid var(--l);overflow-wrap:anywhere}.person.on{border-color:var(--g)}.avatar{width:54px;display:block;margin:0 auto 6px}.focus{text-align:center;padding:48px 8%}.focus .avatar{width:114px;filter:drop-shadow(0 10px 18px #12644e20)}.focus h2{font-size:24px;margin:24px auto 36px;max-width:630px}.bubble{background:#f0f4f2;padding:15px 20px;border-radius:4px 18px 18px;max-width:85%;margin:12px 0}.me{background:#dff3e9;margin-left:auto;border-radius:18px 4px 18px 18px}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:20px}.tabs button.on{box-shadow:inset 0 -2px var(--g)}dialog{width:min(610px,93%);max-height:85vh;color:inherit}dialog::backdrop{background:#0a282262;backdrop-filter:blur(4px)}.box,dialog{animation:enter .3s ease}@keyframes enter{from{opacity:.3;transform:translateY(5px)}}.rec b,.row b,h2,h3{overflow-wrap:anywhere}.shrink{flex:1;min-width:0}
+@media(max-width:850px){.mode svg{width:32%}.mode{padding:0 16px}.room{grid-template-columns:1fr}.grid{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){main{padding:22px 14px 50px}.two:not(.compact){grid-template-columns:1fr;gap:10px}.mode{height:158px}.mode svg{width:35%;max-height:145px}.mode em{margin-top:14px}.mode span{font-size:12px}.mode b{font-size:21px}.box{padding:16px}h1{font-size:24px}.rec{grid-template-columns:1fr auto;gap:4px}.person{width:calc(33.33% - 7px);padding:7px 2px}header small{max-width:130px;font-size:11px}.focus h2{font-size:20px}.stat{padding:0 6px}.compact .mode{padding:0}.mode span{max-width:68%}.focus{padding:25px 12px}button{padding:8px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{--rail:224px;padding-left:var(--rail)}body.tight{--rail:72px}
+nav{position:fixed;inset:0 auto 0 0;width:var(--rail);background:#f7f7f6;border-right:1px solid var(--l);padding:14px;display:flex;flex-direction:column;gap:6px;z-index:3}
+nav button,.brand,header{display:flex;gap:11px;align-items:center;white-space:nowrap}
+.brand{height:50px;padding:0 4px 10px;border-bottom:1px solid var(--l);margin-bottom:5px;font-size:15px;font-weight:600}
+.brand svg{width:26px;flex-shrink:0}.brand button{margin-left:auto;padding:5px}.brand button svg,nav button svg,header svg{width:18px;height:18px}
+nav button{min-height:42px;color:var(--m);font-size:13px;font-weight:400;padding:0 12px}
+nav button[aria-current],nav button:hover{background:#f1f1f0;color:inherit;font-weight:600}
+nav footer{margin-top:auto;border-top:1px solid var(--l);padding:12px 6px;color:var(--m);font-size:12px}
+header,#veil{display:none}
+.mode{display:flex;align-items:center;text-align:left;gap:16px;border:1px solid var(--l);border-radius:12px;height:148px;padding:0 24px;transition:height .45s,padding .45s,background .2s}
+.mode:hover{border-color:#9ab9ae;background:#fafcfb}
+.mode svg{width:42px;height:42px;flex-shrink:0;background:#e4f0eb;padding:10px;border-radius:10px;color:var(--g);transition:.35s}
+.mode b{display:block;font-size:18px;font-weight:600}.mode span{display:block;max-height:85px;overflow:hidden;transition:.35s;font-size:13px;color:var(--m);font-weight:400}
+.mode em{display:block;color:var(--g);font-style:normal;font-weight:600;margin-top:14px}
+.compact{gap:8px}.compact .mode{height:46px;justify-content:center;border-radius:8px;gap:7px}.compact .mode.on{border-color:#bcd8cc}
+.compact .mode b{font-size:14px}.compact span{max-height:0;opacity:0}.compact .mode svg{background:none;width:17px;height:17px;padding:0;border-radius:0}
+@media(min-width:768px){.tight nav span,.tight footer{display:none}.tight .brand{height:auto;flex-direction:column;gap:4px}.tight .brand button{margin:auto}}
+@media(max-width:970px){.mode{padding:0 14px;gap:10px}.room{grid-template-columns:1fr}.mode svg{width:32px;height:32px;padding:6px}}
+@media(max-width:767px){body,body.tight{padding:0;--rail:264px}header{display:flex;height:48px;border-bottom:1px solid var(--l);padding:0 12px;font-weight:600}header small{margin-left:auto;font-weight:400}nav{display:none}.drawer nav{display:flex}.drawer #veil{display:block;position:fixed;inset:0;background:#1115;z-index:2;border-radius:0}.mode{height:126px;padding:0 20px}.mode b{font-size:16px}.mode span{max-width:none}.mode em{margin-top:8px}.compact .mode{padding:0}.compact .mode svg{width:16px}.compact .mode span{max-height:0}h1{font-size:22px}.bar>.shrink.muted,small.shrink{display:none}}
+</style>
+<header><button aria-label="打开导航" onclick="toggleNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>AI 简历助手<small>离线原型 · 示例数据</small></header>
+<button aria-label="关闭导航" id="veil" onclick="toggleNav()"></button>
+<nav aria-label="主导航"><div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="8" fill="#176b52"/>
+  <path d="M9 6h10l5 5v15H9z M18 6v6h6 M13 16h7 M13 20h5" stroke="white" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+</svg><span>AI 简历助手</span><button aria-label="切换导航" onclick="toggleNav()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16M16 9l-3 3 3 3"/></svg></button></div>
+<button aria-label="我的简历"  onclick="navTo(0)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v11H3zM9 21v-7h6v7"/></svg><span>我的简历</span></button>
+<button aria-label="Chat"  onclick="navTo(1)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v14H8l-5 4z"/></svg><span>Chat</span></button>
+<button aria-label="模拟面试" aria-current="page" onclick="navTo(2)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5v5h5M3 10a9 9 0 1 1 1 7M12 7v5l3 2"/></svg><span>模拟面试</span></button>
+<button aria-label="岗位信息"  onclick="navTo(3)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h20v14H2zM8 7V3h8v4M7 7v14M17 7v14"/></svg><span>岗位信息</span></button>
+<footer>离线原型<br>题目、评价与画像均为示例</footer></nav>
+<main id="app"></main><dialog id="pop"></dialog>
+<script>
+const $=id=>document.getElementById(id),app=$('app'),pop=$('pop')
+const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(t,fn,c='')=>'<button class="'+c+'" onclick="'+esc(fn)+'">'+t+'</button>'
+const bar=(a,b)=>'<div class="bar">'+a+b+'</div>', title=t=>'<h2>'+t+'</h2>', box=s=>'<section class="box mt">'+s+'</section>'
+const choices=(items,v,fn)=>'<div class="row">'+items.map((s,i)=>btn(s,fn+'('+i+')',i===v?'on':'')).join('')+'</div>'
+const pick=(label,items,k)=>'<label>'+label+'<select onchange="cfg.'+k+'=this.selectedIndex">'+items.map((x,i)=>'<option '+(cfg[k]===i?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'
+function dialog(t,s){pop.innerHTML=bar(title(t),btn('关闭','pop.close()'))+'<div class="mt">'+s+'</div>';if(!pop.open)pop.showModal()}
+function toggleNav(){document.body.classList.toggle(innerWidth<768?'drawer':'tight')}
+function navTo(i){
+ document.body.classList.remove('drawer')
+ if(i===2)return home()
+ dialog(['我的简历','Chat','','岗位信息'][i],['林晓 · 前端开发简历','请从面试报告的逐题复盘进入 Chat。','','前端开发工程师'][i]+'<p class="muted">此原型仅演示模拟面试相关流程。</p>')
+}
+function art(i){return i?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H9l-6 5zM7 9h10M7 13h6"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 5h5M17 9h3"/></svg>'}
+function avatar(i){
+let c=['#99d4ba','#edb59b','#b2c7ef','#c9b8e5','#e8cb81'][i%5]
+return `<svg class="avatar" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="40" fill="${c}"/><path fill="#223330" d="M${i%2?'16 59Q7 8 39 9Q71 5 65 59Z':'19 39Q10 10 36 11Q66 5 60 40Z'}"/><path fill="#fff" d="M10 66Q40 43 70 66Q40 94 10 66"/><rect fill="#ffdbb7" x="33" y="44" rx="6" width="14" height="19"/><path fill="#ffdbb7" d="M22 31Q34 30 ${i%2?39:50} 18L58 31Q59 55 40 55Q21 55 22 31"/><g stroke="#223330" fill="none" stroke-width="1.7"><path d="M32 34v4m16-4v4m-13 7q5 ${i===2?0:5} 10 0"/>${i%3?'':'<circle cx="32" cy="36" r="7"/><circle cx="48" cy="36" r="7"/>'}</g></svg>`}
+const modes=['实战模拟','AI 陪练'],jobs=['前端开发工程师','通用岗位'],resumes=['林晓 · 前端开发简历','林晓 · 校招简历'],types=['综合面试','技术面试','项目深挖','HR 面试'],levels=['基础','标准','挑战']
+const presets=[['陈序','专业严谨','先问清技术背景，再追问决策依据。遇到笼统的描述，请候选人用具体案例说明。'],['林知夏','温和耐心','给候选人充分的思考时间。遇到困难时换一个角度提问，鼓励对方解释思路。'],['周锐','犀利直接','简洁直接地指出前后不一致的地方，追问证据。质疑方案，尊重候选人。'],['沈言','沉稳务实','请候选人区分个人贡献和团队成果，优先探讨实际业务影响。'],['顾亦辰','开放启发','尝试改变场景约束，请候选人比较替代方案与取舍。']]
+let saved=[]
+try{saved=JSON.parse(localStorage.getItem('rpInterviewRoles1')||'[]')}catch{}
+const roles=()=>presets.concat(saved)
+let mode=-1,role=0,promptText=presets[0][2],cfg={resume:0,job:0,type:0,level:1,goal:'技术选型与方案对比',personal:true},s,view,tab=0,qi=0,current,filter=0
+const dims=['技术深度','项目阐述','表达沟通','问题解决'],scores=[85,90,75,78]
+const stats=()=>'<div class="grid mt">'+dims.map((x,i)=>'<div class="stat"><small>'+x+'</small><span class="num">'+scores[i]+'</span><div class="track"><i style="width:'+scores[i]+'%"></i></div></div>').join('')+'</div>'
+const historyList=[{mode:0,name:jobs[0],person:'陈序',date:'12 月 15 日',answers:[['介绍一次你负责的性能优化。','我负责首页加载优化，用 Lighthouse 定位了首屏问题。'],['如何验证优化效果？','我们对比了上线前后的加载速度。']]},{mode:1,name:'React 组件缓存',person:'林知夏',date:'12 月 12 日',answers:[['React.memo 何时失效？','父组件传入了新的对象引用。']]}]
+function records(all=false){return historyList.map((r,i)=>all&&filter&&r.mode!==filter-1?'':'<div class="rec"><div><b>'+esc(r.name)+'</b><small>'+r.date+' · '+esc(r.person)+' · '+r.answers.length+' 次作答</small></div><div><span class="tag '+(r.mode?'purple':'')+'">'+modes[r.mode]+'</span></div><b>'+(r.mode?'已完成':'82 分')+'</b>'+btn(r.mode?'训练总结 ›':'查看报告 ›','report('+i+')')+'</div>').join('')}
+function home(){
+mode=-1
+app.innerHTML=bar('<h1>模拟面试</h1>','<div>'+btn('面试官库','library()','line')+' '+btn('面试记录','historyPage()','line')+'</div>')+
+(s?box(bar('<b>未完成 · '+esc(s.name)+'</b>',btn('继续面试','room()','cta'))):'')+
+'<div class="two modes" id="modes">'+modes.map((m,i)=>btn(art(i)+'<div><b>'+m+'</b><span>'+(i?'逐题获得反馈，练透一个难点':'跟随面试官追问，检验真实水平')+'<br><em>'+(i?'开始陪练':'开始模拟')+'　→</em></span></div>','setup('+i+')','mode')).join('')+'</div><div id="reveal" class="reveal"><div class="clip" id="config"></div></div>'+
+box(bar('<div><span class="tag">为你推荐</span>　<b>技术选型与方案对比</b><p class="muted">上次面试中，你讲清了实现过程，还可以补充为什么选择这个方案。</p></div>',btn('专项陪练 →','train()','line')))+
+box(bar(title('我的能力')+'<small class="shrink">前端开发 · 最近一次实战</small>',btn('能力画像 ›','profile()'))+stats())+
+box(bar(title('最近面试'),btn('查看全部 ›','historyPage()'))+records())+'<small class="mt">演示数据仅供体验。自定义角色保存在此浏览器，其他记录刷新后重置。</small>'
+scrollTo(0,0)}
+function train(goal='技术选型与方案对比'){cfg.goal=goal;if(!$('modes'))home();setup(1)}
+function setup(i){
+mode=i;$('modes').classList.toggle('compact',i>=0);[...$('modes').children].forEach((b,k)=>b.classList.toggle('on',k===i))
+$('reveal').classList.toggle('open',i>=0)
+if(i<0){$('modes').firstChild.focus();return}
+$('config').innerHTML='<div class="box">'+bar(title(i?'今天想练什么？':'准备实战模拟'),btn('收起 ↑','setup(-1)'))+
+(i?'<label>训练目标<input id="target" maxlength="80" value="'+esc(cfg.goal)+'" oninput="cfg.goal=this.value"></label>'+['技术选型','项目深挖','表达结构'].map(x=>btn(x,"train('"+x+"')",'line')).join(' '):'')+
+'<div class="two mt">'+pick('面试简历',i?[...resumes,'不关联简历']:resumes,'resume')+pick('目标岗位',jobs,'job')+'</div>'+
+(i?'':'<div class="two mt">'+pick('面试类型',types,'type')+pick('面试难度',levels,'level')+'</div>')+
+'<div class="mt">'+bar(title('选择'+(i?'陪练角色':'面试官')),btn('管理面试官','library()'))+'</div><div id="people"></div>'+
+'<label class="mt"><input type="checkbox" '+(cfg.personal?'checked':'')+' onchange="cfg.personal=this.checked"> 根据历史画像调整本场考察重点</label><div class="mt">'+bar('<small>演示为 3 题 · 文字作答 · 自定义提示词仅展示与保存</small>',btn(i?'开始训练 →':'开始面试 →','start()','cta'))+'</div></div>'
+people();$('config').querySelector('input,select').focus({preventScroll:true})
+}
+function people(){
+$('people').innerHTML='<div class="row">'+roles().map(([n,t],i)=>btn(avatar(i)+esc(n)+'<small>'+esc(t)+'</small>','choose('+i+')','person '+(role===i?'on':''))).join('')+btn('＋ 新建角色','edit()','line')+'</div><div class="soft mt"><label>角色提示词 · 可直接修改<textarea maxlength="2000" oninput="promptText=this.value">'+esc(promptText)+'</textarea></label>'+bar(btn('恢复默认','choose(role)'),btn('另存为新角色','copySelected()','line'))+'</div>'
+}
+function choose(i){role=i;promptText=roles()[i][2];if(mode>=0&&$('people'))people()}
+function library(){
+dialog('个人面试官库',bar('<small>预设可复制，个人角色可修改或删除。</small>',btn('＋ 新建角色','edit()','cta'))+roles().map(([n,t,p],i)=>'<div class="soft mt">'+bar('<b>'+esc(n)+' · '+esc(t)+'</b>','<div>'+btn('复制','edit('+i+',true)')+(i>=5?btn('编辑','edit('+i+')')+btn('删除','removeRole('+i+')'):'')+'</div>')+'<p>'+esc(p)+'</p></div>').join(''))}
+function persist(){try{localStorage.setItem('rpInterviewRoles1',JSON.stringify(saved))}catch{alert('当前浏览器仅支持本次使用。')}}
+function removeRole(i){if(confirm('删除此角色？已开始的面试不受影响。')){saved.splice(i-5,1);persist();choose(role===i?0:role>i?role-1:role);library()}}
+function copySelected(){edit(role,true)}
+function edit(i=-1,copy=false){
+let [n,t,p]=roles()[i]||['','','']
+dialog(copy||i<0?'新建角色':'编辑角色','<form onsubmit="saveRole(event,'+(copy?-1:i)+')"><label>姓名<input id="rn" required maxlength="16" value="'+esc(n+(copy?'副本':''))+'"></label><label>性格标签<input id="rt" required maxlength="12" value="'+esc(t)+'"></label><label>角色提示词<textarea required maxlength="2000" id="rp">'+esc(copy&&i===role?promptText:p)+'</textarea></label><button class="cta">保存并选用</button></form>')}
+function saveRole(e,i){e.preventDefault();let vals=['rn','rt','rp'].map(x=>$(x).value.trim());if(vals.includes(''))return;let idx=i<0?saved.length:i-5;saved[idx]=vals;persist();choose(idx+5);pop.close();if(mode<0)library()}
+function start(){
+if(!promptText.trim()||mode&&!cfg.goal.trim())return alert('请填写角色提示词和训练目标。')
+if(s&&!confirm('已有暂停场次。放弃它并开始新场次？'))return
+const topic=mode?cfg.goal:['项目中最有挑战的一次技术选型','前端首屏性能优化','项目中你独立完成的工作','团队协作中的分歧'][cfg.type]
+s={...cfg,mode,role,promptText,person:roles()[role][0],name:mode?topic:jobs[cfg.job],date:'刚刚',answers:[],draft:'',notes:'',q:0,qs:['请结合一个具体案例，谈谈'+topic+'。',cfg.personal?'当时还考虑过哪些替代做法？为什么没有采用？':'你在其中具体负责什么？',['你会如何总结这次经历？','你如何验证最终效果？','如果时间预算减半，你会怎样重新安排优先级？'][cfg.level]]}
+if(mode)s.qs[1]='围绕「'+topic+'」，你会如何比较两种不同的做法？'
+view=mode;room()}
+function question(){return s.follow||s.qs[s.q]}
+function transcript(a){return a.map(([q,v])=>'<div class="bubble">'+esc(q)+'</div><div class="bubble me"><p>'+esc(v)+'</p></div>').join('')}
+function room(){
+mode=s.mode;let coach=s.mode,done=s.feedback
+app.innerHTML=bar(btn('← 暂停并返回','home()')+'<b class="shrink">'+esc(s.name)+'</b>',choices(['沉浸式','对话式'],view,'switchView')+btn('结束并总结','finish(true)','line'))+
+'<div class="track"><i style="width:'+((s.q+1)*100/3)+'%"></i></div>'+
+'<div class="'+(view?'room':'')+'"><section class="box mt '+(view?'':'focus')+'">'+(view?transcript(s.answers):avatar(s.role))+
+'<b>'+esc(s.person)+'</b>　<span class="tag">第 '+(s.q+1)+' / 3 题'+(s.follow?' · 追问':'')+'</span>'+
+(done?'<div class="soft mt"><b>本题反馈 · 示例</b><p>试着补充一个备选方案，再说清你用什么标准做决定。</p>'+(!view?'<p>你的回答 · '+esc(s.answers.at(-1)[1])+'</p>':'')+btn('重新作答','redo()','line')+' '+btn(s.q===2?'查看训练总结':'下一题','advance()','cta')+'</div>':
+'<h2 class="mt">'+esc(question())+'</h2>'+(s.hint?'<p class="soft">提示 · 从目标、约束、选择和结果四步组织回答。</p>':'')+
+'<textarea id="answer" aria-label="文字回答" rows="4" placeholder="输入你的回答…" oninput="s.draft=this.value">'+esc(s.draft)+'</textarea>'+bar('<div>'+(coach?btn('回答提示','s.hint=true;room()')+btn('换一道题','replaceQ()'):'')+btn('跳过','submitAnswer(true)')+'</div>',btn('提交回答 ↑','submitAnswer()','cta')))+
+'<div class="row mt">'+btn('本场材料','materials()')+btn('问答记录','dialog(\'问答记录\',transcript(s.answers)||\'尚未提交回答\')')+btn('笔记','notes()')+'</div></section>'+
+(view?'<aside>'+box(title(coach?'训练计划':'本场面试')+(coach?s.qs.map((q,i)=>'<p class="'+(i===s.q?'soft':'muted')+'">'+(i<s.q?'✓ ':i+1+' · ')+esc(q)+'</p>').join(''):'<p>'+types[s.type]+' · '+levels[s.level]+'</p><small>面试结束后统一查看反馈。</small>')+'<p>'+esc(s.person)+'</p><small>'+esc(s.resume===2?'未关联简历':resumes[s.resume])+'</small>')+'</aside>':'')+'</div>'
+if(view)app.querySelector('section').lastElementChild.scrollIntoView({block:'nearest'});else scrollTo(0,0)}
+function switchView(i){view=i;room()}
+function notes(){dialog('本场笔记','<textarea aria-label="笔记" rows="7" oninput="s.notes=this.value">'+esc(s.notes)+'</textarea>')}
+function materials(){dialog('本场材料','<b>'+jobs[s.job]+'</b><p>'+(resumes[s.resume]||'未关联简历')+'</p>'+(s.resume===2?'':'<p>项目经历 · 负责首页性能优化，使用 Lighthouse 分析加载瓶颈。</p>')+'<small>角色设定 · '+esc(s.promptText)+'</small>')}
+function replaceQ(){s.qs[s.q]='如果要向新同事解释「'+s.goal+'」，你会用什么例子？';s.draft='';room()}
+function submitAnswer(skip=false){
+if(!skip&&!s.draft.trim())return $('answer').focus()
+s.answers.push([question(),skip?'已跳过':s.draft,s.hint,s.q]);s.draft=''
+if(s.mode&&!skip){s.feedback=true;return room()}
+if(!s.mode&&!skip&&!s.q&&!s.follow){s.follow=['你能给出一个可核对的指标吗？','我们从一个小细节开始，你最先做了什么？','你如何证明结果来自你的方案？','这项工作给用户带来了什么变化？','如果换一种约束，结论还成立吗？'][s.role%5];return room()}
+advance()}
+function redo(){s.feedback=false;s.draft=s.answers.at(-1)[1];room()}
+function advance(){s.feedback=s.hint=s.follow=false;if(++s.q>=3)return finish();room()}
+function finish(early=false){if(early&&!confirm('结束本场？只保留已提交的回答。'))return
+if(!s.answers.length){s=null;return home()}
+historyList.unshift(s);s=null;report(0)}
+function historyPage(){app.innerHTML=bar(btn('← 模拟面试','home()')+title('面试记录'),choices(['全部',...modes],filter,'setFilter'))+box(records(true));scrollTo(0,0)}
+function setFilter(i){filter=i;historyPage()}
+function profile(){dialog('能力画像 · 前端开发',stats()+'<p class="mt">近期实战 · 示例趋势</p><div class="soft">11 月 28 日　74 分　→　12 月 15 日　82 分</div><p>项目阐述较完整，技术选型还缺少权衡依据。陪练中使用提示的回答单独记录。</p>'+btn('查看面试证据','pop.close();report(historyList.length-2,1)','line')+btn('练习技术选型','pop.close();train()','cta'))}
+function report(i,t=0,q=0){
+mode=-1;current=i;tab=t;qi=q;let r=historyList[i],a=r.answers[q]
+app.innerHTML=bar(btn('← 模拟面试','home()'),btn('面试记录','historyPage()','line'))+
+'<h1 class="mt">'+(r.mode?'训练总结':'面试报告')+' · '+esc(r.name)+'</h1><small>'+esc(r.person)+'　/　'+r.date+'　/　'+r.answers.length+' 次作答 · 示例分析</small>'+
+(r.mode?box(title('本次训练')+'<p>使用提示 '+r.answers.filter(x=>x[2]).length+' 次。下一轮试着独立说清约束、备选方案和实际结果。</p>'+btn('继续专项训练','train(historyList[current].name)','cta')+transcript(r.answers)):
+box(bar('<div><small>综合评分 · 示例</small><span class="num">82 / 100</span></div>',btn('专项陪练 →','train()','cta'))+stats()+'<p class="soft mt">'+esc(r.person)+' · 面试官印象\n你说明了项目背景。我还想听听你如何排除其他方案，以及用什么指标验证结果。</p>')+
+'<div class="tabs">'+choices(['综合分析','逐题复盘','简历风险','提升计划'],t,'tabTo')+'</div>'+
+box([
+title('把决策过程讲清楚')+'<p>亮点 · 能从具体项目切入，交代自己的任务。</p><p>待提升 · 在描述最终方案之前，先比较两种做法的成本和局限。</p>'+btn('查看逐题分析 →','tabTo(1)','line'),
+'<div class="row">'+r.answers.map(([x,y,h,n],j)=>btn(n===0&&j?'追问':'第 '+((n??j)+1)+' 题','report(current,1,'+j+')',j===q?'on':'line')).join('')+'</div><h2 class="mt">'+esc(a[0])+'</h2><p class="soft">'+esc(a[1])+'</p><p>考察点 · 能否用具体证据说明个人判断。</p><details><summary>参考思路</summary><p>说明目标与约束，列举备选方案，用真实数据解释最终决定。缺少数据时可说明验证计划。</p></details><div class="row mt">'+btn('在 Chat 中讨论 ↗','chat(false)','cta')+btn('重新作答 ↗','chat(true)','line')+'</div>',
+title('建议核实 · 项目经历')+'<p>简历摘录示例　“负责首页性能优化”</p><p>核对第 1 题是否讲清了个人贡献，缺少证据时可以补充负责的范围。</p>'+btn('回看第 1 题','tabTo(1)','line')+btn('讨论简历措辞 ↗','chat(false)'),
+title('优先练习技术选型')+'<p>选一个真实项目，分别从开发成本、性能和维护难度比较两种做法。</p>'+btn('开始专项陪练 →','train()','cta')
+][t]))
+if(!t)scrollTo(0,0);else app.lastElementChild.scrollIntoView({block:'nearest'})}
+function tabTo(i){report(current,i)}
+function chat(redo){
+let r=historyList[current],a=r.answers[qi]
+app.innerHTML=bar('<h1>Chat</h1>',btn('← 返回原题','report(current,1,qi)','line'))+
+box('<small>面试复盘 · '+esc(r.name)+'</small>'+transcript([a])+'<p>'+(redo?'请重新组织回答，原始成绩保持不变。':'这次想讨论评分依据，还是改进回答结构？')+'</p><div id="msgs">'+(a[4]||'')+'</div><textarea id="msg" aria-label="消息" placeholder="输入内容，体验示例反馈"></textarea>'+btn('发送','sendChat('+redo+')','cta'));scrollTo(0,0)}
+function sendChat(redo){let a=historyList[current].answers[qi];if(!$('msg').value.trim())return;a[4]=(a[4]||'')+'<div class="bubble me"><p>'+esc($('msg').value)+'</p></div><div class="bubble">示例反馈 · '+(redo?'对照原回答，检查新版是否增加了取舍依据和可验证的结果。':'可以先解释项目规模，再说明为什么较简单的方案就足够了。')+'</div>';$('msgs').innerHTML=a[4];$('msg').value=''}
+home()
+</script></html>

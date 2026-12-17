@@ -1,10 +1,11 @@
 import type { ChangeEvent, RefObject } from 'react';
-import { Progress } from '@mantine/core';
+import { Progress, Select, TextInput } from '@mantine/core';
 import { BriefcaseBusiness, FileText, ImageIcon, Paperclip, Square } from 'lucide-react';
 import type { JobProfile } from '@/types/job';
 import CompactDropdown from '@/components/common/CompactDropdown';
 
 interface Props {
+  setup?: boolean;
   resumes: any[]; selectedResumeId: string | null;
   jobProfiles: Array<JobProfile & { company?: string | null }>; selectedJobProfileId: string | null;
   questionCount: string; questionCountMode: 'fixed' | 'adaptive'; minQuestions: number; maxQuestions: number;
@@ -19,6 +20,22 @@ export default function InterviewToolbar(props: Props) {
   const active = Boolean(props.sessionId);
   const resumeOptions = props.resumes.map((item) => ({ value: item.id, label: item.title, description: item.content?.isUploadedFile ? '导入的简历' : '我的简历', icon: item.content?.isUploadedFile ? <ImageIcon size={14}/> : <FileText size={14}/> }));
   const jobOptions = [{ value: 'general', label: '通用岗位', description: '使用系统评价标准', icon: <BriefcaseBusiness size={14}/> }, ...props.jobProfiles.map((profile) => ({ value: profile.id, label: profile.jobTitle, description: profile.company || `画像 V${profile.version}`, icon: <BriefcaseBusiness size={14}/> }))];
+  if (props.setup) return <div className="grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_7rem]">
+    <div className="col-span-2 flex items-end gap-1 md:col-span-1">
+      <Select className="min-w-0 flex-1" label="简历" placeholder="请选择简历" searchable allowDeselect={false}
+        data={resumeOptions.map(({ value, label }) => ({ value, label }))} value={props.selectedResumeId}
+        onChange={value => value && props.onSelectResume(value)}/>
+      <input type="file" ref={props.fileInputRef} onChange={props.onFileUpload} accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" hidden/>
+      <button type="button" className="tool-button h-9" disabled={props.uploading} onClick={() => props.fileInputRef.current?.click()}>
+        <Paperclip size={15}/>{props.uploading ? '导入中' : '导入'}
+      </button>
+    </div>
+    <Select label="目标岗位" searchable allowDeselect={false} value={props.selectedJobProfileId || 'general'}
+      data={jobOptions.map(({ value, label, description }) => ({ value, label: value === 'general' ? label : label + ' · ' + description }))}
+      onChange={value => props.onSelectJobProfile(value === 'general' ? null : value)}/>
+    <TextInput type="number" min={3} max={10} label="主问题数" placeholder="自适应" value={props.questionCount}
+      onChange={e => props.onQuestionCountChange(e.target.value)}/>
+  </div>;
   return <div className="mt-2 flex min-h-9 items-end gap-2 border-t border-[#E5EBE8] pt-2 pr-11">
     <div className="flex min-w-0 flex-1 items-center gap-1 overflow-visible">
       <input type="file" ref={props.fileInputRef} onChange={props.onFileUpload} accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" className="hidden"/>

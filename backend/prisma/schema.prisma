@@ -17,6 +17,8 @@ model User {
   is_deleted    Boolean           @default(false)
   chat_sessions ChatSession[]
   interviews    InterviewResult[]
+  interview_runs InterviewRun[]
+  interview_personas InterviewPersona[]
   resumes       Resume[]
   model_configs UserModelConfig[]
   ai_memories   AiMemory[]
@@ -119,6 +121,7 @@ model Template {
 }
 
 model ChatSession {
+  review_link InterviewReviewLink?
   id           String            @id @default(uuid())
   user_id      String
   resume_id    String?
@@ -132,10 +135,60 @@ model ChatSession {
   resume       Resume?           @relation(fields: [resume_id], references: [id])
   user         User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   interviews   InterviewResult[]
+  interview_run InterviewRun?
 
   @@index([user_id])
   @@index([resume_id])
   @@map("chat_sessions")
+}
+
+model InterviewPersona {
+  id         String   @id @default(uuid())
+  user_id    String
+  name       String
+  traits     String
+  style      String
+  prompt     String
+  revision   Int      @default(1)
+  deleted_at DateTime?
+  updated_at DateTime @updatedAt
+  user       User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, deleted_at, updated_at])
+  @@map("interview_personas")
+}
+
+model InterviewRun {
+  practice     PracticeSummary?
+  session_id   String   @id
+  user_id      String
+  start_key    String
+  request_hash String
+  mode         String
+  phase        String
+  revision     Int      @default(0)
+  result_id    String?  @unique
+  updated_at   DateTime @updatedAt
+  session      ChatSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  user         User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  result       InterviewResult? @relation(fields: [result_id], references: [id], onDelete: SetNull)
+
+  @@unique([user_id, start_key])
+  @@index([user_id, phase, updated_at])
+  @@map("interview_runs")
+}
+
+model PracticeSummary {
+  session_id   String @id
+  user_id      String
+  goal         String
+  attempts     Json
+  summary      String
+  completed_at DateTime @default(now())
+  run          InterviewRun @relation(fields: [session_id], references: [session_id], onDelete: Cascade)
+
+  @@index([user_id, completed_at])
+  @@map("practice_summaries")
 }
 
 model ChatMessage {
@@ -153,7 +206,19 @@ model ChatMessage {
   @@map("chat_messages")
 }
 
+model InterviewReviewLink {
+  result_id       String @id
+  chat_session_id String @unique
+  user_id         String
+  result          InterviewResult @relation(fields: [result_id], references: [id], onDelete: Cascade)
+  chat            ChatSession @relation(fields: [chat_session_id], references: [id], onDelete: Cascade)
+
+  @@map("interview_review_links")
+}
+
 model InterviewResult {
+  review_link InterviewReviewLink?
+  run        InterviewRun?
   id         String       @id @default(uuid())
   user_id    String
   session_id String?
