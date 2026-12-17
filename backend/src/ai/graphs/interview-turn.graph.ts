@@ -9,6 +9,8 @@ export type Decision =
 
 export interface TurnInput {
   previous?: string;
+  previousTopicAnswer?: string;
+  turnPromptVersion?: string;
   hint?: string;
   style?: Persona['style'];
   rolePrompt?: string;
@@ -53,12 +55,13 @@ export function mainProgress(state: LangGraphInterviewState, skipped: readonly s
   };
 }
 
-export function turnInput(state: LangGraphInterviewState & { persona?: Persona }, last: Question, skipped: string[]): TurnInput {
+export function turnInput(state: LangGraphInterviewState & { persona?: Persona; turnPromptVersion?: string }, last: Question, skipped: string[]): TurnInput {
   const progress = mainProgress(state, skipped);
   const plan = state.interviewPlan.filter(p => p.askedCount < p.count)
     .sort((a, b) => b.priority - a.priority)[0];
   return {
     mainIndex: progress.mainIndex,
+    turnPromptVersion: state.turnPromptVersion,
     style: state.persona?.style, rolePrompt: state.persona?.prompt,
     recentShortAnswers: state.answers.slice(-3).filter(a => !skipped.includes(a.questionId) && a.content.length < 40).length,
     position: state.targetPosition,

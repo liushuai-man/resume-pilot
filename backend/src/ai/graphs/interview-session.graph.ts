@@ -231,6 +231,11 @@ function pending(state: SessionV2) {
     && checkpoint?.version === 1 && checkpoint.mode === state.mode
     && answer.submissionId && answer.submissionId === checkpoint.submissionId);
   const input = turnInput(state, last, state.skipped);
+  if (state.mode === 'simulation' && last.topic) {
+    const related = new Set(state.questions.filter(q => q.topic === last.topic).map(q => q.id));
+    input.previousTopicAnswer = state.answers.slice(0, -1).reverse().find(a =>
+      related.has(a.questionId) && !state.skipped.includes(a.questionId))?.content.slice(0, 600);
+  }
   if (state.practice) {
     const previous = state.practice.attempts.at(-1);
     input.previous = previous?.questionId === last.id ? previous.answer : undefined;
