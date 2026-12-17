@@ -3,6 +3,16 @@ import type { Prisma } from '@prisma/client';
 import type { SessionV2 } from '../ai/graphs/interview-session.graph';
 import { LangGraphInterviewState } from '../ai/types/interview.types';
 
+export function practiceCounts(attempts: readonly { retry: boolean; hint?: string }[]) {
+  const counts = { independent: 0, hinted: 0, retries: 0 };
+  for (const a of attempts) {
+    if (a.retry) counts.retries++;
+    else if (a.hint) counts.hinted++;
+    else counts.independent++;
+  }
+  return counts;
+}
+
 export async function loadInterviewState(
   userId: string,
   sessionId: string
@@ -115,11 +125,11 @@ export async function saveRunState(
     if (completed) {
       const { goal, attempts } = state.practice!;
       const questions = new Set(attempts.map(a => a.questionId)).size;
-      const assisted = attempts.filter(a => a.hint).length;
+      const { independent, hinted, retries } = practiceCounts(attempts);
       await tx.practiceSummary.create({ data: {
         user_id: userId, session_id: sessionId, goal,
         attempts: JSON.parse(JSON.stringify(attempts)),
-        summary: `练习 ${questions} 题，作答 ${attempts.length} 次，其中重答 ${attempts.length - questions} 次，带提示作答 ${assisted} 次。`,
+        summary: `练习 ${questions} 题，作答 ${attempts.length} 次，独立初答 ${independent} 次，提示后初答 ${hinted} 次，反馈后重答 ${retries} 次。`,
       } });
     }
     return true;

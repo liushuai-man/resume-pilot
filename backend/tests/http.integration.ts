@@ -79,7 +79,8 @@ test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离',
     if (!calls++) throw new Error('offline');
     return { content: '补充取舍依据', model: 'fixture' };
   });
-  const start = { startKey: randomUUID(), mode: 'coaching', goal: '项目表达' };
+  const start = { startKey: randomUUID(), mode: 'coaching', goal: '项目表达',
+    personaRef: { id: 'lin', revision: 1 }, plan: 'decisions' };
   process.env.INTERVIEW_COACHING_ENABLED = 'false';
   await call('/start', start, 404);
   process.env.INTERVIEW_COACHING_ENABLED = 'true';
@@ -90,6 +91,9 @@ test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离',
   const sessionId = s.sessionId;
   assert.equal((await call('/start', start)).sessionId, sessionId);
   assert.match(s.currentQuestion.content, /项目表达/);
+  assert.equal(s.interviewer.name, '林知夏');
+  assert.deepEqual(s.practice.stages, ['方案取舍', '资源约束', '反思改进']);
+  await call('/start', { ...start, plan: 'outcomes' }, 409);
   const path = '/sessions/' + sessionId;
   const act = (action: string) => ({ revision: s.revision, actionId: randomUUID(), questionId: s.currentQuestion.id, action });
   const actions = path + '/practice-actions';
@@ -128,6 +132,9 @@ test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离',
   const row = await call(summary);
   assert.equal(row.attempts.length, 2);
   assert.ok(row.attempts[0].hint && row.attempts[1].retry);
+  assert.equal(row.attempts[0].coach.name, '林知夏');
+  assert.equal(row.attempts[0].stage, '个人贡献');
+  assert.match(row.summary, /独立初答 0 次，提示后初答 1 次，反馈后重答 1 次/);
   assert.equal((await call('/practice-summaries')).length, 1);
   assert.equal(await prisma.interviewResult.count({ where: { session_id: sessionId } }), 0);
   assert.equal((await prisma.chatSession.findUnique({ where: { id: sessionId } })).summary, null);

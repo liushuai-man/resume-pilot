@@ -8,7 +8,7 @@ import { publishSimulationReport } from './interview-run-report.service';
 import { freezePersona } from './interview-persona.service';
 import { getDefaultModelConfig } from './model-config.service';
 import { createInitialInterviewState } from '../ai/graphs/interview.graph';
-import { PracticeCoach, coachingVersion, exercise, type Practice } from '../ai/agents/interview/coaching-turn';
+import { PracticeCoach, coachingVersion, exercise, trainingPlans, practiceStages, type Practice } from '../ai/agents/interview/coaching-turn';
 import type { PracticeAction } from '../ai/graphs/interview-session.graph';
 
 export interface StartSimulation {
@@ -45,15 +45,18 @@ export async function startSimulation(userId: string, input: StartSimulation) {
   });
 }
 
-export function startPractice(userId: string, startKey: string, goal: string) {
-  const hash = createHash('sha256').update(JSON.stringify(['main-v2', 'coaching', goal])).digest('hex');
+export function startPractice(userId: string, startKey: string, goal: string,
+  options: { personaRef?: StartSimulation['personaRef']; plan?: keyof typeof trainingPlans } = {}) {
+  const { personaRef, plan } = options;
+  const hash = createHash('sha256').update(JSON.stringify(['main-v2', 'coaching', goal, ...(plan || personaRef ? [plan, personaRef?.id, personaRef?.revision] : [])])).digest('hex');
   return openRun(userId, startKey, hash, async () => {
     if (!await getDefaultModelConfig(userId)) throw new Error('MODEL_CONFIG_REQUIRED');
     const { session } = createInitialInterviewState('', {}, goal, 3, 'fixed', userId);
-    const practice: Practice = { goal, attempts: [], actions: [], exercise: 0 };
+    const persona = personaRef ? await freezePersona(userId, personaRef) : undefined;
+    const practice: Practice = { goal, order: [...trainingPlans[plan ?? 'project']], attempts: [], actions: [], exercise: 0 };
     session.resumeSnapshot.title = '目标练习';
     return {
-      ...session, questions: [exercise(practice)], practice, graphVersion: 'main-v2', revision: 0,
+      ...session, questions: [exercise(practice)], practice, persona, graphVersion: 'main-v2', revision: 0,
       mode: 'coaching', turnPromptVersion: coachingVersion, phase: 'awaiting_answer',
       skipped: [], elapsedMs: 0, activeSince: Date.now(),
     };
@@ -138,7 +141,7 @@ export async function runDetail(userId: string, sessionId: string) {
     interviewer: state.persona && { name: state.persona.name, traits: state.persona.traits, style: state.persona.style },
     resumeId: state.resumeId, resumeTitle: state.resumeSnapshot.title,
     questions: state.questions, answers: state.answers, skipped: state.skipped,
-    practice: state.practice && { goal: state.practice.goal, hint: state.practice.hint, attempts: state.practice.attempts,
+    practice: state.practice && { stages: practiceStages(state.practice), goal: state.practice.goal, hint: state.practice.hint, attempts: state.practice.attempts,
       replacementsLeft: 3 - state.practice.actions.filter(a => a.action === 'replace').length },
     currentQuestion: state.practice ? state.questions.at(-1)
       : ['awaiting_answer', 'paused'].includes(run.phase) ? state.questions[state.currentQuestionIndex] : null,

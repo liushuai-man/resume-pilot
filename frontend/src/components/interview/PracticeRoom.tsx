@@ -8,7 +8,7 @@ function Attempts({ items }: { items: Attempt[] }) {
   return <ol className="ml-2 space-y-5 border-l border-border pl-5">
     {items.map((a, i) => <li key={a.attemptId} className="relative space-y-2">
       <span className="absolute -left-[26px] top-1 h-3 w-3 rounded-full border-2 border-brand bg-surface"/>
-      <p className="text-xs font-medium text-muted">第 {i + 1} 次作答 · {a.retry ? '重答' : '初答'} · {a.hint ? '使用提示' : '独立作答'}</p>
+      <p className="text-xs font-medium text-muted">第 {i + 1} 次作答 · {a.retry ? '重答' : '初答'} · {a.hint ? '使用提示' : a.retry ? '参考反馈' : '独立作答'}{a.coach && ' · ' + a.coach.name}</p>
       <p className="whitespace-pre-wrap break-words text-sm leading-6">{a.answer}</p>
       <div className="rounded-xl bg-brand-soft p-4 text-sm leading-6">
         <h3 className="mb-1 font-semibold text-brand">陪练反馈</h3>
@@ -18,7 +18,7 @@ function Attempts({ items }: { items: Attempt[] }) {
   </ol>;
 }
 
-export function PracticeReview({ id, back }: { id: string; back: () => void }) {
+export function PracticeReview({ id, back, train }: { id: string; back: () => void; train?: (goal: string) => void }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof runs.summary>>>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -37,8 +37,9 @@ export function PracticeReview({ id, back }: { id: string; back: () => void }) {
       {[...new Set(data.attempts.map(a => a.questionId))].map((key, i) => {
         const attempts = data.attempts.filter(a => a.questionId === key);
         return <section className="space-y-4" key={key}>
-          <h2 className="break-words font-semibold">{i + 1}. {attempts[0].question}</h2>
+          <h2 className="break-words font-semibold">{i + 1}. {attempts[0].stage && attempts[0].stage + ' · '}{attempts[0].question}</h2>
           <Attempts items={attempts}/>
+          {train && <button className="tool-button" onClick={() => train((data.goal + (attempts[0].stage ? ` · ${attempts[0].stage}` : '')).slice(0, 200))}>继续专项训练</button>}
         </section>;
       })}
     </> : <p role="status">{failed ? '暂时无法读取小结，请返回首页重试。' : '正在读取训练小结…'}</p>}
@@ -84,6 +85,11 @@ export default function PracticeRoom({ session: s, busy, perform, draft, setDraf
         {s.phase !== 'awaiting_feedback' && <button className="tool-button" disabled={busy} onClick={finish}>结束练习</button>}
       </div>
     </div>
+    {p.stages && <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-muted">{s.interviewer?.name ?? '默认教练'}</span>
+      {p.stages.map((stage, i) => <span key={stage} aria-current={i + 1 === s.progress.mainIndex ? 'step' : undefined}
+        className={i + 1 === s.progress.mainIndex ? 'font-semibold text-brand' : 'text-muted'}>{i + 1}. {stage}</span>)}
+    </div>}
     <h1 className="break-words text-xl font-semibold leading-relaxed">{q.content}</h1>
     {p.hint && <p className="flex gap-2 rounded-xl bg-surface-muted p-4 text-sm leading-6"><Lightbulb className="shrink-0 text-brand" size={19}/>{p.hint}</p>}
     {!!attempts.length && <Attempts items={attempts}/>}

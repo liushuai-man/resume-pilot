@@ -18,6 +18,8 @@ const start = z.object({
 const next = z.object({ operation: z.literal('next_question'), sessionId: id, submissionId: id }).strict();
 const finish = z.object({ operation: z.literal('finish'), sessionId: id, revision }).strict();
 const practiceStart = z.object({ operation: z.literal('start'), startKey: id,
+  personaRef: z.object({ id, revision }).strict().optional(),
+  plan: z.enum(['project', 'decisions', 'outcomes']).optional(),
   mode: z.literal('coaching'), goal: z.string().trim().min(1).max(200) }).strict();
 const practiceAction = z.object({ action: z.enum(['hint', 'retry', 'advance', 'replace']),
   revision, questionId: id, actionId: id }).strict();
@@ -41,7 +43,7 @@ function failure(err: unknown) {
 
 async function execute(userId: string, input: z.infer<typeof operation>) {
   if (input.operation === 'start') {
-    const created = input.mode === 'coaching' ? await startPractice(userId, input.startKey, input.goal)
+    const created = input.mode === 'coaching' ? await startPractice(userId, input.startKey, input.goal, input)
       : await startSimulation(userId, input);
     return { ...created, ...await runDetail(userId, created.sessionId) };
   }

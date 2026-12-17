@@ -14,6 +14,7 @@ export interface ActiveRun {
   session_id: string; phase: string; revision: number; updated_at: string; session: { title: string };
 }
 export interface Attempt {
+  coach?: { name: string }; stage?: string;
   attemptId: string; questionId: string; question: string; answer: string; feedback: string; hint?: string; retry: boolean;
 }
 export interface PracticeSummary {
@@ -23,7 +24,7 @@ export type PracticeAction = 'hint' | 'replace' | 'advance' | 'retry';
 export interface Run {
   mode?: 'simulation' | 'coaching';
   summaryId?: string;
-  practice?: { goal: string; hint?: string; attempts: Attempt[]; replacementsLeft: number };
+  practice?: { stages?: string[]; goal: string; hint?: string; attempts: Attempt[]; replacementsLeft: number };
   sessionId: string;
   phase: 'awaiting_answer' | 'awaiting_next' | 'awaiting_feedback' | 'reviewing' | 'paused' | 'ready_to_finish' | 'closed' | 'completed' | 'failed' | 'generating';
   revision: number;
@@ -39,7 +40,8 @@ export interface Run {
   pendingSubmissionId?: string;
   progress: { mainIndex: number; mainLimit: number; mainMin: number; followUpsUsed: number };
 }
-export type StartInput = { mode: 'coaching'; goal: string } | {
+export type TrainingPlan = 'project' | 'decisions' | 'outcomes';
+export type StartInput = { mode: 'coaching'; goal: string; plan?: TrainingPlan; personaRef?: { id: string; revision: number } } | {
   resumeId: string; jobProfileId?: string; questionCount?: number;
   personaRef: { id: string; revision: number }; override?: string; practiceTopic?: string;
 };

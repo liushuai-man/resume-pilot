@@ -5,7 +5,7 @@ import type { LangGraphInterviewState, Question } from '../types/interview.types
 import { allowed, createTurnGraphs, turnInput } from './interview-turn.graph';
 import type { Decision, TurnGenerators, TurnMode } from './interview-turn.graph';
 import type { Persona } from '../../services/interview-persona.service';
-import { coachingVersion, exercise, practiceHint, type Practice } from '../agents/interview/coaching-turn';
+import { coachingVersion, exercise, moveExercise, practiceStages, practiceHint, type Practice } from '../agents/interview/coaching-turn';
 
 export interface Submission {
   revision: number;
@@ -77,9 +77,11 @@ function commit(state: SessionV2, decision: Decision, last: Question) {
     if (p) {
       const answer = state.answers.at(-1)!;
       p.attempts.push({ questionId: last.id, question: last.content, answer: answer.content,
+        stage: practiceStages(p)?.[p.exercise],
+        coach: state.persona && { id: state.persona.id, name: state.persona.name, revision: state.persona.revision },
         attemptId: state.lastCommitted, feedback: decision.content, hint: p.hint,
         retry: p.attempts.some(a => a.questionId === last.id),
-        model: decision.model ?? 'unknown', promptVersion: coachingVersion });
+        model: decision.model ?? 'unknown', promptVersion: state.turnPromptVersion ?? coachingVersion });
     }
     state.feedback = decision.content;
     state.phase = 'reviewing';
@@ -173,13 +175,14 @@ async function practiceAction(command: PracticeCommand) {
     } else {
       if (action === 'advance') {
         requireState(state.phase === 'reviewing' && state.questions.length < state.maxQuestions);
-        state.questions.push(exercise({ ...p, exercise: p.exercise + 1 }));
+        moveExercise(p, false);
+        state.questions.push(exercise(p));
       } else {
         requireState(state.phase === 'awaiting_answer' && p.actions.filter(a => a.action === 'replace').length < 3
           && !p.attempts.some(a => a.questionId === questionId));
-        state.questions[state.currentQuestionIndex] = exercise({ ...p, exercise: p.exercise + 1 });
+        moveExercise(p, true);
+        state.questions[state.currentQuestionIndex] = exercise(p);
       }
-      p.exercise++;
       delete p.hint;
     }
     delete state.feedback;

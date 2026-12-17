@@ -23,6 +23,7 @@ test('无简历陪练支持提示、刷新恢复、重答和查看小结', async
       practice: { goal, attempts, hint, replacementsLeft: 3 }, progress: { mainIndex: 1, mainLimit: 3 },
       pendingSubmissionId: phase === 'awaiting_feedback' ? submission.submissionId : undefined });
     if (path === '/api/auth/me') return ok(user);
+    if (path.endsWith('/personas')) return ok([{ id: 'coach', name: '林教练', traits: '耐心', revision: 3, prompt: '耐心引导' }]);
     if (path.endsWith('/capabilities')) return ok({ enabled: false, coaching: true });
     if (path.endsWith('/practice-summaries')) return ok(phase === 'completed' ? [summary] : []);
     if (path.endsWith('/practice-summaries/s')) return ok({ ...summary, attempts });
@@ -31,7 +32,7 @@ test('无简历陪练支持提示、刷新恢复、重答和查看小结', async
     }]);
     if (path.endsWith('/sessions/s')) return show();
     if (path.endsWith('/start')) {
-      expect(req.postDataJSON()).toEqual({ mode: 'coaching', goal, startKey: expect.any(String) });
+      expect(req.postDataJSON()).toEqual({ mode: 'coaching', goal, plan: 'decisions', personaRef: { id: 'coach', revision: 3 }, startKey: expect.any(String) });
       phase = 'awaiting_answer';
       return show();
     }
@@ -73,6 +74,8 @@ test('无简历陪练支持提示、刷新恢复、重答和查看小结', async
   await page.getByText('设置目标').click();
   await click(goal);
   await expect(page.getByLabel('训练目标')).toHaveValue(goal);
+  await page.getByLabel('训练计划').selectOption('decisions');
+  await page.getByLabel('陪练教练').selectOption('coach');
   await click('开始陪练');
   await click('提示');
   await expect(page.getByText('先说资源限制。')).toBeVisible();
