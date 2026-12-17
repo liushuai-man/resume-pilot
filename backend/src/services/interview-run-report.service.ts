@@ -61,6 +61,12 @@ export async function publishSimulationReport(
     return tx.interviewResult.update({
       where: { id: pending.id, is_deleted: false },
       data: { status: 'generating', current_node: 'batch_evaluation', failed_node: null, error_message: null,
+        report: json({ answeredCount: answers.length, interviewContext: {
+          resume: { title: state.resumeSnapshot.title },
+          jobProfile: state.jobProfileSnapshot && {
+            jobTitle: state.jobProfileSnapshot.jobTitle, version: state.jobProfileSnapshot.version,
+          },
+        } }),
         evaluation_input_hash: inputHash, evaluation_checkpoint: checkpoint ?? [] },
     });
   });

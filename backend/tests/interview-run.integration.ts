@@ -88,6 +88,10 @@ test('PostgreSQL 场次开场去重、修订回滚、暂停、跨进程恢复与
   const ended = await graph.control({ ...key, kind: 'finish', revision: skipped.revision });
   assert.equal(ended.phase, 'ready_to_finish');
   assert.deepEqual(await snapshot(), ended);
+  const [summary] = await listRuns(userId);
+  assert.equal(summary.answered, 1);
+  assert.equal(summary.skipped, 1);
+  assert.deepEqual(Object.keys(summary.session), ['title']);
 
   const empty = await startSimulation(userId, { ...input, startKey: randomUUID() });
   const closed = await graph.control({ userId, sessionId: empty.sessionId, kind: 'finish', revision: 0 });
@@ -138,6 +142,8 @@ test('PostgreSQL 场次开场去重、修订回滚、暂停、跨进程恢复与
     async evaluateBatch() {
       const pending = await prisma.interviewResult.findFirstOrThrow({ where: { session_id: second.sessionId } });
       failedId = pending.id;
+      assert.equal(pending.report.interviewContext.jobProfile.jobTitle, '后端开发');
+      assert.equal(pending.report.answeredCount, 1);
       await assert.rejects(deleteInterviewResult(failedId, userId), /ALREADY_RUNNING/);
       throw new Error('fixture deletion');
     },

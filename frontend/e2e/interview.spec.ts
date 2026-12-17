@@ -129,6 +129,11 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
     if (path === '/api/resume') return ok([{ id: 'r', title: '前端开发简历', content: { basicInfo: { name: '林晓' }, projects: [] } }]);
     if (path.endsWith('/capabilities')) return ok({ enabled: true, detailed: true, coaching: true });
     if (path.endsWith('/personas')) return ok(personas);
+    if (path.endsWith('/sessions')) return ok([{
+      session_id: 'older', mode: 'simulation', phase: 'paused', updated_at: '2026-12-16T00:00:00Z',
+      session: { title: '旧面试' }, targetPosition: '前端工程师', resumeTitle: '冻结简历', profileVersion: 2,
+      answered: 2, skipped: 1,
+    }]);
     if (path.endsWith('/start')) {
       expect(req.postDataJSON()).toMatchObject({ personalized: true, personaRef: { id: 'lin', revision: 1 }, override: '关注可访问性。' });
       return ok(run);
@@ -173,6 +178,8 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
   });
   await page.goto('/interviews');
   const click = (name: string) => page.getByRole('button', { name, exact: true }).click();
+  await expect(page.getByText('已暂停 · 已答 2 题 · 跳过 1 题')).toBeVisible();
+  await expect(page.getByText('冻结简历 · 前端工程师 · 画像 V2')).toBeVisible();
   await page.getByText('准备面试', { exact: true }).click();
   await page.getByRole('button', { name: /林知夏/ }).click();
   await expect(page.locator('#role-prompt')).toHaveValue('先鼓励再追问。');

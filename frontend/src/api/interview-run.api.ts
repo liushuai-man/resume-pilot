@@ -10,6 +10,11 @@ export interface PersonaFields {
 }
 export interface Persona extends PersonaFields { id: string; revision: number; preset: boolean }
 export interface ActiveRun {
+  targetPosition?: string;
+  resumeTitle?: string;
+  profileVersion?: number;
+  answered?: number;
+  skipped?: number;
   mode?: 'simulation' | 'coaching';
   session_id: string; phase: string; revision: number; updated_at: string; session: { title: string };
 }

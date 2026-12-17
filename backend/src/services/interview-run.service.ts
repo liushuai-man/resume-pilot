@@ -110,13 +110,29 @@ async function openRun(userId: string, startKey: string, hash: string, prepare: 
 }
 
 export async function listRuns(userId: string) {
-  return prisma.interviewRun.findMany({
+  const database: import('@prisma/client').PrismaClient = prisma;
+  const rows = await database.interviewRun.findMany({
     where: { user_id: userId, mode: { in: ['simulation', 'coaching'] }, phase: { notIn: ['completed', 'closed'] },
       OR: [{ result_id: null }, { result: { is_deleted: false, user_id: userId } }],
       session: { user_id: userId, is_deleted: false, session_type: 'interview' } },
     select: { session_id: true, mode: true, phase: true, revision: true, updated_at: true,
-      session: { select: { title: true } } },
+      session: { select: { title: true, summary: true } } },
     orderBy: { updated_at: 'desc' }, take: 50,
+  });
+  return rows.map(({ session, ...row }) => {
+    const base = { ...row, session: { title: session.title } };
+    try {
+      const state: SessionV2 = JSON.parse(session.summary ?? 'null');
+      if (state?.graphVersion !== 'main-v2' || state.userId !== userId || state.mode !== row.mode) return base;
+      return {
+        ...base, targetPosition: state.targetPosition, resumeTitle: state.resumeSnapshot.title,
+        profileVersion: state.jobProfileSnapshot?.version,
+        answered: state.practice?.attempts.length ?? state.answers.filter(a => !state.skipped.includes(a.questionId)).length,
+        skipped: state.skipped.length,
+      };
+    } catch {
+      return base;
+    }
   });
 }
 

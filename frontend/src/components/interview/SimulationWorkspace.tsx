@@ -10,6 +10,11 @@ import PersonaPicker from './PersonaPicker';
 import SimulationRoom from './SimulationRoom';
 import PracticeRoom, { PracticeReview } from './PracticeRoom';
 
+const phaseLabels: Record<string, string> = {
+  paused: '已暂停', awaiting_answer: '等待作答', awaiting_next: '等待下一题',
+  awaiting_feedback: '等待反馈', reviewing: '查看反馈', ready_to_finish: '答题结束，待生成报告',
+};
+
 interface Props {
   coaching: boolean;
   initialSummaries: PracticeSummary[];
@@ -29,6 +34,7 @@ export default function SimulationWorkspace(props: Props) {
   const [query] = useSearchParams();
   const navigate = useNavigate();
   const [list, setList] = useState(props.initialList);
+  const unfinished = list.filter(row => !['failed', 'generating'].includes(row.phase));
   const [summaries, setSummaries] = useState(props.initialSummaries);
   const [reviewId, setReviewId] = useState('');
   const trainingGoal = useLocation().state?.trainingGoal;
@@ -135,15 +141,6 @@ export default function SimulationWorkspace(props: Props) {
       <h1 className="text-2xl font-semibold">模拟面试</h1>
       <button className="tool-button" onClick={() => navigate('/interviews/history')}><History size={15}/>面试记录</button>
     </div>
-    {list.length > 0 && <section className="space-y-2">
-      <h2 className="text-sm font-semibold">未完成的面试</h2>
-      {list.map(row => <div key={row.session_id} className="flex items-center justify-between gap-3 rounded-xl border border-border p-4">
-        <div className="min-w-0"><p className="truncate text-sm">{row.session.title}</p><p className="text-xs text-muted">{new Date(row.updated_at).toLocaleString()}</p></div>
-        <button className="tool-button" disabled={busy} onClick={() => perform(() => runs.read(row.session_id))}>
-          {row.mode === 'coaching' ? '继续练习' : ['generating','failed','ready_to_finish'].includes(row.phase) ? '查看报告进度' : '继续面试'}<ArrowRight size={14}/>
-        </button>
-      </div>)}
-    </section>}
     {props.coaching && <section className="overflow-hidden rounded-2xl border border-border bg-surface">
       <button aria-expanded={training} aria-controls="practice-setup" className="flex w-full items-center gap-4 p-5 text-left md:p-6"
         disabled={busy} onClick={() => { setTraining(!training); setExpanded(false); }}>
@@ -215,6 +212,24 @@ export default function SimulationWorkspace(props: Props) {
       </div>
     </section>
     {error && <div role="alert" className="text-sm text-danger">{error} <button className="tool-button" onClick={() => window.location.reload()}>刷新</button></div>}
+    {unfinished.length > 0 && <section className="space-y-2">
+      <h2 className="text-sm font-semibold">未完成的面试</h2>
+      {unfinished.map(row => <div key={row.session_id} className="flex items-center flex-wrap justify-between gap-3 rounded-xl border border-border p-4">
+        <div className="min-w-0"><p className="truncate text-sm">{row.session.title}</p><p className="text-sm text-muted">
+          {phaseLabels[row.phase] ?? '进行中'}
+          {row.answered != null && (row.mode === 'coaching' ? ' · 作答 ' + row.answered + ' 次' : ' · 已答 ' + row.answered + ' 题')}
+          {!!row.skipped && ' · 跳过 ' + row.skipped + ' 题'}
+        </p>
+        {row.mode !== 'coaching' && <p className="break-words text-xs text-muted">
+          {row.resumeTitle || '未记录当时的简历'} · {row.targetPosition || '未记录当时的岗位'}
+          {row.profileVersion && ' · 画像 V' + row.profileVersion}
+        </p>}
+        <p className="text-xs text-muted">{new Date(row.updated_at).toLocaleString()}</p></div>
+        <button className="tool-button" disabled={busy} onClick={() => perform(() => runs.read(row.session_id))}>
+          {row.mode === 'coaching' ? '继续练习' : row.phase === 'ready_to_finish' ? '生成报告' : '继续面试'}<ArrowRight size={14}/>
+        </button>
+      </div>)}
+    </section>}
     {summaries.length > 0 && <section className="space-y-2">
       <h2 className="text-lg font-semibold">训练小结</h2>
       {summaries.map(row => <button key={row.session_id} disabled={busy} onClick={() => setReviewId(row.session_id)}
