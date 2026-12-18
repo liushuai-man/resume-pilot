@@ -6,6 +6,7 @@ import type { AuthRequest } from '../middlewares/auth.middleware';
 import { mergeScreenshots } from './job-ocr.service';
 
 test('screenshots preserve order and only remove overlapping lines', () => {
+  assert.equal(mergeScreenshots(['前 端 工程 师\nReact Developer']), '前端工程师\nReact Developer');
   assert.equal(mergeScreenshots(['岗位\n技能\nReact ', '技能\r\nReact\n项目\n技能']), '岗位\n技能\nReact\n项目\n技能');
 });
 
