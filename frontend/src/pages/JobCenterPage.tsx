@@ -17,6 +17,9 @@ import type {
 import type { Resume } from '@/types/resume';
 import type { ContentQualityAnalysis } from '@/types/content-quality';
 import RequirementEditor from '@/components/job-center/RequirementEditor';
+import { Modal } from '@mantine/core';
+import JobOverview from '@/components/job-center/JobOverview';
+import { readJobVisit, saveJobVisit } from '@/store/jobVisit';
 import JobSidebar from '@/components/job-center/JobSidebar';
 import CreateJobPanel, { type CreateProgress } from '@/components/job-center/CreateJobPanel';
 import AtsAnalysisPanel from '@/components/job-center/AtsAnalysisPanel';
@@ -40,7 +43,17 @@ interface JobCenterPageProps { embedded?: boolean; initialResumeId?: string; ini
 export default function JobCenterPage({ embedded = false, initialResumeId, initialJobId, initialView = 'profile' }: JobCenterPageProps = {}) {
   const { isGuest, user } = useUserStore();
   const [params] = useSearchParams();
-  const preselectedJobId = initialJobId || (!embedded ? params.get('jobId') || undefined : undefined);
+  const owner = isGuest ? 'guest' : String(user?.id);
+  const [visit] = useState(() => embedded ? undefined : readJobVisit(owner));
+  const explicitId = initialJobId || (!embedded ? params.get('jobId') : null);
+  const restore = !explicitId || explicitId === visit?.id;
+  const preselectedJobId = explicitId || visit?.id || undefined;
+  const [filter, setFilter] = useState(visit?.filter ?? { query: '', status: '' });
+  const choices = useRef(visit?.resumes ?? {});
+  const overviewScroll = useRef(visit?.overviewScroll ?? 0);
+  const scroll = useRef(restore ? visit?.scroll ?? 0 : 0);
+  const section = useRef<HTMLElement>(null);
+  const [editing, setEditing] = useState(false);
   const [jobs, setJobs] = useState<JobDescription[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [profile, setProfile] = useState<JobProfile | null>(null);
@@ -55,12 +68,12 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const [createProgress, setCreateProgress] = useState<CreateProgress>('idle');
   const [createError, setCreateError] = useState('');
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<'profile' | 'match'>(initialView);
+  const [workspaceTab, setWorkspaceTab] = useState<'profile' | 'match'>(restore && visit ? visit.tab : initialView);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState(initialResumeId || '');
   const [atsResult, setAtsResult] = useState<AtsAnalysisResult | null>(null);
   const [atsBusy, setAtsBusy] = useState(false);
-  const [analysisView, setAnalysisView] = useState<'structure' | 'quality' | 'match'>('structure');
+  const [analysisView, setAnalysisView] = useState<'structure' | 'quality' | 'match'>(restore && visit ? visit.report : 'structure');
   const [contentQuality, setContentQuality] = useState<ContentQualityAnalysis | null>(null);
   const [qualityBusy, setQualityBusy] = useState(false);
   const [matchResult, setMatchResult] = useState<JobMatchAnalysis | null>(null);
@@ -69,6 +82,27 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [historySelection, setHistorySelection] = useState('');
+
+  useLayoutEffect(() => {
+    if (embedded || loading) return;
+    const persist = () => {
+      const identity = useUserStore.getState();
+      if (identity.isGuest !== isGuest || identity.user?.id !== user?.id) return;
+      saveJobVisit(owner, {
+        id: selectedId, tab: workspaceTab, report: analysisView, filter,
+        scroll: scroll.current, overviewScroll: overviewScroll.current, resumes: choices.current,
+      });
+    };
+    window.addEventListener('pagehide', persist);
+    return () => {
+      window.removeEventListener('pagehide', persist);
+      persist();
+    };
+  }, [embedded, loading, selectedId, workspaceTab, analysisView, filter, owner, user?.id, isGuest]);
+
+  useLayoutEffect(() => {
+    if (!embedded && !loading && section.current) section.current.scrollTop = scroll.current;
+  }, [embedded, loading, selectedId]);
 
   const selected = useMemo(
     () => jobs.find((job) => job.id === selectedId) || null,
@@ -152,6 +186,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   };
 
   const showProfile = (nextProfile: JobProfile | null) => {
+    setEditing(false);
     setProfile(nextProfile);
     setDraft(nextProfile ? toEditable(nextProfile) : null);
   };
@@ -177,7 +212,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       const nextId =
         (preferredId && response.data.some((job) => job.id === preferredId) ? preferredId : null) ||
         (selectedId && response.data.some((job) => job.id === selectedId) ? selectedId : null) ||
-        (!preferredId ? response.data[0]?.id : null) ||
+        (embedded && !preferredId ? response.data[0]?.id : null) ||
         null;
       setSelectedId(nextId);
       if (nextId) {
@@ -199,31 +234,44 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
         const nextJobs = storedJobs.length ? storedJobs : [guestSampleJob];
         const nextResumes = storedResumes.length ? storedResumes : [guestSampleResume];
         setJobs(nextJobs); setResumes(nextResumes); setSelectedResumeId(initialResumeId && nextResumes.some((item) => item.id === initialResumeId) ? initialResumeId : embedded ? '' : nextResumes[0].id);
-        const firstJob = preselectedJobId ? nextJobs.find((job) => job.id === preselectedJobId) : nextJobs[0];
+        const firstJob = preselectedJobId ? nextJobs.find((job) => job.id === preselectedJobId) : embedded ? nextJobs[0] : undefined;
         setSelectedId(firstJob?.id ?? null); setProfileVersions(firstJob?.latestProfile ? [firstJob.latestProfile] : []);
         showProfile(firstJob?.latestProfile || null);
       }).finally(() => setLoading(false));
       return;
     }
     void loadJobs(preselectedJobId);
-    void resumeApi.getUserResumes({ excludeUploaded: true }).then((response) => {
-      if (response.code !== 200) throw new Error(response.message);
-      setResumes(response.data);
-      const selectedInitialId = initialResumeId && response.data.some((item) => item.id === initialResumeId) ? initialResumeId : embedded ? '' : response.data[0]?.id || '';
-      setSelectedResumeId(selectedInitialId);
-    }).catch((cause) => notification.error(getApiErrorMessage(cause, '简历列表加载失败')));
   }, [isGuest]);
 
   useEffect(() => {
-    if (!isGuest && selectedId && selectedResumeId) void loadLatestMatch(selectedId, selectedResumeId);
-  }, [isGuest, user?.id, selectedId, selectedResumeId, confirmedProfileId]);
+    if (isGuest || (!embedded && !selectedId) || resumes.length) return;
+    void resumeApi.getUserResumes({ excludeUploaded: true }).then((response) => {
+      if (response.code !== 200) throw new Error(response.message);
+      setResumes(response.data);
+    }).catch((cause) => notification.error(getApiErrorMessage(cause, '简历列表加载失败')));
+  }, [isGuest, embedded, selectedId, resumes.length]);
+
+  useLayoutEffect(() => {
+    if (embedded || !selectedId || !resumes.length) return;
+    const preferred = choices.current[selectedId] || initialResumeId;
+    setSelectedResumeId(resumes.find(item => item.id === preferred)?.id ?? resumes[0].id);
+  }, [embedded, selectedId, resumes, initialResumeId]);
 
   useEffect(() => {
-    if (!isGuest && selectedResumeId) void loadLatestContentQuality(selectedResumeId);
-  }, [isGuest, user?.id, selectedId, selectedResumeId]);
+    if (!isGuest && workspaceTab === 'match' && selectedId && selectedResumeId && !matchBusy) void loadLatestMatch(selectedId, selectedResumeId);
+  }, [isGuest, user?.id, selectedId, selectedResumeId, confirmedProfileId, workspaceTab]);
+
+  useEffect(() => {
+    if (!isGuest && workspaceTab === 'match' && analysisView === 'quality' && selectedResumeId && !qualityBusy) void loadLatestContentQuality(selectedResumeId);
+  }, [isGuest, user?.id, selectedId, selectedResumeId, workspaceTab, analysisView]);
 
   const selectJob = async (job: JobDescription) => {
     if (busy) return;
+    if (!embedded) {
+      overviewScroll.current = section.current?.scrollTop ?? 0;
+      scroll.current = 0;
+      setAnalysisView('match');
+    }
     setSelectedId(job.id);
     setProfileVersions([]);
     showProfile(job.latestProfile || null);
@@ -245,6 +293,11 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
 
   const openCreate = () => {
     if (busy) return;
+    if (!embedded) {
+      overviewScroll.current = section.current?.scrollTop ?? 0;
+      scroll.current = 0;
+      setWorkspaceTab('profile');
+    }
     setShowCreate(true);
     setCreateProgress('idle');
     setCreateError('');
@@ -390,7 +443,8 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     showProfile(null);
     if (isGuest) {
       const remaining = jobs.filter((item) => item.id !== selected.id);
-      setJobs(remaining); setSelectedId(remaining[0]?.id || null); showProfile(remaining[0]?.latestProfile || null);
+      setJobs(remaining);
+      if (embedded && remaining.length) await selectJob(remaining[0]);
     } else await loadJobs();
   };
 
@@ -480,7 +534,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     finally { if (current()) setMatchBusy(false); }
   };
 
-  useEffect(() => { setWorkspaceTab(initialView); }, [initialView]);
+  useEffect(() => { if (embedded) setWorkspaceTab(initialView); }, [embedded, initialView]);
   useEffect(() => {
     if (!embedded) return;
     setSelectedResumeId(initialResumeId || '');
@@ -491,9 +545,17 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     return <div className="flex min-h-[480px] items-center justify-center"><Loader2 className="animate-spin" /></div>;
   }
 
+  const backToOverview = () => {
+    profileRequest.current++;
+    scroll.current = overviewScroll.current;
+    setSelectedId(null);
+    setSelectedResumeId('');
+    setProfileVersions([]);
+    showProfile(null);
+  };
   const confirmed = profile?.status === 'confirmed';
   const hasConfirmedProfile = Boolean(confirmedProfileId);
-  const editable = profile?.status === 'draft';
+  const editable = profile?.status === 'draft' && (editing || embedded);
   const profileStatusLabel = profile?.status === 'confirmed'
     ? '当前确认'
     : profile?.status === 'superseded'
@@ -501,12 +563,12 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
       : '待确认';
 
   return (
-    <div className={embedded ? "embedded-jobs h-full p-4" : "mx-auto h-full max-w-[1440px] px-6 py-6"}>
+    <div className={embedded ? "embedded-jobs h-full p-4" : "mx-auto h-full max-w-[1440px] p-3 md:p-6"}>
       <div className={embedded ? "flex min-h-full min-w-0 flex-col gap-4" : "flex h-full min-h-0 gap-5"}>
-      <JobSidebar jobs={jobs} selectedId={selectedId} onSelect={selectJob} onCreate={openCreate} disabled={busy} />
-
-      <section className="min-w-0 flex-1 overflow-y-auto rounded-xl border border-gray-200 bg-white p-6">
-        {showCreate ? (
+      {embedded && <JobSidebar jobs={jobs} selectedId={selectedId} onSelect={selectJob} onCreate={openCreate} disabled={busy} />}
+      <section ref={section} onScroll={event => { scroll.current = event.currentTarget.scrollTop; }}
+        className="min-w-0 flex-1 overflow-y-auto rounded-xl bg-surface p-3 md:p-6">
+        <Modal opened={showCreate} onClose={closeCreate} title="新增岗位" centered size="lg" withCloseButton={!busy}>
           <CreateJobPanel
             guest={isGuest}
             title={title}
@@ -522,8 +584,16 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
             onCancel={closeCreate}
             onSubmit={createAndAnalyze}
           />
+        </Modal>
+        {!embedded && !selected ? (
+          <JobOverview jobs={jobs} filter={filter} onFilter={setFilter} onSelect={selectJob} onCreate={openCreate} />
         ) : selected ? (
           <div className="h-full">
+            {!embedded && <header className="mb-4 space-y-3">
+              <button disabled={busy} className="text-sm text-brand" onClick={backToOverview}>← 岗位总览</button>
+              <h1 className="break-words text-2xl font-semibold">{selected.title || profile?.jobTitle || '未命名岗位'}</h1>
+              {selected.company && <p className="text-sm text-muted">{selected.company}</p>}
+            </header>}
             {isGuest && <p className="mb-4 rounded-lg border border-border bg-canvas px-3 py-2 text-xs leading-6 text-muted">游客模式 · 岗位画像和评估仅展示示例结果。登录后可分析自己的材料。</p>}
             {!embedded && <nav className="mb-5 flex gap-6 border-b border-gray-200">
               <button onClick={() => setWorkspaceTab('profile')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'profile' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>JD 与岗位画像</button>
@@ -542,7 +612,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                       aria-label="选择评估简历"
                       disabled={embedded}
                       value={selectedResumeId}
-                      onChange={(event) => { const resumeId = event.target.value; setSelectedResumeId(resumeId); }}
+                      onChange={(event) => { const resumeId = event.target.value; choices.current[selected.id] = resumeId; setSelectedResumeId(resumeId); }}
                       className="mt-4 w-full max-w-lg rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm"
                     >
                       <option value="">选择要分析的简历</option>
@@ -599,7 +669,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
               </div>
             ) : (
           <div className={embedded ? "grid min-w-0 grid-cols-1 gap-6" : "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(300px,0.85fr)_minmax(420px,1.15fr)]"}>
-            <div className="min-w-0 border-r border-gray-100 pr-6">
+            <div className="min-w-0 xl:border-r xl:border-border xl:pr-6">
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="text-xl font-bold">JD 原文</h2><p className="mt-1 text-sm text-gray-500">{selected.company || '未填写公司'}</p></div>
                 <CrudButton iconOnly aria-label="删除岗位" onClick={removeJob}><Trash2 size={18} /></CrudButton>
@@ -629,10 +699,13 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                   </div>
                   {profile && <p className="mt-1 text-xs text-gray-400">{profile.modelName} · {profile.promptVersion} · 整体置信度 {Math.round((profile.confidence || 0) * 100)}%</p>}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   {profile && <button disabled={busy} onClick={analyze} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm">{busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}重新分析</button>}
+                  {profile?.status === 'draft' && !embedded && (editing
+                    ? <button disabled={busy} onClick={() => showProfile(profile)}>取消编辑</button>
+                    : <CrudButton disabled={busy} onClick={() => setEditing(true)}>编辑画像</CrudButton>)}
                   {profile && editable && <CrudButton disabled={busy} onClick={saveProfile}><Save size={15} />保存</CrudButton>}
-                  {profile && editable && <CrudButton disabled={busy} onClick={confirmProfile}><Check size={15} />确认画像</CrudButton>}
+                  {profile?.status === 'draft' && <CrudButton disabled={busy} onClick={confirmProfile}><Check size={15} />确认画像</CrudButton>}
                 </div>
               </div>
 

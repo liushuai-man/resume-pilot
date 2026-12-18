@@ -88,7 +88,16 @@ test('job reports stay scoped during resume switching and historical evidence re
     }
     return ok(null);
   });
+  const requests: string[] = [];
+  page.on('request', req => requests.push(new URL(req.url()).pathname));
   await page.goto('/jobs');
+  const job = page.getByRole('button', { name: /前端开发.*查看岗位/ });
+  await expect(job).toBeVisible();
+  expect(requests).not.toContain('/api/jobs/job-a/profiles');
+  expect(requests).not.toContain('/api/jobs/job-a/match/latest');
+  await job.click();
+  await expect(page.getByRole('link', { name: '准备岗位面试' })).toBeVisible();
+  expect(requests).not.toContain('/api/jobs/job-a/match/latest');
   await page.getByRole('button', { name: 'ATS 与岗位匹配' }).click();
   await requested;
   await page.getByRole('combobox', { name: '选择评估简历' }).selectOption('resume-b');
@@ -104,6 +113,9 @@ test('job reports stay scoped during resume switching and historical evidence re
   await expect(page.getByText('报告已过期')).toBeVisible();
   await expect(page.getByText('JD 证据：岗位需要沟通')).toBeVisible();
   await expect(page.getByRole('link', { name: '定位并优化' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: '选择评估简历' })).toHaveValue('resume-b');
+  await expect(page.getByText('83', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: '准备岗位面试' }).click();
   await expect(page.getByRole('heading', { name: '准备模拟面试' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '面试记录' })).toBeVisible();

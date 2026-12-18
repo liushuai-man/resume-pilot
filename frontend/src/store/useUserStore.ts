@@ -1,3 +1,4 @@
+import { clearJobVisit } from './jobVisit';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import type { GithubUser } from '@/types/index';
@@ -25,6 +26,7 @@ export const useUserStore = create<UserState>()(
         });
       },
       enterGuestMode: () => {
+        clearJobVisit();
         set({
           user: null,
           isLoggedIn: false,
@@ -32,6 +34,7 @@ export const useUserStore = create<UserState>()(
         });
       },
       clearUser: () => {
+        clearJobVisit();
         set({
           user: null,
           isLoggedIn: false,

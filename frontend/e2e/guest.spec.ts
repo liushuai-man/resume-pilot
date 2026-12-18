@@ -266,9 +266,14 @@ test('appearance follows system changes until explicitly overridden', async ({ p
   await page.getByRole('button', { name: '跟随系统' }).click();
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await navigateFromSidebar(page, '岗位信息');
-  for (const name of ['添加 JD', '删除岗位']) {
-    await expect(page.getByRole('button', { name, exact: true })).toHaveCSS('background-color', 'rgb(23, 107, 82)');
-  }
+  const create = page.getByRole('button', { name: '新增岗位' });
+  await expect(create).toHaveCSS('background-color', 'rgb(23, 107, 82)');
+  await create.click();
+  const modal = page.getByRole('dialog', { name: '新增岗位' });
+  await expect(modal.getByPlaceholder('岗位名称（可选）')).toBeVisible();
+  await modal.getByRole('button', { name: '取消' }).click();
+  await page.getByRole('button', { name: /系统集成工程师.*查看岗位/ }).click();
+  await expect(page.getByRole('button', { name: '删除岗位' })).toHaveCSS('background-color', 'rgb(23, 107, 82)');
   const field = page.locator('input:disabled').first();
   await expect(field).toHaveCSS('background-color', 'rgb(68, 71, 72)');
   await expect(field).toHaveCSS('color', 'rgb(239, 239, 236)');
