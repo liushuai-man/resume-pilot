@@ -98,7 +98,29 @@ export const listJobs = async (req: AuthRequest, res: Response) => {
       orderBy: { updated_at: 'desc' },
       include: { profiles: { orderBy: { version: 'desc' }, take: 1 } },
     });
-    return success(res, jobs.map(jobData));
+    if (req.query.summary !== '1' || !jobs.length) return success(res, jobs.map(jobData));
+
+    // One row per job/resume pair, newest first. Never transfer report contents to the overview.
+    const rows: Array<{ jobId: string; resumeId: string; resumeTitle: string; score: number; stale: boolean }> =
+      await prisma.$queryRaw`
+        SELECT DISTINCT ON (p.job_description_id, a.resume_id)
+          p.job_description_id AS "jobId", a.resume_id AS "resumeId", r.title AS "resumeTitle", a.score,
+          (a.resume_updated_at <> r.updated_at OR p.status <> 'confirmed') AS stale
+        FROM job_match_analyses a
+        JOIN job_profiles p ON a.job_profile_id = p.id
+        JOIN resumes r ON r.id = a.resume_id
+        JOIN job_descriptions j ON j.id = p.job_description_id
+        WHERE a.user_id = ${userId} AND p.user_id = a.user_id AND r.user_id = a.user_id
+          AND j.user_id = a.user_id AND NOT j.is_deleted AND NOT r.is_deleted
+        ORDER BY p.job_description_id, a.resume_id, a.created_at DESC, a.id DESC
+      `;
+    const summaries = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const group = summaries.get(row.jobId) || [];
+      group.push(row);
+      summaries.set(row.jobId, group);
+    }
+    return success(res, jobs.map((job: { id: string }) => ({ ...jobData(job), matches: summaries.get(job.id) || [] })));
   } catch (cause) {
     console.error('获取目标岗位失败');
     return error(res, '获取目标岗位失败', 500);

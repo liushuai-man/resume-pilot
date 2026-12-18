@@ -5,13 +5,19 @@ import type {
   JobMatchAnalysis,
   EditableJobProfile,
   JobDescription,
+  JobTask,
+  TaskInput,
   JobProfile,
   JobMatchOptimizationResult,
 } from '@/types/job';
 import type { AppliedResumeOptimization } from '@/types/content-quality';
 
 export const jobApi = {
-  list: (): Promise<ApiResponse<JobDescription[]>> => request.get('/jobs'),
+  list: (summary = false): Promise<ApiResponse<JobDescription[]>> =>
+    request.get('/jobs', summary ? { params: { summary: 1 } } : undefined),
+  tasks: (): Promise<ApiResponse<JobTask[]>> => request.get('/jobs/tasks'),
+  enqueue: (input: TaskInput | FormData): Promise<ApiResponse<JobTask>> => request.post('/jobs/tasks', input),
+  dismissTask: (id: string): Promise<ApiResponse<null>> => request.delete(`/jobs/tasks/${id}`),
   create: (data: {
     title?: string;
     company?: string;

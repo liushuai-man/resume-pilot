@@ -25,7 +25,30 @@ export interface JobProfile {
   updatedAt: string;
 }
 
+export interface MatchSummary {
+  jobId: string;
+  resumeId: string;
+  resumeTitle: string;
+  score: number;
+  stale: boolean;
+}
+
+export type TaskInput =
+  | { kind: 'profile'; jobId: string }
+  | { kind: 'match'; jobId: string; profileId: string; resumeId: string };
+
+export interface JobTask {
+  id: string;
+  kind: 'ocr' | 'profile' | 'match';
+  job_id: string | null;
+  resume_id: string | null;
+  profile_id: string | null;
+  status: 'queued' | 'running' | 'completed' | 'failed';
+  draft: string | null;
+}
+
 export interface JobDescription {
+  matches?: MatchSummary[];
   id: string;
   title?: string | null;
   company?: string | null;

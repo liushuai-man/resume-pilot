@@ -354,13 +354,18 @@ test('job draft is edited inline and confirmed before matching the selected resu
       calls.push('confirm');
       return ok({ ...profile, status: 'confirmed', jobTitle: '前端工程师' });
     }
-    if (path.endsWith('/match')) {
+    if (path === '/api/jobs/tasks' && req.method() === 'POST') {
       calls.push('match');
-      expect(req.postDataJSON()).toEqual({ resumeId: 'b', jobProfileId: 'draft-a' });
+      expect(req.postDataJSON()).toEqual({ kind: 'match', jobId: 'job-a', resumeId: 'b', profileId: 'draft-a' });
+      return ok({ id: 'task', kind: 'match', status: 'queued', job_id: 'job-a', resume_id: 'b' });
+    }
+    if (path === '/api/jobs/tasks') return ok([]);
+    if (path.endsWith('/match/latest')) {
+      calls.push('latest');
       return ok({ id: 'result', jobProfileId: profile.id, jobProfileVersion: 1, score: 87,
         createdAt: '2026-01-01T00:00:00.000Z', overallConfidence: 1, requirements: [], dimensions: [] });
     }
-    if (path.endsWith('/match/latest')) calls.push('latest');
+
     return ok(null);
   });
   await page.goto('/jobs');
@@ -376,5 +381,60 @@ test('job draft is edited inline and confirmed before matching the selected resu
   await page.getByLabel('选择首次匹配简历').selectOption('b');
   await page.getByRole('button', { name: '确认画像并开始匹配' }).click();
   await expect(page.getByText('87', { exact: true })).toBeVisible();
-  expect(calls).toEqual(['前端工程师', 'confirm', 'match']);
+  expect(calls).toEqual(['前端工程师', 'confirm', 'match', 'latest']);
+});
+
+test('job screenshots resume after reload, require review and show stale scores', async ({ page }) => {
+  const draft = '前端工程师\n示例科技有限公司\n负责企业管理系统前端工程化，熟悉 TypeScript 与自动化测试。';
+  const jobs = [{ id: 'old', title: '旧岗位', rawText: draft, latestProfile: { status: 'confirmed' },
+    matches: [{ resumeId: 'a', resumeTitle: '简历甲', score: 76, stale: true }] }];
+  let uploaded = false;
+  let accepted = false;
+  let ready = false;
+  let created = false;
+  await page.addInitScript(() => localStorage.setItem('user-storage', JSON.stringify({ state: {
+    user: { id: 'account-a', github_login: 'fixture' }, isLoggedIn: true, isGuest: false,
+  }, version: 0 })));
+  await page.route('**/api/**', route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    if (path === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
+    if (path === '/api/jobs/tasks' && req.method() === 'POST') {
+      if (req.headers()['content-type'].includes('multipart')) {
+        expect(req.postData()?.match(/name="images"/g)).toHaveLength(2);
+        uploaded = true;
+        return ok({ id: 'scan', kind: 'ocr', status: 'queued' });
+      }
+      expect(req.postDataJSON()).toEqual({ kind: 'profile', jobId: 'new' });
+      accepted = true;
+      return ok({ id: 'parse', kind: 'profile', job_id: 'new', status: 'queued' });
+    }
+    if (path === '/api/jobs/tasks/scan') { uploaded = false; return ok(null); }
+    if (path === '/api/jobs/tasks') return ok(accepted
+      ? [{ id: 'parse', kind: 'profile', job_id: 'new', status: 'running' }]
+      : uploaded ? [{ id: 'scan', kind: 'ocr', status: ready ? 'completed' : 'running', draft: ready ? draft : null }] : []);
+    if (path === '/api/jobs' && req.method() === 'POST') {
+      expect(req.postDataJSON()).toMatchObject({ title: '前端工程师', company: '示例科技有限公司', rawText: draft });
+      created = true;
+      return ok({ id: 'new', ...req.postDataJSON() });
+    }
+    if (path === '/api/jobs') return ok(jobs);
+    return ok(null);
+  });
+  await page.goto('/jobs');
+  await expect(page.getByRole('button', { name: /76 分.*需更新.*简历甲/ })).toBeVisible();
+  await page.getByRole('button', { name: '新增岗位' }).click();
+  const image = { name: 'test.png', mimeType: 'image/png', buffer: Buffer.from('fixture') };
+  await page.locator('input[type=file][multiple]').setInputFiles([image, image]);
+  await page.getByRole('button', { name: '识别 2 张截图' }).click();
+  await expect(page.getByText(/识别截图.*处理中/)).toBeVisible();
+  ready = true;
+  await page.reload();
+  await page.getByRole('button', { name: '核对草稿' }).click();
+  await expect(page.getByPlaceholder('在这里粘贴 JD 原文...')).toHaveValue(draft);
+  expect(created).toBe(false);
+  await page.getByRole('button', { name: '保存并分析' }).click();
+  await expect(page.getByRole('button', { name: /前端工程师.*生成中/ })).toBeVisible();
+  expect(accepted).toBe(true);
 });

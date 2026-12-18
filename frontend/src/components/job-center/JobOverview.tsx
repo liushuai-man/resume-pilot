@@ -1,16 +1,16 @@
 import { BriefcaseBusiness, ChevronRight, Plus } from 'lucide-react';
 import CrudButton from '@/components/common/CrudButton';
-import type { JobDescription } from '@/types/job';
+import { pending } from './useJobTasks';
+import type { JobDescription, JobTask } from '@/types/job';
 
 export interface JobFilter {
   query: string;
   status: string;
 }
 
-const statusOf = ({ latestProfile }: JobDescription) =>
-  !latestProfile ? '待分析' : latestProfile.status === 'confirmed' ? '已确认' : '待确认';
-
 interface Props {
+  tasks: JobTask[];
+  choices: Record<string, string>;
   jobs: JobDescription[];
   filter: JobFilter;
   onFilter: (filter: JobFilter) => void;
@@ -18,7 +18,18 @@ interface Props {
   onCreate: () => void;
 }
 
-export default function JobOverview({ jobs, filter, onFilter, onSelect, onCreate }: Props) {
+export default function JobOverview({ tasks, choices, jobs, filter, onFilter, onSelect, onCreate }: Props) {
+  const reportFor = (job: JobDescription) => choices[job.id]
+    ? job.matches?.find(item => item.resumeId === choices[job.id]) : job.matches?.[0];
+  const statusOf = (job: JobDescription) => {
+    const active = tasks.find(task => task.job_id === job.id && pending(task));
+    if (active) return active.kind === 'profile' ? '生成中' : '匹配中';
+    if (tasks.some(task => task.job_id === job.id && task.status === 'failed')) return '任务失败';
+    if (!job.latestProfile) return '待分析';
+    if (job.latestProfile.status !== 'confirmed') return '待确认';
+    const report = reportFor(job);
+    return !report ? '待匹配' : report.stale ? '需更新' : '已匹配';
+  };
   const query = filter.query.trim().toLowerCase();
   const matches = jobs.filter(({ title, company, latestProfile }) =>
     [title, company, latestProfile?.jobTitle].some(value => value?.toLowerCase().includes(query)) || !query);
@@ -34,7 +45,7 @@ export default function JobOverview({ jobs, filter, onFilter, onSelect, onCreate
         className="w-full rounded-lg border border-border bg-surface px-3 py-2 sm:max-w-xs"
         value={filter.query} onChange={event => onFilter({ ...filter, query: event.target.value })} />
       <div className="flex flex-wrap gap-x-4 border-b border-border text-sm sm:gap-x-7">
-        {['', '待分析', '待确认', '已确认'].map(status => (
+        {['', '待分析', '待确认', '待匹配', '已匹配', '需更新'].map(status => (
           <button key={status} aria-pressed={filter.status === status} onClick={() => onFilter({ ...filter, status })}
             className={`border-b-2 pb-3 ${filter.status === status ? 'border-brand font-semibold text-brand' : 'border-transparent text-muted'}`}>
             {status || '全部'} <span className="text-xs">{matches.filter(job => !status || statusOf(job) === status).length}</span>
@@ -43,6 +54,7 @@ export default function JobOverview({ jobs, filter, onFilter, onSelect, onCreate
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {visible.map(job => {
+          const report = reportFor(job);
           const profile = job.latestProfile;
           const title = job.title || profile?.jobTitle || '未命名岗位';
           return (
@@ -59,7 +71,12 @@ export default function JobOverview({ jobs, filter, onFilter, onSelect, onCreate
                 {profile?.keywords?.slice(0, 4).join(' · ') || job.rawText}
               </span>
               <span className="mt-auto flex w-full items-center justify-between border-t border-border pt-4 text-sm">
-                {statusOf(job)}<span className="flex items-center gap-1 text-brand">查看岗位 <ChevronRight size={15} /></span>
+                <span className="min-w-0">
+                  {report && <strong className="mr-2 text-base text-brand">{report.score} 分</strong>}
+                  {statusOf(job)}
+                  {report && <span className="block truncate text-xs text-muted">{report.resumeTitle}{report.stale ? ' · 旧报告' : ''}</span>}
+                </span>
+                <span className="flex items-center gap-1 text-brand">查看岗位 <ChevronRight size={15} /></span>
               </span>
             </button>
           );
