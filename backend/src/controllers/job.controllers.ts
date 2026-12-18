@@ -4,14 +4,10 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../database/prisma';
 import type { AuthRequest } from '../middlewares/auth.middleware';
 import { badRequest, created, error, notFound, success } from '../utils/response';
-import {
-  JOB_PROFILE_PARSER_VERSION,
-  JOB_PROFILE_PROMPT_VERSION,
-  assertProfileEvidence,
-  parseJobDescription,
-} from '../services/job-profile.service';
+import { assertProfileEvidence } from '../services/job-profile.service';
+import { generateProfile, generateMatch } from '../services/job-analysis.service';
 import { analyzeResumeForAts } from '../services/ats-analysis.service';
-import { buildMatchRequirements, evaluateJobMatch } from '../services/job-match.service';
+import { buildMatchRequirements } from '../services/job-match.service';
 import { generateJobMatchOptimization } from '../services/job-match-optimization.service';
 import { applyContentQualitySuggestion } from '../services/resume-version.service';
 import type { ContentQualityIssue } from '../types/content-quality.types';
@@ -170,41 +166,7 @@ export const analyzeJob = async (req: AuthRequest, res: Response) => {
     });
     if (!job) return notFound(res, '目标岗位不存在');
 
-    const parsed = await parseJobDescription(userId, job.raw_text);
-    const profile = await prisma.$transaction(async (transaction: Prisma.TransactionClient) => {
-      const latest = await transaction.jobProfile.findFirst({
-        where: { job_description_id: job.id },
-        orderBy: { version: 'desc' },
-        select: { version: true },
-      });
-      await transaction.jobProfile.updateMany({
-        where: { job_description_id: job.id, status: 'draft' },
-        data: { status: 'superseded' },
-      });
-      return transaction.jobProfile.create({
-        data: {
-          job_description_id: job.id,
-          user_id: userId,
-          version: (latest?.version || 0) + 1,
-          status: 'draft',
-          job_title: parsed.jobTitle,
-          seniority: parsed.seniority,
-          industry: parsed.industry,
-          responsibilities: parsed.responsibilities as unknown as Prisma.InputJsonValue,
-          required_skills: parsed.requiredSkills as unknown as Prisma.InputJsonValue,
-          preferred_skills: parsed.preferredSkills as unknown as Prisma.InputJsonValue,
-          keywords: parsed.keywords,
-          confidence: parsed.confidence,
-          parser_version: JOB_PROFILE_PARSER_VERSION,
-          prompt_version: JOB_PROFILE_PROMPT_VERSION,
-          model_name: parsed.modelName,
-        },
-      });
-    });
-    await prisma.jobDescription.update({
-      where: { id: job.id },
-      data: { title: job.title || parsed.jobTitle },
-    });
+    const profile = await generateProfile(userId, job);
     return created(res, profileData(profile), '岗位画像生成成功');
   } catch (cause: any) {
     console.error('岗位画像生成失败');
@@ -361,13 +323,7 @@ export const analyzeJobResumeMatch = async (req: AuthRequest, res: Response) => 
     if (input.data.jobProfileId && input.data.jobProfileId !== profile.id) return error(res, '岗位画像已更新，请重新选择后再匹配', 409);
     const resume = await prisma.resume.findFirst({ where: { id: input.data.resumeId, user_id: userId, is_deleted: false } });
     if (!resume) return notFound(res, '简历不存在');
-    const result = await evaluateJobMatch(userId, profile, resume.content);
-    const analysis = await prisma.jobMatchAnalysis.create({ data: {
-      user_id: userId, resume_id: resume.id, resume_updated_at: resume.updated_at, job_profile_id: profile.id,
-      score: result.score, dimensions: result.dimensions as unknown as Prisma.InputJsonValue,
-      requirements: result.requirements as unknown as Prisma.InputJsonValue, overall_confidence: result.overallConfidence,
-      model_name: result.modelName, prompt_version: result.promptVersion, evaluator_version: result.evaluatorVersion,
-    }, include: { job_profile: true } });
+    const analysis = await generateMatch(userId, profile, resume);
     return success(res, matchData(analysis, resume.updated_at, profile.id), '岗位匹配完成');
   } catch (cause: any) {
     console.error('岗位匹配失败');

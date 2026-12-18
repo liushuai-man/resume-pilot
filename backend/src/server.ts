@@ -1,4 +1,5 @@
 import './load-root-env';
+import { startJobWorker } from './services/job-worker.service';
 import { app } from './app';
 import { env } from './config/env';
 import { prisma } from './database/prisma';
@@ -15,6 +16,7 @@ async function startServer() {
     await redisClient.ping();
     console.log('✅ Redis run successful');
 
+    startJobWorker();
     app.listen(env.PORT, () => {
       console.log(`🚀 Server running on http://localhost:${env.PORT}`);
       console.log(`🌍 Environment: ${env.NODE_ENV}`);
