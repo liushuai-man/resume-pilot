@@ -328,3 +328,53 @@ test('切换简历不触发空保存，编辑后只提交当前简历及其版�
   await title.press('Enter');
   await expect.poll(() => writes).toEqual([{ path: '/api/resume/B', version }]);
 });
+
+test('job draft is edited inline and confirmed before matching the selected resume', async ({ page }) => {
+  const profile = {
+    id: 'draft-a', jobDescriptionId: 'job-a', jobTitle: '前端开发', version: 1, status: 'draft',
+    responsibilities: [], requiredSkills: [], preferredSkills: [], keywords: [],
+  };
+  const calls: string[] = [];
+  await page.addInitScript(() => localStorage.setItem('user-storage', JSON.stringify({ state: {
+    user: { id: 'account-a', github_login: 'fixture' }, isLoggedIn: true, isGuest: false,
+  }, version: 0 })));
+  await page.route('**/api/**', route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
+    if (path === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
+    if (path === '/api/resume') return ok([{ id: 'a', title: '简历甲' }, { id: 'b', title: '简历乙' }]);
+    if (path === '/api/jobs') return ok([{ id: 'job-a', title: '前端开发', rawText: '岗位需要沟通', latestProfile: profile }]);
+    if (path.endsWith('/profiles')) return ok([profile]);
+    if (path.endsWith('/profiles/draft-a') && req.method() === 'PUT') {
+      calls.push(req.postDataJSON().jobTitle);
+      return ok({ ...profile, ...req.postDataJSON() });
+    }
+    if (path.endsWith('/profiles/draft-a/confirm')) {
+      calls.push('confirm');
+      return ok({ ...profile, status: 'confirmed', jobTitle: '前端工程师' });
+    }
+    if (path.endsWith('/match')) {
+      calls.push('match');
+      expect(req.postDataJSON()).toEqual({ resumeId: 'b', jobProfileId: 'draft-a' });
+      return ok({ id: 'result', jobProfileId: profile.id, jobProfileVersion: 1, score: 87,
+        createdAt: '2026-01-01T00:00:00.000Z', overallConfidence: 1, requirements: [], dimensions: [] });
+    }
+    if (path.endsWith('/match/latest')) calls.push('latest');
+    return ok(null);
+  });
+  await page.goto('/jobs');
+  await page.getByRole('button', { name: /前端开发.*查看岗位/ }).click();
+  await page.getByRole('button', { name: '编辑画像' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const title = page.getByRole('textbox', { name: '岗位', exact: true });
+  await title.fill('取消修改');
+  await page.getByRole('button', { name: '取消编辑' }).click();
+  await expect(title).toHaveValue('前端开发');
+  await page.getByRole('button', { name: '编辑画像' }).click();
+  await title.fill('前端工程师');
+  await page.getByLabel('选择首次匹配简历').selectOption('b');
+  await page.getByRole('button', { name: '确认画像并开始匹配' }).click();
+  await expect(page.getByText('87', { exact: true })).toBeVisible();
+  expect(calls).toEqual(['前端工程师', 'confirm', 'match']);
+});

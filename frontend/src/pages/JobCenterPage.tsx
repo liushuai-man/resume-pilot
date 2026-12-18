@@ -258,11 +258,11 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   }, [embedded, selectedId, resumes, initialResumeId]);
 
   useEffect(() => {
-    if (!isGuest && workspaceTab === 'match' && selectedId && selectedResumeId && !matchBusy) void loadLatestMatch(selectedId, selectedResumeId);
+    if (!isGuest && workspaceTab === 'match' && selectedId && selectedResumeId && confirmedProfileId && !matchBusy) void loadLatestMatch(selectedId, selectedResumeId);
   }, [isGuest, user?.id, selectedId, selectedResumeId, confirmedProfileId, workspaceTab]);
 
   useEffect(() => {
-    if (!isGuest && workspaceTab === 'match' && analysisView === 'quality' && selectedResumeId && !qualityBusy) void loadLatestContentQuality(selectedResumeId);
+    if (!isGuest && workspaceTab === 'match' && analysisView === 'quality' && selectedId && selectedResumeId && !qualityBusy) void loadLatestContentQuality(selectedResumeId);
   }, [isGuest, user?.id, selectedId, selectedResumeId, workspaceTab, analysisView]);
 
   const selectJob = async (job: JobDescription) => {
@@ -408,7 +408,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     }
   };
 
-  const confirmProfile = async () => {
+  const confirmProfile = async (match = false) => {
     if (!selected || !profile) return;
     setBusy(true);
     try {
@@ -419,14 +419,29 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
         await guestWorkspace.saveJob(nextJob); setJobs((items) => items.map((item) => item.id === nextJob.id ? nextJob : item));
         setProfileVersions([nextProfile]); showProfile(nextProfile); notification.success('岗位画像已确认并存到本机'); return;
       }
-      if (draft) {
+      if (draft && (embedded || editing)) {
         const saved = await jobApi.updateProfile(selected.id, profile.id, draft);
         if (saved.code !== 200) throw new Error(saved.message);
       }
       const response = await jobApi.confirmProfile(selected.id, profile.id);
       if (response.code !== 200) throw new Error(response.message);
-      notification.success('岗位画像已确认，可用于后续 ATS 与模拟面试');
-      await loadJobs(selected.id);
+      const confirmed = response.data;
+      setProfileVersions(items => items.map(item => {
+        if (item.id === confirmed.id) return confirmed;
+        return item.status === 'confirmed' ? { ...item, status: 'superseded' } : item;
+      }));
+      setJobs(items => items.map(item => item.latestProfile?.id === confirmed.id
+        ? { ...item, latestProfile: confirmed } : item));
+      showProfile(confirmed);
+      if (match) {
+        setWorkspaceTab('match');
+        setAnalysisView('match');
+        setMatchHistory(null);
+        setMatchResult(null);
+        await runJobMatch(confirmed.id);
+      } else {
+        notification.success('岗位画像已确认');
+      }
     } catch (cause) {
       notification.error(getApiErrorMessage(cause, '岗位画像确认失败'));
     } finally {
@@ -508,10 +523,10 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     }
   };
 
-  const runJobMatch = async () => {
+  const runJobMatch = async (profileId = confirmedProfileId) => {
     if (isGuest && (selectedResumeId !== guestSampleResume.id || selected?.id !== guestSampleJob.id)) { notification.info('游客示例结果只适用于示例简历。请登录后分析你自己的简历。'); return; }
     if (!selected || !selectedResumeId) return notification.error('请先选择一份简历');
-    if (!profileVersions.some((item) => item.status === 'confirmed')) return notification.error('请先确认当前岗位画像');
+    if (!profileId) return notification.error('请先确认当前岗位画像');
     const current = beginReportRequest('match');
     setMatchBusy(true);
     try {
@@ -524,7 +539,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
         setMatchResult(result); setAnalysisView('match');
         notification.success('岗位匹配体验分析完成'); return;
       }
-      const response = await jobApi.analyzeMatch(selected.id, selectedResumeId);
+      const response = await jobApi.analyzeMatch(selected.id, selectedResumeId, profileId);
       if (!current()) return;
       if (response.code !== 200) throw new Error(response.message);
       setMatchResult(response.data); setAnalysisView('match'); setHistorySelection('');
@@ -544,6 +559,11 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   if (loading) {
     return <div className="flex min-h-[480px] items-center justify-center"><Loader2 className="animate-spin" /></div>;
   }
+
+  const chooseResume = (id: string) => {
+    if (selectedId) choices.current[selectedId] = id;
+    setSelectedResumeId(id);
+  };
 
   const backToOverview = () => {
     profileRequest.current++;
@@ -610,9 +630,9 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                       <p className="mt-1 text-sm text-gray-500">从 0 分开始检查机器可读性和字段结构；内容质量、真实性与 JD 匹配会独立评价。</p>
                     <select
                       aria-label="选择评估简历"
-                      disabled={embedded}
+                      disabled={embedded || busy}
                       value={selectedResumeId}
-                      onChange={(event) => { const resumeId = event.target.value; choices.current[selected.id] = resumeId; setSelectedResumeId(resumeId); }}
+                      onChange={event => chooseResume(event.target.value)}
                       className="mt-4 w-full max-w-lg rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm"
                     >
                       <option value="">选择要分析的简历</option>
@@ -626,7 +646,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                     <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId} onClick={runContentQuality} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50">
                       {qualityBusy ? <Loader2 size={17} className="animate-spin" /> : <Sparkles size={17} />}AI 内容评价
                     </button>
-                    <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId || !hasConfirmedProfile} onClick={runJobMatch} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50">{matchBusy ? <Loader2 size={17} className="animate-spin" /> : <BarChart3 size={17} />}岗位匹配</button>
+                    <button disabled={atsBusy || qualityBusy || matchBusy || !selectedResumeId || !hasConfirmedProfile} onClick={() => runJobMatch()} className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 font-medium text-white disabled:opacity-50">{matchBusy ? <Loader2 size={17} className="animate-spin" /> : <BarChart3 size={17} />}岗位匹配</button>
                   </div>
                 </div>
 
@@ -672,7 +692,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
             <div className="min-w-0 xl:border-r xl:border-border xl:pr-6">
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="text-xl font-bold">JD 原文</h2><p className="mt-1 text-sm text-gray-500">{selected.company || '未填写公司'}</p></div>
-                <CrudButton iconOnly aria-label="删除岗位" onClick={removeJob}><Trash2 size={18} /></CrudButton>
+                <CrudButton iconOnly aria-label="删除岗位" disabled={busy} onClick={removeJob}><Trash2 size={18} /></CrudButton>
               </div>
               <pre className="mt-5 max-h-[570px] overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-4 font-sans text-sm leading-7 text-gray-700">{selected.rawText}</pre>
             </div>
@@ -705,10 +725,22 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                     ? <button disabled={busy} onClick={() => showProfile(profile)}>取消编辑</button>
                     : <CrudButton disabled={busy} onClick={() => setEditing(true)}>编辑画像</CrudButton>)}
                   {profile && editable && <CrudButton disabled={busy} onClick={saveProfile}><Save size={15} />保存</CrudButton>}
-                  {profile?.status === 'draft' && <CrudButton disabled={busy} onClick={confirmProfile}><Check size={15} />确认画像</CrudButton>}
+                  {profile?.status === 'draft' && (embedded || isGuest || !resumes.length) && <CrudButton disabled={busy} onClick={() => confirmProfile()}><Check size={15} />确认画像</CrudButton>}
                 </div>
               </div>
 
+              {!embedded && !isGuest && profile?.status === 'draft' && resumes.length > 0 && (
+                <div className="mb-5 flex flex-wrap items-center gap-3">
+                  <select aria-label="选择首次匹配简历" disabled={busy} value={selectedResumeId}
+                    onChange={event => chooseResume(event.target.value)}
+                    className="min-w-0 max-w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm">
+                    {resumes.map(resume => <option key={resume.id} value={resume.id}>{resume.title}</option>)}
+                  </select>
+                  <CrudButton disabled={busy || matchBusy || !selectedResumeId} onClick={() => confirmProfile(true)}>
+                    <Check size={15} />确认画像并开始匹配
+                  </CrudButton>
+                </div>
+              )}
               {!profile || !draft ? (
                 <div className="rounded-lg border border-dashed py-24 text-center"><p className="text-gray-500">这个 JD 尚未完成岗位画像分析</p><p className="mt-2 text-sm text-gray-400">可能是模型配置、网络或结构化输出校验失败。</p><button disabled={busy} onClick={analyze} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}重试分析</button></div>
               ) : (
