@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, Select, Textarea, TextInput } from '@mantine/core';
 import { Check, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { runs, styles, type Persona, type PersonaFields } from '@/api/interview-run.api';
+import InterviewerAvatar from './InterviewerAvatar';
 import CrudButton from '@/components/common/CrudButton';
 import { getApiErrorMessage } from '@/utils/api-error';
 
@@ -52,7 +53,7 @@ export default function PersonaPicker({ items, selected, prompt, login, onPrompt
       {items.map(p => <button key={p.id} type="button" aria-pressed={p.id === selected.id} onClick={() => onSelect(p)}
         className="relative rounded-xl border border-border p-3 text-center transition hover:bg-surface-muted aria-pressed:border-brand aria-pressed:bg-brand-soft">
         {p.id === selected.id && <Check size={15} className="absolute right-2 top-2 text-brand"/>}
-        <span className="mx-auto grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-lg font-semibold text-brand">{Array.from(p.name)[0]}</span>
+        <InterviewerAvatar name={p.name}/>
         <span className="mt-1 block truncate text-sm font-medium" title={p.name}>{p.name}</span>
         <span className="block truncate text-xs text-muted">{p.traits}</span>
       </button>)}

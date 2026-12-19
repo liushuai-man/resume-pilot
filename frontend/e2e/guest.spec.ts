@@ -331,6 +331,11 @@ test('游客切换实战与陪练、复盘示例，开始训练只引导登录',
   });
   await navigateFromSidebar(page, '模拟面试');
   await page.getByText('准备面试', { exact: true }).click();
+  const portraits = page.locator('#simulation-setup button[aria-pressed] img');
+  await expect(portraits).toHaveCount(5);
+  await expect.poll(() => portraits.evaluateAll(images => new Set(images
+    .filter(image => image instanceof HTMLImageElement && image.naturalWidth > 0)
+    .map(image => image.getAttribute('src'))).size)).toBe(5);
   await page.getByText('林知夏', { exact: true }).click();
   await expect(page.getByText('林知夏 · 系统预设')).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

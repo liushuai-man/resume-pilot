@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Send } from 'lucide-react';
 import { runs, type Run } from '@/api/interview-run.api';
+import InterviewerAvatar from './InterviewerAvatar';
 import CrudButton from '@/components/common/CrudButton';
 
 export interface RoomProps {
@@ -70,7 +71,7 @@ export default function SimulationRoom({ session: s, busy, error, draft, setDraf
         {s.personalization && <p className="text-xs text-muted">{s.personalization.focus
           ? '参考最近两场可比实战，优先考察' + s.personalization.focus
           : '暂无足够依据调整顺序，沿用岗位大纲'}</p>}
-        <p className="break-words text-sm font-medium">{interviewer} <span className="text-muted"> · {s.interviewer?.traits ?? '实战模拟'}</span></p>
+        <p className="break-words text-sm font-medium"><InterviewerAvatar name={interviewer} compact/>{interviewer} <span className="text-muted"> · {s.interviewer?.traits ?? '实战模拟'}</span></p>
         <p className="mt-2 text-xs text-brand">第 {s.progress.mainIndex} 题 · {s.progress.mainMin === s.progress.mainLimit ? '共 ' + s.progress.mainLimit + ' 题' : '自适应 ' + s.progress.mainMin + '–' + s.progress.mainLimit + ' 题'}{question?.followUpFrom && ' · 追问'}</p>
         <h2 aria-live="polite" className="mt-4 whitespace-pre-wrap break-words text-xl font-semibold leading-relaxed">
           {busy ? '正在处理本场面试…' : paused ? '面试已暂停' : question?.content ?? (s.phase === 'awaiting_next' ? '回答已保存' : s.phase === 'failed' ? '报告生成失败，回答已保存' : s.phase === 'generating' ? '报告生成中' : '本场问答已完成')}
