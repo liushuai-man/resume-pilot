@@ -53,27 +53,42 @@ async function processNext() {
 }
 
 export function startJobWorker() {
+  let lastFailure = '';
+  let nextCleanup = 0;
   async function poll() {
     let delay = 2000;
     try {
+      if (Date.now() >= nextCleanup) {
+        await expire();
+        nextCleanup = Date.now() + 60_000;
+      }
       if (await processNext()) delay = 20;
-    } catch { console.error('岗位任务队列不可用'); }
+      if (lastFailure) console.info('岗位任务队列已恢复');
+      lastFailure = '';
+    } catch (cause) {
+      const err = cause as { code?: string; meta?: { code?: string } };
+      const code = err?.meta?.code || err?.code || 'unknown';
+      if (code !== lastFailure) {
+        const hint = ['P2021', 'P2022', '42P01', '42703'].includes(code)
+          ? '请检查当前数据库迁移，确认已应用 20261218000000_add_job_tasks'
+          : '请检查数据库连接及 job_tasks 表权限';
+        console.error(`岗位任务队列不可用（${code}），${hint}。30 秒后自动重试。`);
+      }
+      lastFailure = code;
+      delay = 30_000;
+    }
     setTimeout(poll, delay).unref();
   }
 
   // A crashed worker cannot silently repeat a paid model call. Let the user retry.
   async function expire() {
-    try {
-      await db.jobTask.updateMany({
-        where: { status: 'running', updated_at: { lt: new Date(Date.now() - 10 * 60_000) } }, data: failed,
-      });
-      await db.jobTask.deleteMany({
-        where: { status: { not: 'running' }, updated_at: { lt: new Date(Date.now() - 86_400_000) } },
-      });
-    } catch { console.error('岗位任务清理失败'); }
+    await db.jobTask.updateMany({
+      where: { status: 'running', updated_at: { lt: new Date(Date.now() - 10 * 60_000) } }, data: failed,
+    });
+    await db.jobTask.deleteMany({
+      where: { status: { not: 'running' }, updated_at: { lt: new Date(Date.now() - 86_400_000) } },
+    });
   }
 
-  void expire();
-  setInterval(expire, 60_000).unref();
   void poll();
 }
