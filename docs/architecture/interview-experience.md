@@ -4,7 +4,7 @@
 
 ### 决策与接入条件
 
-[架构评审](./interview-graph-review.md)记录了 `b36355c` 的实验结果。本方案定义后续实现契约。当前正式入口继续创建旧场次，隔离验证通过后再开放新建。
+[架构评审](./interview-graph-review.md)记录了 `b36355c` 的实验结果。本方案定义后续实现契约。正式入口统一使用实战与陪练，旧场次继续支持恢复。
 
 | 已确定 | 开放新场次前必须验证 |
 | --- | --- |
@@ -149,11 +149,10 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 
 [新版路由](../../backend/src/routes/interview.routes.ts)以 `/api/interview/v2` 为前缀，沿用登录身份和面试限流。部署须先应用[场次迁移](../../backend/prisma/migrations/20261216000000_add_interview_runs/migration.sql)与[角色迁移](../../backend/prisma/migrations/20261216010000_add_interview_personas/migration.sql)。实战与陪练默认开放。
 
-登录用户从[模拟面试首页](../../frontend/src/components/interview/SimulationWorkspace.tsx)原地展开设置，开始后直接进入[文字对话](../../frontend/src/components/interview/SimulationRoom.tsx)，通过[文字实战客户端](../../frontend/src/api/interview-run.api.ts)分步提交和出题。未提交的文字在同页暂停时保留，刷新会丢失。已确认回答可跨设备恢复。游客、嵌入入口与旧场次继续沿用原流程。报告详情与历史记录按关联的 run 路由重试。
+登录用户从[模拟面试首页](../../frontend/src/components/interview/SimulationWorkspace.tsx)原地展开设置，开始后直接进入[文字对话](../../frontend/src/components/interview/SimulationRoom.tsx)，通过[文字实战客户端](../../frontend/src/api/interview-run.api.ts)分步提交和出题。未提交的文字在同页暂停时保留，刷新会丢失。已确认回答可跨设备恢复。游客在相同工作台浏览静态示例，不新建场次。旧场次保留原恢复流程。报告详情与历史记录按关联的 run 路由重试。
 
 | 入口 | 已实现契约 |
 | --- | --- |
-| GET /capabilities | enabled 控制新版开场，detailed 标明是否使用详细出题 |
 | GET /personas、POST /personas、PATCH 或 DELETE /personas/:id | 列表合并五个预设和个人角色。创建时传 name、traits、style、prompt。修改、删除要求 revision。预设只能复制 |
 | POST /start | startKey、resumeId 必填，可传 simulation 模式、jobProfileId、targetPosition、整数 questionCount、personaRef（id 和 revision）、仅本场的提示词 override 与 practiceTopic。相同账户与开场键重放返回当前场次，参数变化报冲突 |
 | GET /sessions 和 GET /sessions/:id | 列表为最近 50 场未完成实战；详情从快照读取 currentQuestion、progress、revision 和待推进的 pendingSubmissionId。不会触发生成 |
@@ -199,7 +198,7 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 
 ## 7. 前端与评分边界
 
-- [InterviewPage](../../frontend/src/pages/InterviewPage.tsx) 根据场次与开关选择入口。新版实战仅提供文字对话，无视图切换。下一轮再接入沉浸式语音，保留文字回答作为备选。
+- [InterviewPage](../../frontend/src/pages/InterviewPage.tsx) 统一显示工作台，仅恢复旧场次时使用原对话。新版实战仅提供文字对话，无视图切换。下一轮再接入沉浸式语音，保留文字回答作为备选。
 - 草稿按账户、场次和题目隔离，同页暂停时保留，提交确认后清理。首版不承诺跨设备同步未提交文字。刷新先恢复已确认进度，不因 URL 带入不同材料而覆盖旧场。
 - 评价保留逐题证据，建议每个主问题组在同一维度内先聚合为一个分值，再按现有 Rubric 权重汇总。跳过无证据的维度标记缺失。新聚合策略单独版本化，未经校准不与历史成绩计算涨跌。
 - 评价输入哈希包含有序问答与分组、跳过标记、评分策略、Rubric、评价 Prompt、模型和材料版本。出题 Prompt、角色、模型及 JobProfile 版本另记审计。原报告只读，Chat 重答不回写成绩。

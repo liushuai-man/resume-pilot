@@ -9,18 +9,19 @@ interface Props {
   items: Persona[];
   selected: Persona;
   prompt: string;
-  detailed: boolean;
+  login?: () => void;
   onPrompt: (value: string) => void;
   onSelect: (item: Persona, items?: Persona[]) => void;
 }
 const empty: PersonaFields = { name: '', traits: '', prompt: '', style: 'precise' };
 
-export default function PersonaPicker({ items, selected, prompt, detailed, onPrompt, onSelect }: Props) {
+export default function PersonaPicker({ items, selected, prompt, login, onPrompt, onSelect }: Props) {
   const [editor, setEditor] = useState<'new' | 'edit' | 'delete' | null>(null);
   const [fields, setFields] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   function open(mode: NonNullable<typeof editor>, copy = false) {
+    if (login) return login();
     setError('');
     setFields(mode === 'new' && !copy ? empty : {
       name: copy ? selected.name.slice(0, 20) + ' 副本' : selected.name,
@@ -69,7 +70,7 @@ export default function PersonaPicker({ items, selected, prompt, detailed, onPro
       </div>
       <Textarea id="role-prompt" value={prompt} onChange={e => onPrompt(e.currentTarget.value)} maxLength={2000} autosize minRows={2} maxRows={6}/>
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-        <span>{detailed ? '提示词仅用于本场提问，不参与评分。' : '快速出题按「' + styles[selected.style] + '」风格提问。完整提示词仅在详细出题模式生效。'}</span>
+        <span>提示词仅用于本场提问，不参与评分。</span>
         {prompt !== selected.prompt && <button className="shrink-0 text-brand" onClick={() => onPrompt(selected.prompt)}>恢复默认</button>}
       </div>
     </div>

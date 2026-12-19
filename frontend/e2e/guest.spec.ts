@@ -193,7 +193,8 @@ test('interview preparation has its own page and preserves the chat draft', asyn
   await page.getByRole('button', { name: '准备面试', exact: true }).click();
   await expect(page).toHaveURL('/interviews');
   await expect(page.getByRole('heading', { name: '面试记录' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '选择简历', exact: true })).toBeVisible();
+  await page.getByText('准备面试', { exact: true }).click();
+  await expect(page.getByRole('textbox', { name: '简历', exact: true })).toBeVisible();
   await expect(page.getByText('游客示例练习', { exact: false })).toBeVisible();
   await navigateFromSidebar(page, 'Chat');
   await expect(input).toHaveValue('准备面试后继续这个话题');
@@ -319,4 +320,27 @@ test('imported PDF preview paginates, recovers from errors and stays read-only',
   await dialog.getByRole('button', { name: '上一页' }).click();
   await expect(first).toHaveJSProperty('naturalWidth', 100);
   await expect(dialog.getByRole('button', { name: '上一页' })).toBeDisabled();
+});
+
+test('游客切换实战与陪练、复盘示例，开始训练只引导登录', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await enterGuest(page);
+  const calls: string[] = [];
+  page.on('request', req => {
+    if (/\/api\/(interview|ai|model)|\/api\/.*generate/.test(req.url()) || req.method() === 'POST') calls.push(req.url());
+  });
+  await navigateFromSidebar(page, '模拟面试');
+  await page.getByText('准备面试', { exact: true }).click();
+  await page.getByText('林知夏', { exact: true }).click();
+  await expect(page.getByText('林知夏 · 系统预设')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: '查看面试记录' }).click();
+  await expect(page.getByText(/示例报告 ·/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: /逐题复盘/ })).toBeVisible();
+  await page.getByRole('button', { name: '专项训练' }).first().click();
+  await expect(page.getByText(/示例反馈 ·/)).toBeVisible();
+  await page.getByRole('button', { name: '开始陪练' }).click();
+  await expect(page).toHaveURL(/auth\/login/);
+  expect(calls).toEqual([]);
 });

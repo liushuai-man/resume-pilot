@@ -143,23 +143,6 @@ export const interviewApi = {
     return response.data;
   },
   // 开始面试
-  startInterview: async (
-    resumeId: string,
-    targetPosition?: string,
-    questionCount?: number,
-    jobProfileId?: string,
-    practiceTopic?: string
-  ): Promise<StartInterviewResponse> => {
-    const response: any = await request.post('/interview/start', {
-      resumeId,
-      targetPosition,
-      questionCount,
-      jobProfileId,
-      practiceTopic,
-    });
-    return response.data || response;
-  },
-
   // 提交答案
   submitAnswer: async (
     sessionId: string,

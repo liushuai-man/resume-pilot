@@ -1,6 +1,6 @@
-import { useRef, useEffect, useState, type ReactNode } from 'react';
+import { useRef, useEffect, type ReactNode } from 'react';
 import { Text, Paper, Loader } from '@mantine/core';
-import { Send, User, Bot, X, Play } from 'lucide-react';
+import { Send, User, Bot } from 'lucide-react';
 import type { Question, Answer } from '@/api/interview.api';
 import MarkdownContent from '@/components/common/MarkdownContent';
 import StreamingDots from '@/components/common/StreamingDots';
@@ -16,13 +16,9 @@ interface InterviewChatProps {
   onAnswerChange: (value: string) => void;
   onSubmitAnswer: () => void;
   getSectionName: (sectionKey: string) => string;
-  sessionStarted?: boolean;
   nextQuestionFailed?: boolean;
   onRetryNextQuestion?: () => void;
   controls?: ReactNode;
-  onStart?: () => void;
-  starting?: boolean;
-  canStart?: boolean;
 }
 
 export default function InterviewChat({
@@ -36,53 +32,21 @@ export default function InterviewChat({
   onAnswerChange,
   onSubmitAnswer,
   getSectionName,
-  sessionStarted,
   nextQuestionFailed,
   onRetryNextQuestion,
   controls,
-  onStart,
-  starting,
-  canStart,
 }: InterviewChatProps) {
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [showHint, setShowHint] = useState(!sessionStarted);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [questions, answers, isThinking]);
 
-  useEffect(() => {
-    if (!sessionStarted) {
-      setShowHint(true);
-    }
-  }, [sessionStarted]);
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface-muted text-ink">
       <div className="flex-1 overflow-y-auto px-4 pb-44 pt-8 sm:px-8">
         <div className="mx-auto max-w-[820px]">
-          {showHint && (
-            <Paper
-              p="sm"
-              radius="md"
-              className="mb-6 flex items-center justify-between border border-[#CFE0D8] bg-[#EDF5F1]"
-            >
-              <div className="flex items-center gap-2">
-                <Bot size={14} className="text-[#176B52]" />
-                <Text size="xs" className="text-[#285F4E]">
-                  {sessionStarted
-                    ? 'AI 面试官已就位，正在生成问题...'
-                    : 'AI 面试官已就绪，请选择简历并点击"开始面试"'}
-                </Text>
-              </div>
-              <button
-                onClick={() => setShowHint(false)}
-                className="p-1 text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                <X size={14} />
-              </button>
-            </Paper>
-          )}
 
           {questions.map((question) => {
             const answer = answers.find((a) => a.questionId === question.id);
@@ -167,13 +131,11 @@ export default function InterviewChat({
         <div className="pointer-events-auto mx-auto max-w-[820px]">
           <div className="relative flex min-h-[148px] flex-col rounded-2xl border border-border-strong bg-surface-raised p-4 shadow-surface transition focus-within:border-brand focus-within:shadow-[0_16px_44px_rgb(var(--color-brand)/0.14)]">
             <textarea
-              placeholder={
-                sessionStarted ? '请输入你的回答...' : '请先选择简历并开始面试'
-              }
+              placeholder="请输入你的回答..."
               value={currentAnswer}
               onChange={(e) => onAnswerChange(e.target.value)}
               rows={3}
-              disabled={!sessionStarted || !currentQuestion || isThinking || nextQuestionFailed}
+              disabled={!currentQuestion || isThinking || nextQuestionFailed}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.shiftKey) {
                   e.preventDefault();
@@ -185,12 +147,12 @@ export default function InterviewChat({
             {controls}
             <div className="absolute bottom-3 right-3 flex justify-end">
               <button
-                onClick={sessionStarted ? onSubmitAnswer : onStart}
-                disabled={sessionStarted ? (!currentQuestion || isThinking || !currentAnswer.trim()) : (!canStart || starting)}
-                title={sessionStarted ? '发送回答' : '开始面试'}
+                onClick={onSubmitAnswer}
+                disabled={!currentQuestion || isThinking || !currentAnswer.trim()}
+                title="发送回答"
                 className="flex h-9 w-9 items-center justify-center rounded-full bg-[#176B52] text-white transition hover:bg-[#10563F] disabled:cursor-not-allowed disabled:bg-[#CBD3CF]"
               >
-                {submitting || starting ? <Loader size="xs" color="white" /> : sessionStarted ? <Send size={14} /> : <Play size={14} />}
+                {submitting ? <Loader size="xs" color="white" /> : <Send size={14} />}
               </button>
             </div>
           </div>

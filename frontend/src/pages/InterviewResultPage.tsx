@@ -1,10 +1,11 @@
+import { sampleInterview } from '@/utils/guest-samples';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Loader, Text, Title } from '@mantine/core';
 import { CircleAlert, RefreshCw } from 'lucide-react';
 import { notifications } from '@mantine/notifications';
 import { interviewApi, type InterviewResult } from '@/api/interview.api';
-import { retryReport, runs } from '@/api/interview-run.api';
+import { retryReport } from '@/api/interview-run.api';
 import InterviewPipelineStatus, { interviewNodeLabel } from '@/components/interview/InterviewPipelineStatus';
 import InterviewReportOverview from '@/components/interview/InterviewReportOverview';
 import SimulationReviewSummary from '@/components/interview/SimulationReviewSummary';
@@ -19,11 +20,9 @@ export default function InterviewResultPage() {
   const [loading, setLoading] = useState(true);
   const [result, setResult] = useState<InterviewResult | null>(null);
   const [retrying, setRetrying] = useState(false);
-  const [coaching, setCoaching] = useState(false);
-  const isGuest = useUserStore((state) => state.isGuest);
-  useEffect(() => {
-    if (!isGuest) runs.capabilities().then(caps => setCoaching(!!caps?.coaching)).catch(() => setCoaching(false));
-  }, [isGuest]);
+
+  const isGuest = useUserStore((state) => state.isGuest || !state.user?.id);
+
 
   useEffect(() => {
     if (!id) return;
@@ -31,7 +30,7 @@ export default function InterviewResultPage() {
     setLoading(true);
     setResult(null);
     const loadResult = isGuest
-      ? guestWorkspace.listInterviewResults().then((items) => items.find((item) => item.id === id) || null)
+      ? guestWorkspace.listInterviewResults().then((items) => [sampleInterview, ...items].find((item) => item.id === id) || null)
       : interviewApi.getInterviewResult(id);
     loadResult.then(row => { if (active) setResult(row); })
       .catch(() => notifications.show({ title: '错误', message: '获取面试结果失败', color: 'red' }))
@@ -53,6 +52,7 @@ export default function InterviewResultPage() {
   if (result.status === 'failed') return <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 px-6 text-center"><CircleAlert size={40} className="text-red-500"/><Title order={3}>报告生成失败</Title><Text c="dimmed">“{interviewNodeLabel(result.failed_node)}”未完成，完整问题和回答已经保存。</Text><InterviewPipelineStatus result={result}/><Button leftSection={<RefreshCw size={16}/>} loading={retrying} onClick={async () => {
     setRetrying(true);
     try {
+      if (isGuest) return navigate("/auth/login");
       const updated = await retryReport(result);
       setResult(updated);
       if (updated.status !== 'completed') notifications.show({ title: '仍未生成', message: '请稍后再次重试', color: 'red' });
@@ -62,7 +62,8 @@ export default function InterviewResultPage() {
 
   if (!result.report) return <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4"><CircleAlert size={36} className="text-amber-500"/><Title order={3}>报告数据不完整</Title><Text c="dimmed">没有找到可验证的正式评价数据，不展示推导分数。</Text><Button variant="outline" onClick={() => navigate('/interviews/history')}>返回面试记录</Button></div>;
 
-  return <main className="mx-auto max-w-3xl px-5 py-8 text-[#17211D]">
+  return <main className="mx-auto max-w-3xl px-5 py-8 text-ink">
+    {isGuest && <p className="mb-4 text-brand">示例报告 · 非真实 AI 分析</p>}
     <InterviewReportOverview report={result.report} position={result.position} date={formatDateTime(result.created_at)}/>
     {result.report.interviewContext?.personalization && <div className="mb-4 flex flex-wrap gap-3 text-sm text-muted">
       <span>{result.report.interviewContext.personalization.focus
@@ -70,10 +71,10 @@ export default function InterviewResultPage() {
       {result.report.interviewContext.personalization.resultIds.map((source, i) =>
         <button className="underline" key={source} onClick={() => navigate('/interviews/results/' + source)}>历史报告 {i + 1}</button>)}
     </div>}
-    <SimulationReviewSummary report={result.report} train={coaching && !isGuest
+    <SimulationReviewSummary report={result.report} train={!isGuest
       ? trainingGoal => navigate('/interviews', { state: { trainingGoal } }) : undefined}/>
     <InterviewReportSummary report={result.report}/>
-    {result.report.reportVersion === 'interview-report-v4-main-group' && <section className="mb-6 space-y-4 rounded-xl border border-border bg-surface p-5 text-ink">
+    {(result === sampleInterview || result.report.reportVersion === 'interview-report-v4-main-group') && <section className="mb-6 space-y-4 rounded-xl border border-border bg-surface p-5 text-ink">
       <h2 className="font-semibold">逐题复盘 · {result.report.interviewContext?.interviewer?.name ?? '实战模拟'}</h2>
       {result.report.answers?.map(answer => {
         const report = result.report!;
@@ -96,13 +97,13 @@ export default function InterviewResultPage() {
               <p className="text-muted">请核对项目、时间范围和统计口径。简历未修改。</p>
             </aside>)}
           </>}
-          {!isGuest && q && evaluation && !report.skipped?.includes(q.id) && <div className="flex flex-wrap gap-2">
+          {q && evaluation && !report.skipped?.includes(q.id) && <div className="flex flex-wrap gap-2">
             {(['discuss', 'retry'] as const).map(mode => <button key={mode} className="tool-button"
-              onClick={() => navigate('/workbench?' + new URLSearchParams({ resultId: result.id, questionId: q.id, mode }))}>
+              onClick={() => isGuest ? navigate('/auth/login') : navigate('/workbench?' + new URLSearchParams({ resultId: result.id, questionId: q.id, mode }))}>
               {mode === 'retry' ? '重新作答' : '在 Chat 讨论'}
             </button>)}
           </div>}
-          {coaching && q && <button className="tool-button" onClick={() => navigate('/interviews', {
+          {q && <button className="tool-button" onClick={() => navigate('/interviews', {
             state: { trainingGoal: (q.topic || q.content).slice(0, 200) },
           })}>专项训练</button>}
         </article>;

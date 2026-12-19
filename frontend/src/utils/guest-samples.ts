@@ -1,3 +1,4 @@
+import type { Persona } from '@/api/interview-run.api';
 import type { Answer, InterviewResult, Question } from '@/api/interview.api';
 import type { AtsAnalysisResult, JobDescription, JobMatchAnalysis, JobProfile } from '@/types/job';
 import type { ContentQualityAnalysis } from '@/types/content-quality';
@@ -114,7 +115,7 @@ export function createGuestInterviewReport(sessionId: string, resumeId: string, 
     id: `guest-result-${sessionId}`, user_id: 'guest', resume_id: resumeId, position, score: overallScore,
     status: 'completed', created_at: timestamp, updated_at: timestamp, completed_at: timestamp,
     report: {
-      overallScore,
+      questions, answers, overallScore,
       introductionEvaluation: '能够围绕目标岗位组织信息；继续补充具体结果会更有说服力。',
       strengths: ['回答结构清楚，能够围绕问题展开', '具备基本的项目与排障意识'],
       weaknesses: averageLength < 80 ? ['案例细节和量化结果仍可补充'] : ['可以进一步突出个人决策与复盘'],
@@ -126,7 +127,7 @@ export function createGuestInterviewReport(sessionId: string, resumeId: string, 
         { key: 'problem_solving', label: '问题解决', score: depth, weight: 0.2, questionCount: answered.length },
       ],
       questionEvaluations: questions.map((question) => ({
-        questionId: question.id, score: answers.some((answer) => answer.questionId === question.id) ? overallScore : 0,
+        questionId: question.id, score: answers.some((answer) => answer.questionId === question.id) ? Math.round(overallScore / 10) : 0,
         feedback: '已记录本次回答，可继续用更具体的情境和结果完善。', strengths: ['回答切题'],
         weaknesses: ['建议补充可验证细节'], followUpSuggestion: '补充你采取该行动的原因和最终影响。',
       })),
@@ -134,3 +135,20 @@ export function createGuestInterviewReport(sessionId: string, resumeId: string, 
     },
   };
 }
+
+export const guestPersonas: Persona[] = [
+  { revision: 1, preset: true, id: 'chen', name: '陈序', traits: '专业严谨', style: 'precise', prompt: '先确认候选人的目标和约束，再追问判断依据。回答笼统时，要求给出可验证的例子。' },
+  { revision: 1, preset: true, id: 'lin', name: '林知夏', traits: '温和耐心', style: 'patient', prompt: '语气温和，留出思考空间。遇到困难时从熟悉的项目细节切入，每次只问一个问题。' },
+  { revision: 1, preset: true, id: 'zhou', name: '周锐', traits: '犀利直接', style: 'direct', prompt: '直接核实回答中缺乏依据的结论。追问替代方案和失败条件，尊重候选人。' },
+  { revision: 1, preset: true, id: 'shen', name: '沈言', traits: '沉稳务实', style: 'practical', prompt: '关注实际结果和个人责任，区分个人贡献与团队成果，追问业务价值。' },
+  { revision: 1, preset: true, id: 'gu', name: '顾亦辰', traits: '开放启发', style: 'curious', prompt: '适时改变一个场景约束，询问还有哪些可选路径，鼓励比较不同做法。' },
+];
+
+const sampleQuestions = guestInterviewQuestions.slice(0, 3);
+const sampleAnswers = [
+  '我负责企业系统部署和联调，希望把排障经验转化为可复用的交付流程。',
+  '在仓储系统上线时，我负责接口联调，编写了回归脚本，把验证时间从两小时缩短到半小时。',
+  '先核对服务健康状态和监听端口，再从客户端检查域名解析、网络连通性和网关日志。',
+];
+export const sampleInterview = createGuestInterviewReport('preview', guestSampleResume.id, '示例 · 系统集成工程师',
+  sampleQuestions, sampleQuestions.map((q, i) => ({ questionId: q.id, content: sampleAnswers[i], submissionId: q.id })));

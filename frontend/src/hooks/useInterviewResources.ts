@@ -8,7 +8,6 @@ import { useResumeStore } from '@/store/useResumeStore';
 import { useDocumentStore } from '@/store/useDocumentStore';
 import { contentToDocument } from '@/utils/resume-migration';
 import { getApiErrorMessage } from '@/utils/api-error';
-import { guestWorkspace } from '@/services/guest-workspace';
 import { guestSampleJob, guestSampleProfile, guestSampleResume } from '@/utils/guest-samples';
 
 export function useInterviewResources(userId?: string, initialResumeId?: string, isGuest = false, initialJobId?: string, initialJobProfileId?: string) {
@@ -33,15 +32,12 @@ export function useInterviewResources(userId?: string, initialResumeId?: string,
 
   useEffect(() => {
     if (isGuest) {
-      Promise.all([guestWorkspace.listResumes(), guestWorkspace.listJobs()]).then(async ([storedResumes, storedJobs]) => {
-        const items = storedResumes.some((item) => item.id === guestSampleResume.id) ? storedResumes : [...storedResumes, guestSampleResume];
-        setResumes(items);
-        const selected = items.find((item) => item.id === (initialResumeId || guestSampleResume.id));
-        if (selected) { setSelectedResumeId(selected.id); await loadResume(selected); }
-        const profiles = storedJobs.map((job) => job.latestProfile && ({ ...job.latestProfile, company: job.company })).filter(Boolean) as Array<JobProfile & { company?: string | null }>;
-        setJobProfiles(profiles.length ? profiles : [{ ...guestSampleProfile, company: guestSampleJob.company }]);
-        if (!initialJobId && !initialJobProfileId) setSelectedJobProfileId((profiles[0] || guestSampleProfile).id);
-      }).finally(() => setLoading(false));
+      setResumes([guestSampleResume]);
+      setSelectedResumeId(guestSampleResume.id);
+      setJobProfiles([{ ...guestSampleProfile, company: guestSampleJob.company }]);
+      setSelectedJobProfileId(guestSampleProfile.id);
+      setProfilePending(false);
+      setLoading(false);
       return;
     }
     if (!userId) {
@@ -67,16 +63,15 @@ export function useInterviewResources(userId?: string, initialResumeId?: string,
 
   useEffect(() => {
     const selected = resumes.find((item) => item.id === selectedResumeId);
-    if (selected) loadResume(selected);
-  }, [loadResume, resumes, selectedResumeId]);
+    if (selected && !isGuest) loadResume(selected);
+  }, [isGuest, loadResume, resumes, selectedResumeId]);
 
   useEffect(() => {
     if (!initialJobId && !initialJobProfileId) return;
-    if ((isGuest && loading) || (!isGuest && profilePending)) return;
+    if (isGuest || profilePending) return;
     const match = jobProfiles.find((item) => item.id === initialJobProfileId && item.jobDescriptionId === initialJobId && item.status === 'confirmed');
     setSelectedJobProfileId(match?.id ?? null);
     setMaterialError(match ? '' : '传入的岗位画像不可用或已更新，请重新选择岗位。');
-    if (isGuest) setProfilePending(false);
   }, [initialJobId, initialJobProfileId, isGuest, jobProfiles, loading, profilePending]);
 
   const selectJobProfile = (id: string | null) => {
@@ -102,15 +97,6 @@ export function useInterviewResources(userId?: string, initialResumeId?: string,
     finally { setUploading(false); event.target.value = ''; }
   }, [isGuest]);
 
-  const deleteResume = useCallback(async (id: string) => {
-    try {
-      if (isGuest) await guestWorkspace.deleteResume(id);
-      else await resumeApi.deleteResume(id);
-      setResumes((items) => { const remaining = items.filter((item) => item.id !== id); if (selectedResumeId === id) setSelectedResumeId(remaining[0]?.id || null); return remaining; });
-      notifications.show({ title: '成功', message: '简历已删除', color: 'green' });
-    } catch (error) { notifications.show({ title: '删除简历失败', message: getApiErrorMessage(error, '请稍后重试'), color: 'red' }); }
-  }, [isGuest, selectedResumeId]);
-
   return { loading, uploading, resumes, resume, selectedResumeId, setSelectedResumeId, jobProfiles,
-    selectedJobProfileId, setSelectedJobProfileId, selectJobProfile, profilePending, materialError, uploadResume, deleteResume };
+    selectedJobProfileId, setSelectedJobProfileId, selectJobProfile, profilePending, materialError, uploadResume };
 }

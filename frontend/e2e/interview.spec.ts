@@ -24,7 +24,6 @@ test('无简历陪练支持提示、刷新恢复、重答和查看小结', async
       pendingSubmissionId: phase === 'awaiting_feedback' ? submission.submissionId : undefined });
     if (path === '/api/auth/me') return ok(user);
     if (path.endsWith('/personas')) return ok([{ id: 'coach', name: '林教练', traits: '耐心', revision: 3, prompt: '耐心引导' }]);
-    if (path.endsWith('/capabilities')) return ok({ enabled: false, coaching: true });
     if (path.endsWith('/practice-summaries')) return ok(phase === 'completed' ? [summary] : []);
     if (path.endsWith('/practice-summaries/s')) return ok({ ...summary, attempts });
     if (path.endsWith('/sessions')) return ok(!phase || phase === 'completed' ? [] : [{
@@ -127,7 +126,6 @@ test('原地配置面试官、暂停保留草稿、断线只重试出题', async
     const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
     if (path === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
     if (path === '/api/resume') return ok([{ id: 'r', title: '前端开发简历', content: { basicInfo: { name: '林晓' }, projects: [] } }]);
-    if (path.endsWith('/capabilities')) return ok({ enabled: true, detailed: true, coaching: true });
     if (path.endsWith('/personas')) return ok(personas);
     if (path.endsWith('/sessions')) return ok([{
       session_id: 'older', mode: 'simulation', phase: 'paused', updated_at: '2026-12-16T00:00:00Z',
@@ -238,7 +236,6 @@ test('报告进入 Chat，切到追问重答并返回原题，来源删除后不
     const path = new URL(req.url()).pathname;
     const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
     if (path.endsWith('/auth/me')) return ok(user);
-    if (path.endsWith('/capabilities')) return ok({ coaching: false });
     if (path.endsWith('/results/r')) return ok({
       id: 'r', status: 'completed', position: '开发', created_at: '2026-12-16T00:00:00Z',
       report: { reportVersion: 'interview-report-v4-main-group', overallScore: 70,

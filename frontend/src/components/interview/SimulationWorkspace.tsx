@@ -1,3 +1,4 @@
+import { guestPersonas, guestSampleProfile, sampleInterview } from '@/utils/guest-samples';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, ChevronUp, History, MessagesSquare, Target } from 'lucide-react';
@@ -16,33 +17,29 @@ const phaseLabels: Record<string, string> = {
 };
 
 interface Props {
-  coaching: boolean;
-  initialSummaries: PracticeSummary[];
-  legacyStart: ReactNode;
   toolbar: ReactNode;
-  userId: string;
+  userId?: string;
+  guest: boolean;
+  login: () => void;
   resumeId?: string;
   jobProfileId?: string;
   materialError: string;
   questionCount: string;
-  detailed: boolean;
-  enabled: boolean;
-  initialList: ActiveRun[];
 }
 
 export default function SimulationWorkspace(props: Props) {
   const [query] = useSearchParams();
   const navigate = useNavigate();
-  const [list, setList] = useState(props.initialList);
+  const [list, setList] = useState<ActiveRun[]>([]);
   const unfinished = list.filter(row => !['failed', 'generating'].includes(row.phase));
-  const [summaries, setSummaries] = useState(props.initialSummaries);
+  const [summaries, setSummaries] = useState<PracticeSummary[]>([]);
   const [reviewId, setReviewId] = useState('');
   const trainingGoal = useLocation().state?.trainingGoal;
   const [goal, setGoal] = useState(typeof trainingGoal === 'string' ? trainingGoal.slice(0, 200) : '');
   const [plan, setPlan] = useState<TrainingPlan>('project');
   const [coachId, setCoachId] = useState('');
   const [personalized, setPersonalized] = useState(false);
-  const [training, setTraining] = useState(!!goal && props.coaching);
+  const [training, setTraining] = useState(!!goal);
   const [items, setItems] = useState<Persona[]>([]);
   const coach = items.find(p => p.id === coachId);
   const [person, setPerson] = useState<Persona>();
@@ -62,24 +59,28 @@ export default function SimulationWorkspace(props: Props) {
     if (updated) setItems(updated);
     setPerson(item);
     setPrompt(item.prompt);
-    localStorage.setItem(storageKey, item.id);
+    if (!props.guest) localStorage.setItem(storageKey, item.id);
   }
   useEffect(() => {
     let alive = true;
     mounted.current = true;
-    if (props.enabled || props.coaching) runs.personas().then(data => {
+    if (props.guest) {
+      choose(guestPersonas[0], guestPersonas);
+      return;
+    }
+    runs.list().then(rows => { if (alive) setList(rows ?? []); }).catch(() => { if (alive) setError('无法加载进行中的场次'); });
+    runs.summaries().then(rows => { if (alive) setSummaries(rows ?? []); }).catch(() => { if (alive) setError('无法加载训练小结'); });
+    runs.personas().then(data => {
       if (alive && data.length) choose(data.find(p => p.id === localStorage.getItem(storageKey)) ?? data[0], data);
     }).catch(e => { if (alive) setError(getApiErrorMessage(e, '面试官库暂不可用')); });
     return () => { alive = false; mounted.current = false; };
-  }, [storageKey, props.enabled, props.coaching]);
+  }, [storageKey, props.guest]);
 
   function back() {
     setError('');
     setReviewId('');
     setTraining(false);
-    if (props.coaching || summaries.length || session?.mode === 'coaching') {
-      runs.summaries().then(setSummaries).catch(() => setError('无法刷新训练小结，请刷新页面。'));
-    }
+    runs.summaries().then(setSummaries).catch(() => setError('无法刷新训练小结，请刷新页面。'));
     setSession(undefined);
     setExpanded(false);
     runs.list().then(setList).catch(e => setError(getApiErrorMessage(e, '无法刷新进行中的场次')));
@@ -123,6 +124,7 @@ export default function SimulationWorkspace(props: Props) {
     open(input);
   }
   function open(input: StartInput) {
+    if (props.guest) return props.login();
     const fingerprint = JSON.stringify(input);
     if (startKey.current.fingerprint !== fingerprint) startKey.current = { fingerprint, key: crypto.randomUUID() };
     perform(async () => {
@@ -131,7 +133,7 @@ export default function SimulationWorkspace(props: Props) {
       return data;
     });
   }
-  if (reviewId) return <PracticeReview id={reviewId} back={back} train={props.coaching ? target => { back(); setGoal(target); setTraining(true); } : undefined}/>;
+  if (reviewId) return <PracticeReview id={reviewId} back={back} train={target => { back(); setGoal(target); setTraining(true); }}/>;
   const Room = session?.mode === 'coaching' ? PracticeRoom : SimulationRoom;
   if (session) return <Room key={session.mode === 'coaching' ? draftKey : session.sessionId} session={session} busy={busy} perform={perform}
     error={error} back={back} draft={drafts[draftKey] ?? ''}
@@ -141,7 +143,8 @@ export default function SimulationWorkspace(props: Props) {
       <h1 className="text-2xl font-semibold">模拟面试</h1>
       <button className="tool-button" onClick={() => navigate('/interviews/history')}><History size={15}/>面试记录</button>
     </div>
-    {props.coaching && <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+    {props.guest && <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand">游客示例练习 · 材料、反馈和报告仅供演示。登录后可开始真实训练并保存进度。</p>}
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface">
       <button aria-expanded={training} aria-controls="practice-setup" className="flex w-full items-center gap-4 p-5 text-left md:p-6"
         disabled={busy} onClick={() => { setTraining(!training); setExpanded(false); }}>
         <Target className="shrink-0 text-brand" size={28}/>
@@ -152,6 +155,10 @@ export default function SimulationWorkspace(props: Props) {
       <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${training ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
         <div className="min-h-0 overflow-clip" aria-hidden={!training}>
           <fieldset disabled={busy || !training} id="practice-setup" className="min-w-0 space-y-3 px-5 pb-5 md:px-6">
+            {props.guest && <div className="rounded-lg bg-surface-muted p-3 text-sm leading-6">
+              <p>示例提问 · 团队交付中你具体负责了什么？</p>
+              <p className="text-muted">示例反馈 · 试着把“我们完成联调”改成“我编写回归脚本，将验证时间缩短到半小时”。</p>
+            </div>}
             <label className="block text-sm font-medium" htmlFor="training-goal">训练目标</label>
             <input id="training-goal" className="w-full rounded-lg border border-border-strong bg-surface p-3 text-sm focus:border-brand"
               value={goal} onChange={event => setGoal(event.target.value)} maxLength={200} placeholder="例如，讲清楚项目里我做的技术取舍"/>
@@ -176,36 +183,42 @@ export default function SimulationWorkspace(props: Props) {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
               <p className="text-xs text-muted">无需简历 · 使用默认聊天模型 · 不计入面试成绩</p>
-              <CrudButton disabled={!goal.trim()} loading={busy} onClick={() => open({ mode: 'coaching', goal: goal.trim(),
+              <CrudButton disabled={!props.guest && !goal.trim()} loading={busy} onClick={() => open({ mode: 'coaching', goal: goal.trim(),
                 plan: plan === 'project' ? undefined : plan,
                 personaRef: coach && { id: coach.id, revision: coach.revision } })}>开始陪练<ArrowRight size={15}/></CrudButton>
             </div>
           </fieldset>
         </div>
       </div>
-    </section>}
+    </section>
     <section className="overflow-hidden rounded-2xl border border-border">
       <button aria-expanded={expanded} aria-controls="simulation-setup" className="flex w-full items-center gap-4 bg-brand-soft p-5 text-left text-brand md:p-6"
         disabled={busy} onClick={() => { setExpanded(!expanded); setTraining(false); }}>
         <MessagesSquare className="shrink-0" size={28}/>
         <span className="flex-1"><span className="block text-lg font-semibold">实战模拟</span>
-          {!expanded && <span className="mt-1 block text-sm">{props.enabled ? '选择一位面试官，完成逐题追问，获得四维评价。' : '选择简历、岗位和题数，完成面试后查看评价。'}</span>}</span>
+          {!expanded && <span className="mt-1 block text-sm">选择一位面试官，完成逐题追问，获得四维评价。</span>}</span>
         {expanded ? <ChevronUp size={20}/> : <span className="flex items-center gap-1 text-sm font-medium">准备面试<ArrowRight size={16}/></span>}
       </button>
       <div className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
         <div className="min-h-0 overflow-clip" aria-hidden={!expanded}>
         <fieldset id="simulation-setup" disabled={busy || !expanded} className="min-w-0 space-y-5 p-4 md:p-6">
           <div><h2 className="mb-2 text-sm font-semibold">本场材料与题数</h2>{props.toolbar}</div>
+          {props.guest && <details className="rounded-lg bg-surface-muted p-3 text-sm leading-6">
+            <summary className="cursor-pointer">示例材料与实战问题</summary>
+            <p>简历项目 · 仓储系统上线，负责接口联调与自动化回归。</p>
+            <p>岗位要求 · {guestSampleProfile.requiredSkills.map(skill => skill.name).join('、')}</p>
+            <p>{person?.name} · {sampleInterview.report?.questions?.[1]?.content}</p>
+          </details>}
           {props.materialError && <p className="text-sm text-danger" role="alert">{props.materialError}</p>}
           {!props.resumeId && <p className="text-sm text-muted">请选择或导入简历。</p>}
-          {props.enabled && !query.get('practice') && <label className="flex items-start gap-2 text-sm">
+          {!query.get('practice') && <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" className="mt-1" checked={personalized} onChange={event => setPersonalized(event.target.checked)}/>
             <span>本场启用历史个性化<span className="block text-xs text-muted">参考最近两场同岗、同口径实战，优先考察相对薄弱的维度。关闭时出题不读取历史。</span></span>
           </label>}
-          {props.enabled && person && <PersonaPicker items={items} selected={person} prompt={prompt} detailed={props.detailed} onPrompt={setPrompt} onSelect={choose}/>}
+          {person && <PersonaPicker items={items} selected={person} prompt={prompt} login={props.guest ? props.login : undefined} onPrompt={setPrompt} onSelect={choose}/>}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-            <p className="text-xs text-muted">文字回答 · {props.questionCount || '自适应 5–10'} {props.enabled ? '道主问题 · 最多 2 次追问' : '题'}</p>
-            {props.enabled ? <CrudButton loading={busy} disabled={!props.resumeId || !!props.materialError || !person || !prompt.trim()} onClick={start}>开始面试<ArrowRight size={16}/></CrudButton> : props.legacyStart}
+            <p className="text-xs text-muted">文字回答 · {props.questionCount || '自适应 5–10'} 道主问题 · 最多 2 次追问</p>
+            <CrudButton loading={busy} disabled={!props.resumeId || !!props.materialError || !person || !prompt.trim()} onClick={start}>开始面试<ArrowRight size={16}/></CrudButton>
           </div>
         </fieldset>
         </div>
@@ -239,6 +252,11 @@ export default function SimulationWorkspace(props: Props) {
         <ArrowRight size={16} className="shrink-0"/>
       </button>)}
     </section>}
+    <section className="space-y-3">
+      <button className="tool-button" onClick={() => navigate(props.guest ? '/interviews/results/' + sampleInterview.id : '/profile/insights')}>能力画像<ArrowRight size={15}/></button>
+      {props.guest && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{sampleInterview.report?.dimensionScores?.map(item =>
+        <div key={item.key} className="rounded-xl border border-border bg-surface p-4 text-sm">{item.label}<strong className="mt-1 block text-xl text-brand">{item.score}</strong></div>)}</div>}
+    </section>
     <section><h2 className="mb-2 text-lg font-semibold">面试记录</h2><InterviewHistoryPage/></section>
   </main>;
 }
