@@ -59,13 +59,8 @@ test('missing and invalid cookies cannot read private resumes', async () => {
   }
 });
 
-test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离', async t => {
+test('无简历陪练、反馈恢复、提示重答与小结隔离', async t => {
   const { PracticeCoach } = await import('../src/ai/agents/interview/coaching-turn');
-  const previous = process.env.INTERVIEW_COACHING_ENABLED;
-  t.after(() => {
-    if (previous === undefined) delete process.env.INTERVIEW_COACHING_ENABLED;
-    else process.env.INTERVIEW_COACHING_ENABLED = previous;
-  });
   const call = async (path: string, body?: unknown, status = 200, actor = outsider) => {
     const response = await fetch(base + '/api/interview/v2' + path, {
       method: body ? 'POST' : 'GET', headers: { Cookie: cookie(actor), 'Content-Type': 'application/json' },
@@ -81,9 +76,6 @@ test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离',
   });
   const start = { startKey: randomUUID(), mode: 'coaching', goal: '项目表达',
     personaRef: { id: 'lin', revision: 1 }, plan: 'decisions' };
-  process.env.INTERVIEW_COACHING_ENABLED = 'false';
-  await call('/start', start, 404);
-  process.env.INTERVIEW_COACHING_ENABLED = 'true';
   await call('/start', { ...start, goal: ' ' }, 400);
   await prisma.userModelConfig.create({ data: { user_id: outsider, provider: 'fixture', model_name: 'fixture',
     api_key: 'unused', display_name: 'fixture', is_default: true } });
@@ -97,7 +89,6 @@ test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离',
   const path = '/sessions/' + sessionId;
   const act = (action: string) => ({ revision: s.revision, actionId: randomUUID(), questionId: s.currentQuestion.id, action });
   const actions = path + '/practice-actions';
-  process.env.INTERVIEW_COACHING_ENABLED = 'false';
   await call(actions, act('hint'), 404, owner);
   const replace = act('replace');
   s = await call(actions, replace);
@@ -140,17 +131,9 @@ test('无简历陪练独立开关、反馈恢复、提示重答与小结隔离',
   assert.equal((await prisma.chatSession.findUnique({ where: { id: sessionId } })).summary, null);
 });
 
-test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生成报告', async t => {
-  const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED;
-  const detailed = process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
-  t.after(() => {
-    if (enabled == null) delete process.env.INTERVIEW_MAIN_V2_ENABLED;
-    else process.env.INTERVIEW_MAIN_V2_ENABLED = enabled;
-    if (detailed == null) delete process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
-    else process.env.INTERVIEW_DETAILED_NEXT_QUESTION = detailed;
-  });
-  process.env.INTERVIEW_MAIN_V2_ENABLED = 'false';
-  process.env.INTERVIEW_DETAILED_NEXT_QUESTION = 'false';
+test('新版实战 HTTP 与 SSE 共用场次，暂停后可恢复和生成报告', async t => {
+  const { simulationModel } = await import('../src/ai/agents/interview/simulation-turn');
+  t.mock.method(simulationModel, 'ask', async () => ({ action: 'next', content: '请介绍项目。' }));
   const evaluate = t.mock.method(EvaluationAgent.prototype, 'evaluateBatch', async (questions: Array<{ id: string }>) =>
     ({ evaluations: questions.map(q => ({ questionId: q.id, score: 8, feedback: '测试评价' })), modelCallCount: 0 }));
   const call = (path: string, body?: unknown, user = owner) => fetch(base + '/api/interview/v2' + path, {
@@ -164,8 +147,6 @@ test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生
   }
   const input = { resumeId, startKey: randomUUID(), questionCount: 3,
     personaRef: { id: 'chen', revision: 1 }, override: '仅本场追问方案细节' };
-  assert.equal((await call('/start', input)).status, 404);
-  process.env.INTERVIEW_MAIN_V2_ENABLED = 'true';
   const fields = { name: '苏禾', traits: '温和', style: 'patient', prompt: '关注个人贡献' };
   const created = await ok('/personas', fields);
   input.personaRef.id = created.id;
@@ -196,7 +177,6 @@ test('新版实战 HTTP 与 SSE 共用场次，关闭开场后仍可恢复和生
   assert.equal((await call(detail + '/pause', { revision: 0 }, outsider)).status, 404);
   assert.equal((await ok('/sessions')).length, 1);
   assert.equal('interviewPlan' in start, false);
-  process.env.INTERVIEW_MAIN_V2_ENABLED = 'false';
   const pause = await ok(detail + '/pause', { revision: start.revision });
   let state = await ok(detail + '/resume', { revision: pause.revision });
   for (let i = 0; i < 4; i++) {

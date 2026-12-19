@@ -325,7 +325,7 @@ type InterviewRunState =
 ## 8. 兼容与降级
 
 - 保留现有 `/start`、`/next-question`、`/finish` JSON 接口至少一个发布周期。
-- 新能力使用 `VITE_INTERVIEW_STREAMING_ENABLED` 与服务端 feature flag 双开关。
+- 旧场次恢复后优先使用流式出题与结束接口，异常时保留 HTTP 回退。
 - 流接口在首字节前失败时返回标准 JSON 错误；首字节后失败时发送 `run.failed`。
 - 代理或浏览器不支持流时，前端自动回退现有阻塞接口。
 - 发布期间按用户或 session 灰度，确保同一 session 固定采用同一协议，避免状态交叉。

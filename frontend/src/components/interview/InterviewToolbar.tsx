@@ -6,6 +6,7 @@ import CompactDropdown from '@/components/common/CompactDropdown';
 
 interface Props {
   setup?: boolean;
+  onImport?: () => void;
   resumes: any[]; selectedResumeId: string | null;
   jobProfiles: Array<JobProfile & { company?: string | null }>; selectedJobProfileId: string | null;
   questionCount: string; questionCountMode: 'fixed' | 'adaptive'; minQuestions: number; maxQuestions: number;
@@ -26,7 +27,7 @@ export default function InterviewToolbar(props: Props) {
         data={resumeOptions.map(({ value, label }) => ({ value, label }))} value={props.selectedResumeId}
         onChange={value => value && props.onSelectResume(value)}/>
       <input type="file" ref={props.fileInputRef} onChange={props.onFileUpload} accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" hidden/>
-      <button type="button" className="tool-button h-9" disabled={props.uploading} onClick={() => props.fileInputRef.current?.click()}>
+      <button type="button" className="tool-button h-9" disabled={props.uploading} onClick={props.onImport ?? (() => props.fileInputRef.current?.click())}>
         <Paperclip size={15}/>{props.uploading ? '导入中' : '导入'}
       </button>
     </div>
@@ -39,7 +40,7 @@ export default function InterviewToolbar(props: Props) {
   return <div className="mt-2 flex min-h-9 items-end gap-2 border-t border-[#E5EBE8] pt-2 pr-11">
     <div className="flex min-w-0 flex-1 items-center gap-1 overflow-visible">
       <input type="file" ref={props.fileInputRef} onChange={props.onFileUpload} accept=".pdf,.jpg,.jpeg,.png,.gif,.webp" className="hidden"/>
-      <button type="button" title="导入简历" onClick={() => props.fileInputRef.current?.click()} disabled={active || props.uploading} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#65736D] transition hover:bg-[#EEF3F1] disabled:opacity-40"><Paperclip size={16}/></button>
+      <button type="button" title="导入简历" onClick={props.onImport ?? (() => props.fileInputRef.current?.click())} disabled={active || props.uploading} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#65736D] transition hover:bg-[#EEF3F1] disabled:opacity-40"><Paperclip size={16}/></button>
       <CompactDropdown ariaLabel="选择简历" value={props.selectedResumeId || ''} options={resumeOptions} onChange={props.onSelectResume} disabled={active} className="max-w-44" />
       <CompactDropdown ariaLabel="选择目标岗位" value={props.selectedJobProfileId || 'general'} options={jobOptions} onChange={(value) => props.onSelectJobProfile(value === 'general' ? null : value)} disabled={active} className="max-w-44" />
     </div>

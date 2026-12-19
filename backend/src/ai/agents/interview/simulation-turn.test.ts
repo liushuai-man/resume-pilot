@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askSimulationQuestion } from './simulation-turn';
+import { simulationModel, askSimulationQuestion } from './simulation-turn';
 
-test('快速面试按风格与最近回答调整追问，预算始终优先', async t => {
-  const saved = process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
-  process.env.INTERVIEW_DETAILED_NEXT_QUESTION = 'false';
-  t.after(() => {
-    if (saved === undefined) delete process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
-    else process.env.INTERVIEW_DETAILED_NEXT_QUESTION = saved;
-  });
+test('实战面试按风格与最近回答调整追问，预算始终优先', async t => {
+  t.mock.method(simulationModel, 'ask', async (_user: string, _input: unknown, _focus: string, legacy: boolean) => ({ action: legacy ? 'followup' : 'next', content: '下一题' }));
   const input = { mainIndex: 1, position: '开发', resumeExcerpt: '', currentTopic: '项目', question: '为什么？',
     topic: '性能', answer: '我们优化了首页加载过程，通过拆分组件、延后非关键请求和调整静态资源缓存策略，显著提升了性能。',
     canFollowUp: true, shouldFinish: false, recentShortAnswers: 0 };
@@ -22,12 +17,7 @@ test('快速面试按风格与最近回答调整追问，预算始终优先', as
 });
 
 test('文字实战按证据缺口提问，充分回答与预算上限优先', async t => {
-  const saved = process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
-  process.env.INTERVIEW_DETAILED_NEXT_QUESTION = 'false';
-  t.after(() => {
-    if (saved === undefined) delete process.env.INTERVIEW_DETAILED_NEXT_QUESTION;
-    else process.env.INTERVIEW_DETAILED_NEXT_QUESTION = saved;
-  });
+  t.mock.method(simulationModel, 'ask', async (_user: string, _input: unknown, _focus: string, legacy: boolean) => ({ action: legacy ? 'followup' : 'next', content: '下一题' }));
   const input = { mainIndex: 1, position: '开发', resumeExcerpt: '', currentTopic: '项目', question: '成果如何？',
     topic: '协作', canFollowUp: true, shouldFinish: false, recentShortAnswers: 1 };
   const ask = (answer: string, extra = {}) => askSimulationQuestion('u', { ...input, answer, ...extra });

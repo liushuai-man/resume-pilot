@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Loader, Modal, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 import { CheckCircle2, PanelRightOpen } from 'lucide-react';
 import InterviewChat from '@/components/interview/InterviewChat';
 import SimulationWorkspace from '@/components/interview/SimulationWorkspace';
-import { runs, type ActiveRun, type PracticeSummary } from '@/api/interview-run.api';
 import InterviewNotesPanel from '@/components/interview/InterviewNotesPanel';
 import InterviewReport from '@/components/interview/InterviewReport';
 import InterviewResumePreview from '@/components/interview/InterviewResumePreview';
@@ -13,12 +11,10 @@ import InterviewToolbar from '@/components/interview/InterviewToolbar';
 import InterviewTranscriptPanel from '@/components/interview/InterviewTranscriptPanel';
 import JobProfilePanel from '@/components/interview/JobProfilePanel';
 import InterviewToolTabs from '@/components/interview/InterviewToolTabs';
-import InterviewHistoryPage from './InterviewHistoryPage';
 import { useInterviewResources } from '@/hooks/useInterviewResources';
 import { useInterviewSession } from '@/hooks/useInterviewSession';
 import { useInterviewWorkspace } from '@/hooks/useInterviewWorkspace';
 import { useUserStore } from '@/store/useUserStore';
-import { guestSampleResume } from '@/utils/guest-samples';
 
 const sectionNames: Record<string, string> = {
   basicInfo: '基本信息', experience: '工作经历', projects: '项目经历', skills: '技能',
@@ -40,8 +36,9 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
   const { resumeId } = useParams<{ resumeId?: string }>();
   const [searchParams] = useSearchParams();
   const { user, isGuest } = useUserStore();
-  const resources = useInterviewResources(user?.id, workspaceResumeId || resumeId || searchParams.get('resumeId') || undefined, isGuest, searchParams.get('jobId') || undefined, searchParams.get('jobProfileId') || undefined);
-  const interview = useInterviewSession(isGuest, user?.id, workspaceResumeId || resumeId || searchParams.get('resumeId') || undefined, searchParams.get('jobProfileId') || undefined);
+  const guest = isGuest || !user?.id;
+  const resources = useInterviewResources(user?.id, workspaceResumeId || resumeId || searchParams.get('resumeId') || undefined, guest, searchParams.get('jobId') || undefined, searchParams.get('jobProfileId') || undefined);
+  const interview = useInterviewSession(guest, user?.id, workspaceResumeId || resumeId || searchParams.get('resumeId') || undefined, searchParams.get('jobProfileId') || undefined);
   const workspace = useInterviewWorkspace(interview.sessionId);
 
   const [questionCount, setQuestionCount] = useState('');
@@ -51,22 +48,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
   const [reportReadyOpen, setReportReadyOpen] = useState(false);
   const announcedReportId = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [simulation, setSimulation] = useState<{ enabled: boolean; detailed: boolean; coaching: boolean; list: ActiveRun[]; summaries: PracticeSummary[] } | null>(null);
-  useEffect(() => {
-    if (embedded || isGuest || !user?.id) return;
-    let active = true;
-    runs.capabilities().then(async caps => {
-      const [list, summaries] = await Promise.all([
-        typeof caps?.enabled === 'boolean' ? runs.list().catch(() => []) : [],
-        typeof caps?.coaching === 'boolean' ? runs.summaries().catch(() => []) : [],
-      ]);
-      if (active) setSimulation({ enabled: caps?.enabled === true, detailed: caps?.detailed === true, coaching: caps?.coaching === true,
-        list: Array.isArray(list) ? list : [], summaries: Array.isArray(summaries) ? summaries : [] });
-    }).catch(() => {
-      if (active) setSimulation({ enabled: false, detailed: false, coaching: false, list: [], summaries: [] });
-    });
-    return () => { active = false; };
-  }, [embedded, isGuest, user?.id]);
+  const login = () => navigate('/auth/login', { state: { from: '/interviews' } });
 
   useEffect(() => {
     setPdfPage(1);
@@ -96,56 +78,25 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
 
   const selectedResume = resources.resumes.find((item) => item.id === resources.selectedResumeId);
   const selectedProfile = resources.jobProfiles.find((item) => item.id === resources.selectedJobProfileId);
-  const canStart = Boolean(selectedResume && (!isGuest || selectedResume.id === guestSampleResume.id) && !resources.profilePending && !resources.materialError && !interview.restoreError);
-  const startInterview = () => {
-    if (!selectedResume || !canStart) return;
-    const parsedQuestionCount = questionCount === '' ? undefined : Number(questionCount);
-    if (parsedQuestionCount !== undefined && (!Number.isInteger(parsedQuestionCount) || parsedQuestionCount < 3 || parsedQuestionCount > 10)) {
-      notifications.show({ title: '题数无效', message: '请输入 3–10 之间的整数，或留空由 Agent 决定。', color: 'orange' });
-      return;
-    }
-    interview.start({ resumeId: selectedResume.id, targetPosition: selectedProfile?.jobTitle,
-      questionCount: parsedQuestionCount, jobProfileId: selectedProfile?.id, practiceTopic: searchParams.get('practice') || undefined });
-  };
-  const hasWorkspace = simulation && (simulation.enabled || simulation.coaching || !!simulation.list.length || !!simulation.summaries.length);
-  const toolbar = <InterviewToolbar setup={!interview.sessionId && !interview.restoreError && !!hasWorkspace} resumes={resources.resumes} selectedResumeId={resources.selectedResumeId}
+  const toolbar = <InterviewToolbar setup={!interview.sessionId && !interview.restoreError} resumes={resources.resumes} selectedResumeId={resources.selectedResumeId}
     jobProfiles={resources.jobProfiles} selectedJobProfileId={resources.selectedJobProfileId} questionCount={questionCount}
     questionCountMode={interview.questionCountMode} minQuestions={interview.minQuestions} maxQuestions={interview.maxQuestions}
     sessionId={interview.sessionId} answerCount={interview.answers.length} finishing={interview.finishing}
     uploading={resources.uploading} fileInputRef={fileInputRef}
     onSelectResume={resources.setSelectedResumeId} onSelectJobProfile={resources.selectJobProfile}
-    onQuestionCountChange={setQuestionCount} onFileUpload={resources.uploadResume} onFinish={() => interview.finish()} />;
+    onQuestionCountChange={setQuestionCount} onImport={guest ? login : undefined} onFileUpload={resources.uploadResume} onFinish={() => interview.finish()} />;
 
-  if (!embedded && !interview.sessionId && !interview.isFinished) {
-    if (user?.id && !isGuest && !interview.restoreError) {
-      if (!simulation) return <div className="grid min-h-64 place-items-center"><Loader/></div>;
-      if (hasWorkspace) return <SimulationWorkspace
-        coaching={simulation.coaching} initialSummaries={simulation.summaries}
-        legacyStart={<Button color="teal" loading={interview.starting} disabled={!canStart} onClick={startInterview}>开始面试</Button>}
-        userId={user.id} enabled={simulation.enabled} detailed={simulation.detailed} initialList={simulation.list}
-        toolbar={toolbar} resumeId={selectedResume?.id} jobProfileId={selectedProfile?.id}
-        materialError={resources.uploading ? '正在导入简历…' : resources.profilePending ? '正在核对目标岗位…' : resources.materialError} questionCount={questionCount}/>;
-    }
-    return <div className="mx-auto max-w-5xl space-y-8 p-4 md:p-8">
-      <section className="rounded-xl border border-border bg-surface p-5 md:p-7" aria-labelledby="interview-setup">
-        <h1 id="interview-setup" className="text-2xl font-semibold">准备模拟面试</h1>
-        <p className="mt-2 text-sm text-muted">选择本场使用的简历、岗位画像和题数。开始后会保留本场材料。</p>
-        {isGuest && <p className="mt-2 text-xs text-muted">游客示例练习 · 问题与报告为演示数据。</p>}
-        {toolbar}
-        {resources.materialError && <p role="alert" className="mt-3 text-sm text-danger">{resources.materialError}</p>}
-        {interview.restoreError && <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-danger"><p role="alert">{interview.restoreError}</p><button type="button" className="tool-button" onClick={interview.retryRestore}>重试恢复面试</button></div>}
-        {!selectedResume && <p className="mt-3 text-sm text-muted">请选择一份可用简历。</p>}
-        {isGuest && selectedResume && selectedResume.id !== guestSampleResume.id && <p className="mt-3 text-sm text-muted">游客练习请使用示例简历。登录后可使用自己的材料。</p>}
-        <Button mt="md" color="teal" loading={interview.starting} disabled={!canStart} onClick={startInterview}>开始面试</Button>
-      </section>
-      <section aria-labelledby="interview-records">
-        <h2 id="interview-records" className="mb-3 text-lg font-semibold">面试记录</h2>
-        <InterviewHistoryPage />
-      </section>
+  if (!interview.sessionId && !interview.isFinished) {
+    if (interview.restoreError) return <div className="mx-auto max-w-5xl space-y-4 p-6">
+      <p role="alert" className="text-danger">{interview.restoreError}</p>
+      <button className="tool-button" onClick={interview.retryRestore}>重试恢复面试</button>
     </div>;
+    return <SimulationWorkspace userId={user?.id} guest={guest} login={login}
+      toolbar={toolbar} resumeId={selectedResume?.id} jobProfileId={selectedProfile?.id}
+      materialError={resources.uploading ? '正在导入简历…' : resources.profilePending ? '正在核对目标岗位…' : resources.materialError}
+      questionCount={questionCount}/>;
   }
   return <div className="interview-experience relative flex h-full min-h-0 flex-col bg-surface text-ink">
-    {isGuest && <p className="shrink-0 border-b border-border bg-surface px-4 py-2 text-[11px] leading-5 text-muted">游客示例练习 · 问题与报告为演示数据。登录后可进行真实面试。</p>}
     <Modal opened={reportReadyOpen} onClose={() => setReportReadyOpen(false)} centered radius="lg" title={<span className="font-semibold text-[#17211D]">面试报告已生成</span>} overlayProps={{ backgroundOpacity: 0.42, blur: 2 }}>
       <div className="pb-1 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F3EE] text-[#176B52]"><CheckCircle2 size={26}/></div>
@@ -166,8 +117,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
               currentAnswer={interview.currentAnswer} submitting={interview.submitting} isThinking={interview.isThinking}
               streamStage={interview.streamStage}
               onAnswerChange={interview.setCurrentAnswer} onSubmitAnswer={interview.submitAnswer} getSectionName={getSectionName}
-              sessionStarted={Boolean(interview.sessionId)} nextQuestionFailed={interview.nextQuestionFailed}
-              onStart={startInterview} starting={interview.starting} canStart={canStart}
+              nextQuestionFailed={interview.nextQuestionFailed}
               onRetryNextQuestion={interview.retryNextQuestion} controls={toolbar} />}
       </div></main>
 
@@ -180,7 +130,7 @@ function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: Int
         {workspace.activePanel === 'job' ? (interview.context ? <div className="p-4 text-sm">{interview.context.jobProfile ? `${interview.context.jobProfile.jobTitle} · 画像 V${interview.context.jobProfile.version}` : '通用岗位'}</div> : <JobProfilePanel profile={selectedProfile} />)
           : workspace.activePanel === 'transcript' ? <InterviewTranscriptPanel questions={interview.questions} answers={interview.answers} getSectionName={getSectionName} />
           : workspace.activePanel === 'notes' ? <InterviewNotesPanel notes={workspace.notes} sessionStarted={Boolean(interview.sessionId)} onChange={workspace.setNotes} />
-          : <InterviewResumePreview resume={interview.context?.resumeContent ? { id: interview.sessionResumeId, title: interview.context.resumeTitle, content: interview.context.resumeContent } : isGuest ? resources.resume : null} highlightSection={interview.currentQuestion?.sectionKey} pdfPage={pdfPage}
+          : <InterviewResumePreview resume={interview.context?.resumeContent ? { id: interview.sessionResumeId, title: interview.context.resumeTitle, content: interview.context.resumeContent } : null} highlightSection={interview.currentQuestion?.sectionKey} pdfPage={pdfPage}
               onPageChange={setPdfPage} />}
         </div>
         </div>

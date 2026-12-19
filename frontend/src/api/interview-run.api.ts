@@ -56,7 +56,6 @@ const base = '/interview/v2';
 const get = async <T>(path: string) => (await request.get<{ data: T }>(base + path)).data;
 const post = async <T>(path: string, payload: unknown) => (await request.post<{ data: T }>(base + path, payload)).data;
 export const runs = {
-  capabilities: () => get<{ enabled: boolean; detailed: boolean; coaching?: boolean }>('/capabilities'),
   summaries: () => get<PracticeSummary[]>('/practice-summaries'),
   summary: (id: string) => get<PracticeSummary & { attempts: Attempt[] }>('/practice-summaries/' + encodeURIComponent(id)),
   practice: (s: Run, action: PracticeAction) => post<Run>('/sessions/' + s.sessionId + '/practice-actions', {

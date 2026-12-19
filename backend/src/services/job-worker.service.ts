@@ -1,3 +1,4 @@
+import { queueHealth } from './job-queue-health';
 import type { JobTask, PrismaClient } from '@prisma/client';
 import { prisma } from '../database/prisma';
 import { generateMatch, generateProfile } from './job-analysis.service';
@@ -53,28 +54,21 @@ async function processNext() {
 }
 
 export function startJobWorker() {
-  let lastFailure = '';
+  const health = queueHealth();
   let nextCleanup = 0;
   async function poll() {
     let delay = 2000;
+    let stage: '清理' | '领取' = '清理';
     try {
       if (Date.now() >= nextCleanup) {
         await expire();
         nextCleanup = Date.now() + 60_000;
       }
+      stage = '领取';
       if (await processNext()) delay = 20;
-      if (lastFailure) console.info('岗位任务队列已恢复');
-      lastFailure = '';
+      health.recovered();
     } catch (cause) {
-      const err = cause as { code?: string; meta?: { code?: string } };
-      const code = err?.meta?.code || err?.code || 'unknown';
-      if (code !== lastFailure) {
-        const hint = ['P2021', 'P2022', '42P01', '42703'].includes(code)
-          ? '请检查当前数据库迁移，确认已应用 20261218000000_add_job_tasks'
-          : '请检查数据库连接及 job_tasks 表权限';
-        console.error(`岗位任务队列不可用（${code}），${hint}。30 秒后自动重试。`);
-      }
-      lastFailure = code;
+      health.failure(cause, stage);
       delay = 30_000;
     }
     setTimeout(poll, delay).unref();

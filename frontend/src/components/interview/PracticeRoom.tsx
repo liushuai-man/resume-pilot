@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Lightbulb, RotateCcw, ArrowRight } from 'lucide-react';
 import { runs, type Attempt, type PracticeAction } from '@/api/interview-run.api';
+import InterviewerAvatar from './InterviewerAvatar';
 import CrudButton from '@/components/common/CrudButton';
 import type { RoomProps } from './SimulationRoom';
 
@@ -86,7 +87,7 @@ export default function PracticeRoom({ session: s, busy, perform, draft, setDraf
       </div>
     </div>
     {p.stages && <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span className="text-muted">{s.interviewer?.name ?? '默认教练'}</span>
+      <span className="text-muted"><InterviewerAvatar name={s.interviewer?.name ?? '默认教练'} compact/>{s.interviewer?.name ?? '默认教练'}</span>
       {p.stages.map((stage, i) => <span key={stage} aria-current={i + 1 === s.progress.mainIndex ? 'step' : undefined}
         className={i + 1 === s.progress.mainIndex ? 'font-semibold text-brand' : 'text-muted'}>{i + 1}. {stage}</span>)}
     </div>}

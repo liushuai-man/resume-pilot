@@ -71,6 +71,8 @@ test('job reports stay scoped during resume switching and historical evidence re
     const ok = (data: unknown) => route.fulfill({ json: { code: 200, data } });
     if (url.pathname === '/api/auth/me') return ok({ id: 'account-a', github_login: 'fixture' });
     if (url.pathname === '/api/resume') return ok([{ id: 'resume-a', title: '简历甲', content: {} }, { id: 'resume-b', title: '简历乙', content: {} }]);
+    if (url.pathname.startsWith('/api/interview/v2/') && !url.pathname.endsWith('/personas')) return ok([]);
+    if (url.pathname.endsWith('/personas')) return ok([{ id: 'chen', name: '陈序', prompt: '追问', style: 'precise', preset: true, revision: 1 }]);
     if (url.pathname === '/api/interviews/results' || url.pathname === '/api/interview/results') return ok([]);
     if (url.pathname === '/api/jobs') return ok([{ id: 'job-a', title: '前端开发', rawText: '岗位需要沟通', latestProfile: profile }]);
     if (url.pathname.endsWith('/profiles')) return ok([profile]);
@@ -117,10 +119,10 @@ test('job reports stay scoped during resume switching and historical evidence re
   await expect(page.getByRole('combobox', { name: '选择评估简历' })).toHaveValue('resume-b');
   await expect(page.getByText('83', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: '准备岗位面试' }).click();
-  await expect(page.getByRole('heading', { name: '准备模拟面试' })).toBeVisible();
+  await page.getByText('准备面试', { exact: true }).click();
   await expect(page.getByRole('heading', { name: '面试记录' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '选择简历', exact: true })).toContainText('简历乙');
-  await expect(page.getByRole('button', { name: '选择目标岗位' })).toContainText('前端开发');
+  await expect(page.getByRole('textbox', { name: '简历', exact: true })).toHaveValue('简历乙');
+  await expect(page.getByRole('textbox', { name: '目标岗位', exact: true })).toHaveValue(/前端开发/);
   await expect(page.getByRole('button', { name: '开始面试', exact: true })).toBeEnabled();
 });
 
@@ -286,7 +288,7 @@ test('interview recovery keeps the saved session after a transient failure', asy
   });
   await page.goto('/interviews');
   await expect(page.getByRole('alert')).toContainText('原场次已保留');
-  await expect(page.getByRole('button', { name: '开始面试', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: '开始面试', exact: true })).toHaveCount(0);
   expect(await page.evaluate((storageKey) => localStorage.getItem(storageKey), key)).toBe('active-session');
   await page.getByRole('button', { name: '重试恢复面试' }).click();
   await expect(page.getByText('请介绍你的项目。', { exact: true })).toBeVisible();

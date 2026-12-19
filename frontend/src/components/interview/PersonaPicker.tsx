@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Modal, Select, Textarea, TextInput } from '@mantine/core';
 import { Check, Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { runs, styles, type Persona, type PersonaFields } from '@/api/interview-run.api';
+import InterviewerAvatar from './InterviewerAvatar';
 import CrudButton from '@/components/common/CrudButton';
 import { getApiErrorMessage } from '@/utils/api-error';
 
@@ -9,18 +10,19 @@ interface Props {
   items: Persona[];
   selected: Persona;
   prompt: string;
-  detailed: boolean;
+  login?: () => void;
   onPrompt: (value: string) => void;
   onSelect: (item: Persona, items?: Persona[]) => void;
 }
 const empty: PersonaFields = { name: '', traits: '', prompt: '', style: 'precise' };
 
-export default function PersonaPicker({ items, selected, prompt, detailed, onPrompt, onSelect }: Props) {
+export default function PersonaPicker({ items, selected, prompt, login, onPrompt, onSelect }: Props) {
   const [editor, setEditor] = useState<'new' | 'edit' | 'delete' | null>(null);
   const [fields, setFields] = useState(empty);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   function open(mode: NonNullable<typeof editor>, copy = false) {
+    if (login) return login();
     setError('');
     setFields(mode === 'new' && !copy ? empty : {
       name: copy ? selected.name.slice(0, 20) + ' 副本' : selected.name,
@@ -51,7 +53,7 @@ export default function PersonaPicker({ items, selected, prompt, detailed, onPro
       {items.map(p => <button key={p.id} type="button" aria-pressed={p.id === selected.id} onClick={() => onSelect(p)}
         className="relative rounded-xl border border-border p-3 text-center transition hover:bg-surface-muted aria-pressed:border-brand aria-pressed:bg-brand-soft">
         {p.id === selected.id && <Check size={15} className="absolute right-2 top-2 text-brand"/>}
-        <span className="mx-auto grid h-10 w-10 place-items-center rounded-full border border-border bg-surface text-lg font-semibold text-brand">{Array.from(p.name)[0]}</span>
+        <InterviewerAvatar name={p.name}/>
         <span className="mt-1 block truncate text-sm font-medium" title={p.name}>{p.name}</span>
         <span className="block truncate text-xs text-muted">{p.traits}</span>
       </button>)}
@@ -69,7 +71,7 @@ export default function PersonaPicker({ items, selected, prompt, detailed, onPro
       </div>
       <Textarea id="role-prompt" value={prompt} onChange={e => onPrompt(e.currentTarget.value)} maxLength={2000} autosize minRows={2} maxRows={6}/>
       <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-        <span>{detailed ? '提示词仅用于本场提问，不参与评分。' : '快速出题按「' + styles[selected.style] + '」风格提问。完整提示词仅在详细出题模式生效。'}</span>
+        <span>提示词仅用于本场提问，不参与评分。</span>
         {prompt !== selected.prompt && <button className="shrink-0 text-brand" onClick={() => onPrompt(selected.prompt)}>恢复默认</button>}
       </div>
     </div>

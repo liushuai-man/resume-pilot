@@ -1,3 +1,4 @@
+import { databaseError } from '../database/schema-error';
 import type { Response, RequestHandler } from 'express';
 import { z } from 'zod';
 import { createRunId, InterviewStreamPublisher } from '../ai/streaming/interview-stream.publisher';
@@ -31,6 +32,9 @@ const answer = z.object({
 }).strict().refine(input => Boolean(input.answer) === (input.action === 'answer'));
 
 function failure(err: unknown) {
+  if (databaseError(err).missingSchema) {
+    return { status: 503, message: '面试数据表或字段缺失，请联系管理员检查数据库迁移' };
+  }
   const code = err instanceof Error ? err.message : '';
   if (err instanceof z.ZodError) return { status: 400, message: '面试请求参数无效' };
   if (code === 'MODEL_CONFIG_REQUIRED') return { status: 400, message: '请先设置默认聊天模型' };
@@ -55,7 +59,7 @@ async function execute(userId: string, input: z.infer<typeof operation>) {
 }
 
 type Action = 'start' | 'next_question' | 'finish' | 'answer' | 'pause' | 'resume' | 'list' | 'detail' | 'streams'
-  | 'capabilities' | 'personas' | 'createPersona' | 'updatePersona' | 'deletePersona';
+  | 'personas' | 'createPersona' | 'updatePersona' | 'deletePersona';
 
 export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'): RequestHandler {
   return async (req: AuthRequest, res: Response) => {
@@ -63,15 +67,11 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
     if (!userId) return error(res.status(401), '需要登录', 401);
     let stream: InterviewStreamPublisher | undefined;
     try {
-      const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED === 'true';
-      const coaching = process.env.INTERVIEW_COACHING_ENABLED === 'true';
-      if (action === 'capabilities') return success(res, { enabled, coaching, detailed: process.env.INTERVIEW_DETAILED_NEXT_QUESTION === 'true' });
       if (action === 'practice') return success(res, await runSession(userId, id.parse(req.params.id)).practice(practiceAction.parse(req.body)));
       if (action === 'summaries' || action === 'summary') return success(res,
         await practiceSummaries(userId, action === 'summary' ? id.parse(req.params.id) : undefined));
       if (action === 'personas') return success(res, await listPersonas(userId));
       if (action === 'createPersona') {
-        if (!enabled) return error(res.status(404), '新版面试暂未开放', 404);
         return success(res, await createPersona(userId, req.body));
       }
       if (action === 'updatePersona' || action === 'deletePersona') {
@@ -91,10 +91,6 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
         return success(res, await runSession(userId, sessionId).submit({ ...fields, content }));
       }
       const input = operation.parse(action === 'streams' ? req.body : { ...req.body, operation: action });
-      // Disable new starts independently of recovery for existing runs.
-      if (input.operation === 'start' && !(input.mode === 'coaching' ? coaching : enabled)) {
-        return error(res.status(404), '新版面试暂未开放', 404);
-      }
       if (action !== 'streams') return success(res, await execute(userId, input));
       stream = new InterviewStreamPublisher(res, createRunId(), input.operation,
         input.operation === 'start' ? undefined : input.sessionId);
@@ -109,7 +105,7 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
       const { status, message } = failure(err);
       if (!stream) return error(res.status(status), message, status);
       await stream.failed({ code: status === 409 ? 'SESSION_CONFLICT' : 'INTERNAL_ERROR',
-        message, retryable: status === 500, committed: false });
+        message, retryable: status >= 500, committed: false });
     } finally {
       stream?.close();
     }
