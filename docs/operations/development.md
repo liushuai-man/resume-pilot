@@ -26,13 +26,13 @@ Vite 使用严格端口，端口占用会明确失败。根 `pnpm dev` 在一个
 
 如果后端启动后出现“岗位任务队列不可用”，先看错误码。缺表或缺列时，检查当前 API 连接的数据库是否应用了[岗位任务迁移](../modules/job-workbench.md#部署与验证)。这一步发生在调用模型之前。连接或权限错误需先检查数据库服务和账号权限。
 
-在仓库根目录执行以下命令查看迁移状态。已导出的环境变量优先于根目录 `.env`。
+在仓库根目录执行以下命令查看迁移状态。后端启动时显式加载根目录 `.env`，直接执行 Prisma CLI 不会运行后端加载器。以下命令通过 Node 指定同一文件，已导出的环境变量优先。面试接口返回缺表或缺列时，同步核对 interview_runs、interview_personas、practice_summaries、interview_results 和 interview_review_links。
 
 ```bash
 pnpm --dir backend exec node --env-file-if-exists=../.env node_modules/prisma/build/index.js migrate status
 ```
 
-确认目标为预期开发库、已备份重要数据并审阅全部待执行迁移后，停止开发进程，依次运行 `pnpm --dir backend prisma:deploy`、`pnpm --dir backend prisma:generate` 和 `pnpm dev`。部署命令会应用所有待执行迁移。若只补齐了数据库且 API 仍在运行，队列会在 30 秒后重试，同一错误码只记录一次，成功后会输出“岗位任务队列已恢复”。
+确认目标为预期开发库、已备份重要数据并审阅全部待执行迁移后，停止开发进程，依次运行 `pnpm --dir backend prisma:deploy`、`pnpm --dir backend prisma:generate` 和 `pnpm dev`。部署命令会应用所有待执行迁移。若只补齐了数据库且 API 仍在运行，队列会在 30 秒后重试，连续故障期间每个错误码只记录一次，包含首次失败的阶段，成功后会输出“岗位任务队列已恢复”。
 
 模板初始化是可选的 `pnpm --dir backend init:templates`，缩略图生成另需 Puppeteer 浏览器环境。
 `pnpm infra:down` 停止本地基础服务但不删除数据卷。

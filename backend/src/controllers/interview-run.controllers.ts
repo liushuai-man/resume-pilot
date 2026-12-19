@@ -1,3 +1,4 @@
+import { databaseError } from '../database/schema-error';
 import type { Response, RequestHandler } from 'express';
 import { z } from 'zod';
 import { createRunId, InterviewStreamPublisher } from '../ai/streaming/interview-stream.publisher';
@@ -31,6 +32,9 @@ const answer = z.object({
 }).strict().refine(input => Boolean(input.answer) === (input.action === 'answer'));
 
 function failure(err: unknown) {
+  if (databaseError(err).missingSchema) {
+    return { status: 503, message: '面试数据表或字段缺失，请联系管理员检查数据库迁移' };
+  }
   const code = err instanceof Error ? err.message : '';
   if (err instanceof z.ZodError) return { status: 400, message: '面试请求参数无效' };
   if (code === 'MODEL_CONFIG_REQUIRED') return { status: 400, message: '请先设置默认聊天模型' };
@@ -87,7 +91,6 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
         return success(res, await runSession(userId, sessionId).submit({ ...fields, content }));
       }
       const input = operation.parse(action === 'streams' ? req.body : { ...req.body, operation: action });
-      // Disable new starts independently of recovery for existing runs.
       if (action !== 'streams') return success(res, await execute(userId, input));
       stream = new InterviewStreamPublisher(res, createRunId(), input.operation,
         input.operation === 'start' ? undefined : input.sessionId);
@@ -102,7 +105,7 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
       const { status, message } = failure(err);
       if (!stream) return error(res.status(status), message, status);
       await stream.failed({ code: status === 409 ? 'SESSION_CONFLICT' : 'INTERNAL_ERROR',
-        message, retryable: status === 500, committed: false });
+        message, retryable: status >= 500, committed: false });
     } finally {
       stream?.close();
     }
