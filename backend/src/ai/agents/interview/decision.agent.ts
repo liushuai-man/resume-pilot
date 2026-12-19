@@ -27,9 +27,6 @@ export class InterviewDecisionAgent {
   async generateNextQuestion(
     state: LangGraphInterviewState
   ): Promise<Question> {
-    if (process.env.INTERVIEW_DETAILED_NEXT_QUESTION !== 'true') {
-      return this.generateFastNextQuestion(state);
-    }
 
     const llm = await createUserLLM(state.userId, {
       temperature: 0.7,
@@ -106,38 +103,5 @@ export class InterviewDecisionAgent {
         dimensionKeys: ['technical'],
       };
     }
-  }
-
-  private generateFastNextQuestion(state: LangGraphInterviewState): Question {
-    const questionNumber = state.questions.length + 1;
-    const lastQuestion = state.questions[state.questions.length - 1];
-    const projects = Array.isArray(state.resumeContent?.projects) ? state.resumeContent.projects : [];
-    const skills = String(state.resumeContent?.skills || '')
-      .split(/[、,，/\n]/)
-      .map((skill) => skill.trim())
-      .filter(Boolean);
-    const nextPlanItem = [...state.interviewPlan]
-      .filter((item) => item.askedCount < item.count)
-      .sort((a, b) => b.priority - a.priority)[0];
-
-    const project = projects[(questionNumber - 2) % Math.max(projects.length, 1)];
-    if (project && (nextPlanItem?.dimensionKey === 'project' || questionNumber % 2 === 0)) {
-      const name = project.name || '这个项目';
-      return {
-        id: `q-${Date.now()}-project`,
-        content: `请选取${name}，说明你承担的职责、最有挑战的一项工作，以及如何验证最终效果。`,
-        section: 'projects', sectionKey: 'projects', type: 'project', topic: name,
-        difficulty: 'medium', projectName: name,
-        dimensionKeys: [nextPlanItem?.dimensionKey || 'project'],
-      };
-    }
-
-    const skill = nextPlanItem?.topic || skills[(questionNumber - 2) % Math.max(skills.length, 1)] || state.targetPosition || '核心技能';
-    return {
-      id: `q-${Date.now()}-technical`,
-      content: `围绕${skill}，请说明你在实际开发中会如何设计、排查问题并作出技术取舍？`,
-      section: 'skills', sectionKey: 'skills', type: 'technical', topic: skill, difficulty: 'medium',
-      dimensionKeys: [nextPlanItem?.dimensionKey || 'technical'],
-    };
   }
 }

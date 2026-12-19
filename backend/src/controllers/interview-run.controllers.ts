@@ -55,7 +55,7 @@ async function execute(userId: string, input: z.infer<typeof operation>) {
 }
 
 type Action = 'start' | 'next_question' | 'finish' | 'answer' | 'pause' | 'resume' | 'list' | 'detail' | 'streams'
-  | 'capabilities' | 'personas' | 'createPersona' | 'updatePersona' | 'deletePersona';
+  | 'personas' | 'createPersona' | 'updatePersona' | 'deletePersona';
 
 export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'): RequestHandler {
   return async (req: AuthRequest, res: Response) => {
@@ -63,15 +63,11 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
     if (!userId) return error(res.status(401), '需要登录', 401);
     let stream: InterviewStreamPublisher | undefined;
     try {
-      const enabled = process.env.INTERVIEW_MAIN_V2_ENABLED === 'true';
-      const coaching = process.env.INTERVIEW_COACHING_ENABLED === 'true';
-      if (action === 'capabilities') return success(res, { enabled, coaching, detailed: process.env.INTERVIEW_DETAILED_NEXT_QUESTION === 'true' });
       if (action === 'practice') return success(res, await runSession(userId, id.parse(req.params.id)).practice(practiceAction.parse(req.body)));
       if (action === 'summaries' || action === 'summary') return success(res,
         await practiceSummaries(userId, action === 'summary' ? id.parse(req.params.id) : undefined));
       if (action === 'personas') return success(res, await listPersonas(userId));
       if (action === 'createPersona') {
-        if (!enabled) return error(res.status(404), '新版面试暂未开放', 404);
         return success(res, await createPersona(userId, req.body));
       }
       if (action === 'updatePersona' || action === 'deletePersona') {
@@ -92,9 +88,6 @@ export function runHandler(action: Action | 'practice' | 'summaries' | 'summary'
       }
       const input = operation.parse(action === 'streams' ? req.body : { ...req.body, operation: action });
       // Disable new starts independently of recovery for existing runs.
-      if (input.operation === 'start' && !(input.mode === 'coaching' ? coaching : enabled)) {
-        return error(res.status(404), '新版面试暂未开放', 404);
-      }
       if (action !== 'streams') return success(res, await execute(userId, input));
       stream = new InterviewStreamPublisher(res, createRunId(), input.operation,
         input.operation === 'start' ? undefined : input.sessionId);

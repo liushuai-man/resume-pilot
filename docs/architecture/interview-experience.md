@@ -141,13 +141,13 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 
 报告阶段冻结 ready_to_finish 内容，InterviewRun 单独推进 generating、failed 和 completed。当前用 revision 标识执行代次，updated_at 加 180 秒确定报告任务可接管时间，保存评价时刷新。发布成功在同一事务清空 summary 并更新结果。历史列表后续合并已完成实战、陪练总结和进行中索引，以 sessionId 去重。旧场尚无索引时仍支持原链接与本机恢复，不承诺跨设备列出全部旧活动场次。
 
-**上线与回退。** 先增表、部署能识别两代状态的读写端，再按开关开放新建场次。旧场不猜测追问归属，不批量改写 summary，原有 ID 仍可恢复。旧记录缺证据时隐藏相关操作。回退关闭新建入口，保留新版读写服务直到活动场次结束，不能让旧进程接管新版场次。删除账户按归属清理新增数据，删除报告撤销来源引用并排除画像。
+**上线与回退。** 先增表、部署能识别两代状态的读写端，再开放新建场次。旧场不猜测追问归属，不批量改写 summary，原有 ID 仍可恢复。旧记录缺证据时隐藏相关操作。回退时停止接收新场次，保留新版读写服务直到活动场次结束，不能让旧进程接管新版场次。删除账户按归属清理新增数据，删除报告撤销来源引用并排除画像。
 
 ## 6. 接口约定
 
 ### 6.1 当前文字实战接口
 
-[新版路由](../../backend/src/routes/interview.routes.ts)以 `/api/interview/v2` 为前缀，沿用登录身份和面试限流。部署须先应用[场次迁移](../../backend/prisma/migrations/20261216000000_add_interview_runs/migration.sql)与[角色迁移](../../backend/prisma/migrations/20261216010000_add_interview_personas/migration.sql)，新开场次须显式设置 `INTERVIEW_MAIN_V2_ENABLED=true`。关闭后保留已有场次的读取、作答、恢复与报告发布。
+[新版路由](../../backend/src/routes/interview.routes.ts)以 `/api/interview/v2` 为前缀，沿用登录身份和面试限流。部署须先应用[场次迁移](../../backend/prisma/migrations/20261216000000_add_interview_runs/migration.sql)与[角色迁移](../../backend/prisma/migrations/20261216010000_add_interview_personas/migration.sql)。实战与陪练默认开放。
 
 登录用户从[模拟面试首页](../../frontend/src/components/interview/SimulationWorkspace.tsx)原地展开设置，开始后直接进入[文字对话](../../frontend/src/components/interview/SimulationRoom.tsx)，通过[文字实战客户端](../../frontend/src/api/interview-run.api.ts)分步提交和出题。未提交的文字在同页暂停时保留，刷新会丢失。已确认回答可跨设备恢复。游客、嵌入入口与旧场次继续沿用原流程。报告详情与历史记录按关联的 run 路由重试。
 
@@ -163,13 +163,13 @@ A 至 B 之间先用 summary 原文做条件写，认领带唯一 ID 的生成�
 | POST /finish | sessionId、revision。有效回答进入评价，失败可重试；空场或全跳过进入 closed。完成后用 resultId 读取原有 /api/interview/results/:id |
 | POST /streams | operation 取 start、next_question 或 finish，复用[同一控制器](../../backend/src/controllers/interview-run.controllers.ts)的请求校验和服务。result.committed 携带 session。断流先查详情，避免用新键重复提交 |
 
-快速出题按角色风格和回答情况选择规则变体。完整提示词仅在 `INTERVIEW_DETAILED_NEXT_QUESTION=true` 的详细出题中生效，按不可信文本处理，不进入评分和报告。报告沿用用户模型配置。集成测试替换评分调用，不能作为真实模型质量验收。分组评分版本为 `interview-report-v4-main-group`，同一维度先按主问题组平均，再按组平均，跳过与未答均不送评。旧报告保持原口径。
+详细出题默认使用角色提示词，按不可信文本处理，不进入评分和报告。报告沿用用户模型配置。集成测试替换评分调用，不能作为真实模型质量验收。分组评分版本为 `interview-report-v4-main-group`，同一维度先按主问题组平均，再按组平均，跳过与未答均不送评。旧报告保持原口径。
 
 ### 6.2 目标式文字陪练
 
 [AI 陪练](../../frontend/src/components/interview/PracticeRoom.tsx)在模拟面试首页独立展开，用户可直接填写目标或从新版实战报告点击「专项训练」预填目标，确认后才创建场次。反馈页按尝试顺序对照同一道题的多次回答，首页分别列出进行中的练习与已完成的训练小结。离开后可以继续获取同次反馈，未提交草稿仅在当前页面保留。
 
-部署先应用[训练小结迁移](../../backend/prisma/migrations/20261216020000_add_practice_summaries/migration.sql)。独立开关 `INTERVIEW_COACHING_ENABLED=true` 控制新开场，默认关闭，关闭后仍可继续已有练习和查阅小结。GET /capabilities 返回 coaching。以下接口沿用 6.1 的前缀和认证。
+部署先应用[训练小结迁移](../../backend/prisma/migrations/20261216020000_add_practice_summaries/migration.sql)。以下接口沿用 6.1 的前缀和认证。
 
 | 操作 | 契约 |
 | --- | --- |

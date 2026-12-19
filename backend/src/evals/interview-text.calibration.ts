@@ -45,7 +45,6 @@ prisma.userModelConfig.findFirst = async ({ where }: { where: { user_id: string 
   if (where.user_id !== user) throw new Error('SYNTHETIC_ONLY');
   return { model_name: model, api_key: encryptSecret('synthetic-placeholder'), base_url: endpoint };
 };
-process.env.INTERVIEW_DETAILED_NEXT_QUESTION = 'true';
 const base = {
   mainIndex: 2, recentShortAnswers: 0, position: '后端开发', resumeExcerpt: '虚构项目：练习商城商品查询优化。',
   currentTopic: '查询优化', topic: '团队沟通', question: '你如何优化商品列表查询，效果如何？',

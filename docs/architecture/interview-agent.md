@@ -50,7 +50,7 @@
 | --- | --- | --- | --- |
 | `interview.service` | 生命周期、快照、计划、持久化、发布与恢复 | 否 | Application Service |
 | `InterviewSupervisorAgent` | 转发出题、结束、评价与报告调用 | 间接 | Facade，不是真实 Supervisor |
-| `InterviewDecisionAgent` | 结束判断、选择计划项、生成下一题 | 默认否，详细模式是 | 单一决策 Agent |
+| `InterviewDecisionAgent` | 结束判断、选择计划项、生成下一题 | 是 | 单一决策 Agent |
 | `EvaluationAgent` | 结束后对完整问答执行一次正式评价 | 是 | 独立评价 Agent |
 | `MemoryAgent` | 按置信度合并 `profileUpdate` | 否 | Reducer，无长期记忆 |
 | `completion-policy` | 按题数、覆盖度、回答长度判断结束 | 否 | 纯函数 |
@@ -64,8 +64,7 @@
 
 第一题固定为自我介绍，标记 `communication`。后续题目：
 
-- 默认模式选择尚未完成的高优先级计划项，根据简历项目或技能套用模板；
-- `INTERVIEW_DETAILED_NEXT_QUESTION=true` 时，Decision Agent 将目标岗位、截断简历、进度、计划和历史问答交给 LLM；
+- 默认情况下，Decision Agent 将目标岗位、截断简历、进度、计划和历史问答交给 LLM；
 - 详细模式失败时退回固定综合技术题；
 - 即使开启详细模式，也只有一个 Agent，不存在专家协作。
 
