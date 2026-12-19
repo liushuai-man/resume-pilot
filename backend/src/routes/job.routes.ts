@@ -1,3 +1,4 @@
+import { dismissJobTask, enqueueJobTask, listJobTasks, uploadScreenshots } from '../controllers/job-task.controllers';
 import { Router } from 'express';
 import {
   analyzeJob,
@@ -19,6 +20,9 @@ import { authMiddleware } from '../middlewares/auth.middleware';
 
 const router: Router = Router();
 router.use(authMiddleware);
+router.get('/tasks', listJobTasks);
+router.post('/tasks', uploadScreenshots, enqueueJobTask);
+router.delete('/tasks/:taskId', dismissJobTask);
 router.get('/', listJobs);
 router.post('/', createJob);
 router.get('/:id', getJob);

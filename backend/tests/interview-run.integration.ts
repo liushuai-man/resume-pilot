@@ -89,6 +89,7 @@ test('PostgreSQL 场次开场去重、修订回滚、暂停、跨进程恢复与
   assert.equal(ended.phase, 'ready_to_finish');
   assert.deepEqual(await snapshot(), ended);
   const [summary] = await listRuns(userId);
+  assert.ok('answered' in summary && 'skipped' in summary);
   assert.equal(summary.answered, 1);
   assert.equal(summary.skipped, 1);
   assert.deepEqual(Object.keys(summary.session), ['title']);

@@ -24,6 +24,7 @@ model User {
   ai_memories   AiMemory[]
   job_descriptions JobDescription[]
   job_profiles     JobProfile[]
+  job_tasks        JobTask[]
   content_analyses ResumeContentAnalysis[]
   job_match_analyses JobMatchAnalysis[]
   resume_versions ResumeVersion[]
@@ -380,4 +381,24 @@ model AiMemory {
   @@index([user_id, session_id], map: "ai_memories_session_idx")
   @@index([resume_id], map: "ai_memories_resume_idx")
   @@map("ai_memories")
+}
+
+model JobTask {
+  id          String   @id @default(uuid())
+  user_id     String
+  kind        String
+  job_id      String?
+  profile_id  String?
+  resume_id   String?
+  status      String   @default("queued")
+  active_key  String?  @unique
+  images      Bytes[]  @default([])
+  draft       String?
+  created_at  DateTime @default(now())
+  updated_at  DateTime @updatedAt
+  user        User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, created_at])
+  @@index([status, created_at])
+  @@map("job_tasks")
 }

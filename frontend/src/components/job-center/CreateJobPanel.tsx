@@ -60,15 +60,14 @@ export default function CreateJobPanel(props: CreateJobPanelProps) {
   const locked = props.busy || Boolean(props.savedJobId);
   return (
     <div className="mx-auto max-w-4xl">
-      <h2 className="text-xl font-bold">添加目标岗位</h2>
       <p className="mt-1 text-sm text-gray-500">
-        {props.guest ? 'JD 先保存到本机，登录后可生成岗位画像。' : '粘贴完整 JD，提取岗位要求并保留原文。'}
+        {props.guest ? 'JD 先保存到本机，登录后可生成岗位画像。' : '粘贴 JD 或核对识别文字，保存后生成岗位画像。'}
       </p>
       {props.progress !== 'idle' && (
         <div className={`mt-5 rounded-xl border p-4 ${
           props.progress === 'error' ? 'border-red-200 bg-red-50' : 'border-blue-200 bg-blue-50'
         }`}>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <ProgressStep
               number={1}
               title="保存 JD"
@@ -95,11 +94,12 @@ export default function CreateJobPanel(props: CreateJobPanelProps) {
         </div>
       )}
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <input disabled={locked} value={props.title} onChange={(event) => props.onTitleChange(event.target.value)} placeholder="岗位名称（可选）" className="rounded-lg border border-gray-200 px-3 py-2 disabled:bg-gray-50" />
-        <input disabled={locked} value={props.company} onChange={(event) => props.onCompanyChange(event.target.value)} placeholder="公司名称（可选）" className="rounded-lg border border-gray-200 px-3 py-2 disabled:bg-gray-50" />
+        <input disabled={locked} value={props.title} onChange={(event) => props.onTitleChange(event.target.value)} aria-label="岗位名称" maxLength={120} placeholder="岗位名称（可选）" className="rounded-lg border border-gray-200 px-3 py-2 disabled:bg-gray-50" />
+        <input disabled={locked} value={props.company} onChange={(event) => props.onCompanyChange(event.target.value)} aria-label="公司名称" maxLength={120} placeholder="公司名称（可选）" className="rounded-lg border border-gray-200 px-3 py-2 disabled:bg-gray-50" />
       </div>
-      <textarea disabled={locked} value={props.rawText} onChange={(event) => props.onRawTextChange(event.target.value)} placeholder="在这里粘贴 JD 原文..." className="mt-4 min-h-[420px] w-full resize-y rounded-lg border border-gray-200 p-4 leading-7 disabled:bg-gray-50" />
-      <div className="mt-4 flex justify-end gap-3">
+      <textarea disabled={locked} value={props.rawText} onChange={(event) => props.onRawTextChange(event.target.value)} aria-label="JD 原文" maxLength={50000} placeholder="在这里粘贴 JD 原文..." className="mt-4 min-h-44 w-full resize-y rounded-lg border border-gray-200 p-4 leading-7 disabled:bg-gray-50" />
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-3">
+        <small className="mr-auto text-muted">{props.rawText.trim().length} / 50000 · 至少 30 字</small>
         <button disabled={props.busy} onClick={props.onCancel} className="rounded-lg border px-4 py-2 disabled:opacity-50">
           {props.savedJobId ? '查看已保存 JD' : '取消'}
         </button>
