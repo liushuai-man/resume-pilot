@@ -98,7 +98,7 @@ test('job reports stay scoped during resume switching and historical evidence re
   await job.click();
   await expect(page.getByRole('link', { name: '准备岗位面试' })).toBeVisible();
   expect(requests).not.toContain('/api/jobs/job-a/match/latest');
-  await page.getByRole('button', { name: 'ATS 与岗位匹配' }).click();
+  await page.getByRole('button', { name: '简历匹配', exact: true }).click();
   await requested;
   await page.getByRole('combobox', { name: '选择评估简历' }).selectOption('resume-b');
   await page.getByRole('button', { name: '岗位匹配分' }).click();
@@ -375,8 +375,9 @@ test('job draft is edited inline and confirmed before matching the selected resu
   const title = page.getByRole('textbox', { name: '岗位', exact: true });
   await title.fill('取消修改');
   await page.getByRole('button', { name: '取消编辑' }).click();
-  await expect(title).toHaveValue('前端开发');
+  await expect(title).toHaveCount(0);
   await page.getByRole('button', { name: '编辑画像' }).click();
+  await expect(title).toHaveValue('前端开发');
   await title.fill('前端工程师');
   await page.getByLabel('选择首次匹配简历').selectOption('b');
   await page.getByRole('button', { name: '确认画像并开始匹配' }).click();

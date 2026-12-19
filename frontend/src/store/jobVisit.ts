@@ -2,7 +2,7 @@ import type { JobFilter } from '@/components/job-center/JobOverview';
 
 export interface JobVisit {
   id: string | null;
-  tab: 'profile' | 'match';
+  tab: 'profile' | 'match' | 'source';
   report: 'structure' | 'quality' | 'match';
   filter: JobFilter;
   scroll: number;

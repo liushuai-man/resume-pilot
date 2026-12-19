@@ -20,6 +20,7 @@ import RequirementEditor from '@/components/job-center/RequirementEditor';
 import { Modal } from '@mantine/core';
 import { pending, useJobTasks } from '@/components/job-center/useJobTasks';
 import { ScreenshotInput, TaskNotice, validateImages } from '@/components/job-center/JobTasks';
+import ProfileSummary from '@/components/job-center/ProfileSummary';
 import JobOverview from '@/components/job-center/JobOverview';
 import { readJobVisit, saveJobVisit } from '@/store/jobVisit';
 import JobSidebar from '@/components/job-center/JobSidebar';
@@ -61,6 +62,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const [profile, setProfile] = useState<JobProfile | null>(null);
   const [profileVersions, setProfileVersions] = useState<JobProfile[]>([]);
   const [draft, setDraft] = useState<EditableJobProfile | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [images, setImages] = useState<File[]>([]);
   const [draftTask, setDraftTask] = useState<string>();
   const [showCreate, setShowCreate] = useState(false);
@@ -72,7 +74,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const [createProgress, setCreateProgress] = useState<CreateProgress>('idle');
   const [createError, setCreateError] = useState('');
   const [savedJobId, setSavedJobId] = useState<string | null>(null);
-  const [workspaceTab, setWorkspaceTab] = useState<'profile' | 'match'>(restore && visit ? visit.tab : initialView);
+  const [workspaceTab, setWorkspaceTab] = useState<'profile' | 'match' | 'source'>(restore && visit ? visit.tab : initialView);
   const [resumes, setResumes] = useState<Resume[]>([]);
   const [selectedResumeId, setSelectedResumeId] = useState(initialResumeId || '');
   const [atsResult, setAtsResult] = useState<AtsAnalysisResult | null>(null);
@@ -288,7 +290,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const generating = tasks.some(t => t.job_id === selectedId && t.kind === 'profile' && pending(t));
   const matching = tasks.some(t => t.job_id === selectedId && t.kind === 'match' && t.resume_id === selectedResumeId && pending(t));
 
-  const selectJob = async (job: JobDescription) => {
+  const selectJob = async (job: JobDescription, report = false) => {
     if (busy) return;
     if (!embedded) {
       overviewScroll.current = section.current?.scrollTop ?? 0;
@@ -299,7 +301,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     setProfileVersions([]);
     showProfile(job.latestProfile || null);
     setShowCreate(false);
-    if (!embedded) setWorkspaceTab('profile');
+    if (!embedded) setWorkspaceTab(report ? 'match' : 'profile');
     setAtsResult(null);
     setMatchResult(null);
     if (isGuest) {
@@ -335,13 +337,14 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
   const closeCreate = () => {
     if (busy) return;
     setShowCreate(false);
+    setImages([]);
     setCreateProgress('idle');
     setCreateError('');
     setSavedJobId(null);
   };
 
   useEffect(() => {
-    if (embedded || busy || (!showCreate && selectedId) || savedJobId) return;
+    if (embedded || busy || (!showCreate && selectedId) || savedJobId || (showCreate && (rawText || company || title || draftTask))) return;
     const paste = (event: ClipboardEvent) => {
       const data = event.clipboardData;
       if (!data || (event.target instanceof HTMLElement && event.target.closest('input, textarea, [contenteditable]'))) return;
@@ -360,7 +363,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     };
     document.addEventListener('paste', paste);
     return () => document.removeEventListener('paste', paste);
-  }, [embedded, busy, selectedId, savedJobId, images, showCreate, isGuest]);
+  }, [embedded, busy, selectedId, savedJobId, images, showCreate, isGuest, rawText, title, company, draftTask]);
 
   const recognize = async () => {
     const form = new FormData();
@@ -368,13 +371,14 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
     images.forEach(image => form.append('images', image));
     setBusy(true);
     try {
+      setUploading(true);
       await submit(form);
       setImages([]);
       setShowCreate(false);
       notification.success('截图已提交，识别完成后可核对草稿');
     } catch (cause) {
       notification.error(getApiErrorMessage(cause, '截图提交失败'));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); setUploading(false); }
   };
 
   const createAndAnalyze = async () => {
@@ -672,6 +676,8 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
         <Modal opened={showCreate} onClose={closeCreate} title="新增岗位" centered size="lg" withCloseButton={!busy}>
           {!isGuest && !embedded && !busy && !savedJobId && !draftTask && !rawText && !title && !company &&
             <ScreenshotInput files={images} setFiles={setImages} recognize={recognize} />}
+          {uploading && <p role="status" className="flex items-center gap-2 py-6 text-sm"><Loader2 size={18} className="animate-spin" />正在上传截图…</p>}
+          {draftTask && <p className="mb-3 rounded-lg bg-brand-soft p-3 text-sm text-brand">请核对识别结果，删除无关信息后再保存。</p>}
           {!images.length && <CreateJobPanel
             guest={isGuest}
             title={title}
@@ -709,19 +715,23 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
               {selected.company && <p className="text-sm text-muted">{selected.company}</p>}
             </header>}
             {isGuest && <p className="mb-4 rounded-lg border border-border bg-canvas px-3 py-2 text-xs leading-6 text-muted">游客模式 · 岗位画像和评估仅展示示例结果。登录后可分析自己的材料。</p>}
-            {!embedded && <nav className="mb-5 flex gap-6 border-b border-gray-200">
-              <button onClick={() => setWorkspaceTab('profile')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'profile' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>JD 与岗位画像</button>
-              <button onClick={() => setWorkspaceTab('match')} className={`px-1 pb-3 text-sm font-medium ${workspaceTab === 'match' ? 'border-b-2 border-brand text-brand' : 'text-gray-500'}`}>ATS 与岗位匹配</button>
+            {!embedded && <nav className="mb-5 flex gap-6 border-b border-border">
+              {([['profile', '岗位画像'], ['match', '简历匹配'], ['source', 'JD 原文']] as const).map(([tab, label]) => (
+                <button key={tab} aria-pressed={workspaceTab === tab} onClick={() => setWorkspaceTab(tab)}
+                  className={`border-b-2 pb-3 text-sm font-medium ${workspaceTab === tab ? 'border-brand text-brand' : 'border-transparent text-muted'}`}>
+                  {label}
+                </button>
+              ))}
             </nav>}
-            {!embedded && (confirmedProfileId
+            {!embedded && workspaceTab !== 'source' && (confirmedProfileId
               ? <div className="mb-4 flex flex-wrap gap-2"><Link className="tool-button" to={{ pathname: '/workbench', search: new URLSearchParams({ jobId: selected.id, jobProfileId: confirmedProfileId, ...(selectedResumeId ? { resume: selectedResumeId } : {}) }).toString() }}>在 Chat 中处理</Link><Link className="tool-button" to={{ pathname: '/interviews', search: new URLSearchParams({ jobId: selected.id, jobProfileId: confirmedProfileId, ...(selectedResumeId ? { resumeId: selectedResumeId } : {}) }).toString() }}>准备岗位面试</Link></div>
               : <p className="mb-4 text-sm text-muted">确认岗位画像后，可以发起定向面试。</p>)}
             {workspaceTab === 'match' ? (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-gray-200 bg-canvas p-5">
                   <div className="min-w-0 flex-1 basis-60">
-                    <div className="flex items-center gap-2"><BarChart3 size={20} className="text-brand" /><h2 className="text-lg font-semibold text-gray-900">ATS 结构初检</h2></div>
-                      <p className="mt-1 text-sm text-gray-500">从 0 分开始检查机器可读性和字段结构；内容质量、真实性与 JD 匹配会独立评价。</p>
+                    <div className="flex items-center gap-2"><BarChart3 size={20} className="text-brand" /><h2 className="text-lg font-semibold text-gray-900">选择简历</h2></div>
+                      <p className="mt-1 text-sm text-gray-500">岗位匹配会对照已确认的画像。结构初检和内容评价仅检查简历本身。</p>
                     <select
                       aria-label="选择评估简历"
                       disabled={embedded || busy}
@@ -782,19 +792,19 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                     : <AtsAnalysisPanel result={atsResult} />}
               </div>
             ) : (
-          <div className={embedded ? "grid min-w-0 grid-cols-1 gap-6" : "grid grid-cols-1 gap-6 xl:grid-cols-[minmax(300px,0.85fr)_minmax(420px,1.15fr)]"}>
-            <div className="min-w-0 xl:border-r xl:border-border xl:pr-6">
+          <div className={editing && workspaceTab === 'profile' ? 'grid gap-6 xl:grid-cols-2' : 'space-y-6'}>
+            {(embedded || workspaceTab === 'source' || editing) && <div className="min-w-0">
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="text-xl font-bold">JD 原文</h2><p className="mt-1 text-sm text-gray-500">{selected.company || '未填写公司'}</p></div>
                 <CrudButton iconOnly aria-label="删除岗位" disabled={busy || generating || matching} onClick={removeJob}><Trash2 size={18} /></CrudButton>
               </div>
-              <pre className="mt-5 max-h-[570px] overflow-auto whitespace-pre-wrap rounded-lg bg-gray-50 p-4 font-sans text-sm leading-7 text-gray-700">{selected.rawText}</pre>
-            </div>
+              <pre className="mt-5 max-h-[570px] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-gray-50 p-4 font-sans text-sm leading-7 text-gray-700">{selected.rawText}</pre>
+            </div>}
 
-            <div className="min-w-0 overflow-auto pr-1">
+            {workspaceTab !== 'source' && <div className="min-w-0 pr-1">
               <div className="sticky top-0 z-10 mb-5 flex flex-wrap items-center justify-between gap-3 bg-white pb-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-xl font-bold">岗位画像</h2>
                     {profile && <span className={`rounded-full px-2 py-1 text-xs ${confirmed ? 'bg-green-100 text-green-700' : profile.status === 'superseded' ? 'bg-gray-100 text-gray-600' : 'bg-amber-100 text-amber-700'}`}>V{profile.version} · {profileStatusLabel}</span>}
                     {profileVersions.length > 1 && (
@@ -811,10 +821,12 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                       </select>
                     )}
                   </div>
-                  {profile && <p className="mt-1 text-xs text-gray-400">{profile.modelName} · {profile.promptVersion} · 整体置信度 {Math.round((profile.confidence || 0) * 100)}%</p>}
+                  {profile && <p className="mt-1 break-all text-xs text-muted">
+                    {[profile.modelName, profile.promptVersion, profile.confidence != null && `整体置信度 ${Math.round(profile.confidence * 100)}%`].filter(Boolean).join(' · ')}
+                  </p>}
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {profile && <button disabled={busy || generating} onClick={analyze} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm">{busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}重新分析</button>}
+                  {profile && <button disabled={busy || generating || editing} onClick={analyze} className="flex items-center gap-1 rounded-lg border px-3 py-2 text-sm">{busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}重新分析</button>}
                   {profile?.status === 'draft' && !embedded && (editing
                     ? <button disabled={busy} onClick={() => showProfile(profile)}>取消编辑</button>
                     : <CrudButton disabled={busy} onClick={() => setEditing(true)}>编辑画像</CrudButton>)}
@@ -838,8 +850,9 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
               {!profile || !draft ? (
                 <div className="rounded-lg border border-dashed py-24 text-center"><p className="text-gray-500">{generating ? '正在后台生成画像' : '这个 JD 尚未完成岗位画像分析'}</p><p className="mt-2 text-sm text-gray-400">{generating ? '可返回总览继续添加岗位。' : '可重新提交分析。'}</p><button disabled={busy || generating} onClick={analyze} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-white disabled:opacity-50">{busy && <Loader2 size={16} className="animate-spin" />}重试分析</button></div>
               ) : (
+                !editable && !embedded ? <ProfileSummary profile={profile} /> :
                 <div className="space-y-6">
-                  <div className="grid grid-cols-3 gap-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
                     <label className="text-sm text-gray-500">岗位<input disabled={!editable} value={draft.jobTitle} onChange={(e) => setDraft({ ...draft, jobTitle: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-gray-800 disabled:bg-gray-50" /></label>
                     <label className="text-sm text-gray-500">职级/年限<input disabled={!editable} value={draft.seniority || ''} onChange={(e) => setDraft({ ...draft, seniority: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-gray-800 disabled:bg-gray-50" /></label>
                     <label className="text-sm text-gray-500">行业<input disabled={!editable} value={draft.industry || ''} onChange={(e) => setDraft({ ...draft, industry: e.target.value })} className="mt-1 w-full rounded border px-3 py-2 text-gray-800 disabled:bg-gray-50" /></label>
@@ -850,7 +863,7 @@ export default function JobCenterPage({ embedded = false, initialResumeId, initi
                   <section><h3 className="font-semibold text-gray-800">关键词</h3><textarea disabled={!editable} value={draft.keywords.join('、')} onChange={(e) => setDraft({ ...draft, keywords: e.target.value.split(/[、,，\n]/).map((v) => v.trim()).filter(Boolean).slice(0, 20) })} className="mt-2 min-h-20 w-full rounded border p-3 text-sm disabled:bg-gray-50" /></section>
                 </div>
               )}
-            </div>
+            </div>}
           </div>
             )}
           </div>
