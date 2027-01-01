@@ -90,7 +90,9 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
           </ResumeActionsMenu>
         </div>
         {document.markdown ? (
-          <CrudButton className="mt-3" onClick={() => navigate(`/resumes/${id}/edit`)}>只读预览</CrudButton>
+          <CrudButton className="mt-3" onClick={() => navigate(`/resumes/${id}/edit`)}>
+            {'source' in document.markdown ? '编辑 Markdown' : '只读预览'}
+          </CrudButton>
         ) : (
           <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
             <AppTooltip label="在 Chat 中修改">
@@ -112,7 +114,7 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
       <div className="overflow-hidden border-t border-[#D8E1DD]">
         <div className="max-h-[70vh] overflow-auto bg-[#EDF2F0]"><DocumentPreview document={document} className="min-h-full" /></div>
         <div className="flex justify-end gap-3 border-t border-[#D8E1DD] bg-white p-4">
-          {!document.markdown && <CrudButton onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</CrudButton>}
+          {(!document.markdown || 'source' in document.markdown) && <CrudButton onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</CrudButton>}
           <Button color="teal" loading={isExporting} onClick={() => void handleExport()}>导出 PDF</Button>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 ## Markdown 编辑器与旧简历兼容方案
 
-**阶段**　[整体原型](../../resume-pilot-prototype-v2-refined.html#/resumes)的交互已确认。以下为工程设计，尚未切换正式编辑器。后文「一」至「十二」保留早期表单方案以便追溯，其中的文件路径和验收状态不能代表当前代码。
+**阶段**　[整体原型](../../resume-pilot-prototype-v2-refined.html#/resumes)的交互已确认。正式首页提供独立的「Markdown 简历」入口，原有「创建简历」和模板仍进入表单编辑器。后文「一」至「十二」保留早期表单方案以便追溯，其中的文件路径和验收状态不能代表当前代码。
 
 ### 文档归属
 
@@ -16,7 +16,9 @@
 
 前端已支持读取 `ResumeContent._markdown`。版本 1 的最小输入为 `{ "version": 1, "source": "# 张三" }`。可选 `theme` 取 `classic`、`sidebar`、`modern` 或 `minimal`，只改变外观。可选 `page.fontSize` 和 `page.margin` 以像素计，默认分别为 15 和 38。区域及顺序只由源码定义。解析树和测量结果只在运行时生成。
 
-当前为只读阶段。[渲染组件](../../frontend/src/components/preview/MarkdownResume.tsx)用于首页、编辑器、工作台和打印页。完整预览按 A4 宽度连续排版，缩略图只取首屏。原始 HTML 不执行，外部图片只显示替代文本。语法错误提供行号，未知格式阻止旧编辑器保存。以下新建、跨页、迁移及 AI 写回规则仍为后续目标。
+[Markdown 编辑器](../../frontend/src/components/editor/MarkdownEditor.tsx)支持源码写作、选区包裹、组件、片段、大纲和页面参数。窄屏通过「预览」和「写作」切换。[渲染组件](../../frontend/src/components/preview/MarkdownResume.tsx)用于首页、编辑器、工作台和打印页。完整预览按 A4 宽度连续排版，缩略图只取首屏。原始 HTML 不执行，外部图片只显示替代文本。语法错误提供行号，未知版本保持只读。
+
+[草稿保存](../../frontend/src/hooks/useMarkdownDraft.ts)在停止输入 700 毫秒后触发，也可用保存按钮或 Ctrl/Cmd + S。游客写入当前浏览器工作区，登录用户通过现有接口串行提交并携带上一次成功保存的版本。遇到版本冲突时暂停写入，保留当前页面的源码，刷新前需先复制。当前仅更新标题和 `_markdown`，不从源码推断结构化经历。模板预设、跨页、旧简历转副本、AI 字段同步与写回仍为后续目标。
 
 旧格式继续保留节 ID、条目 ID、顺序、隐藏状态及自定义内容。转换前逐项对照原始数据，检查头像、图标、隐藏节、重复节、旧版 `blocks`、`campusExperiences` 和 `clubs`。当前 [序列化器](../../frontend/src/utils/resume-migration.ts) 会重建字段，无法作为无损转换器。无法映射的内容应列出具体位置并停止转换，禁止将隐藏内容写入可见源码。用户仍可编辑原件。
 
