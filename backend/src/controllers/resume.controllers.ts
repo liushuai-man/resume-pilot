@@ -2,12 +2,7 @@ import { Request, Response } from 'express';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../database/prisma';
-import {
-  generateThumbnail,
-  ensureThumbnailDirExists,
-  getThumbnailPath,
-} from '../services/thumbnail.service';
-import { success, error } from '../utils/response';
+import { success, error, forbidden, notFound } from '../utils/response';
 import { evaluateResumeContent, hashResumeContent } from '../services/content-quality.service';
 import { generateResumeOptimization } from '../services/resume-optimization.service';
 import { applyContentQualitySuggestion } from '../services/resume-version.service';
@@ -79,7 +74,7 @@ export const analyzeResumeContentQuality = async (req: Request, res: Response) =
     });
     return res.status(201).json({ code: 200, message: '内容质量评价完成', data: contentAnalysisData(analysis, resume.updated_at) });
   } catch (cause: any) {
-    console.error('内容质量评价失败:', cause);
+    console.error('内容质量评价失败');
     const message = cause?.message?.includes('默认模型') || cause?.message?.includes('可评价')
       ? cause.message
       : '内容质量评价失败，请检查模型配置或稍后重试';
@@ -102,7 +97,7 @@ export const getLatestResumeContentQuality = async (req: Request, res: Response)
     });
     return success(res, analysis ? contentAnalysisData(analysis, resume.updated_at) : null);
   } catch (cause) {
-    console.error('获取内容质量评价失败:', cause);
+    console.error('获取内容质量评价失败');
     return error(res, '获取内容质量评价失败', 500);
   }
 };
@@ -125,7 +120,7 @@ export const optimizeResumeContentIssue = async (req: Request, res: Response) =>
     const suggestionToken = result.mode === 'suggestion' ? createSuggestionToken({ userId, resumeId: resume.id, source: 'content_quality', targetId: `${latest.id}:${input.data.issueIndex}`, fieldId: issue.fieldId, originalText: result.originalText, suggestedText: result.suggestedText, reason: result.reason, evidence: issue.evidence }) : undefined;
     return success(res, { analysisId: latest.id, issueIndex: input.data.issueIndex, fieldId: issue.fieldId, ...result, suggestionToken });
   } catch (cause) {
-    console.error('生成局部优化建议失败:', cause);
+    console.error('生成局部优化建议失败');
     return error(res, '生成局部优化建议失败，请稍后重试', 500);
   }
 };
@@ -178,7 +173,7 @@ export const applyResumeContentOptimization = async (req: Request, res: Response
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('应用局部优化建议失败:', cause);
+    console.error('应用局部优化建议失败');
     return error(res, cause?.message || '应用局部优化建议失败', cause?.statusCode || 500);
   }
 };
@@ -200,7 +195,7 @@ export const optimizeResumeAtsIssue = async (req: Request, res: Response) => {
     const result = await generateResumeOptimization(userId, atsContentIssue(issue, field), input.data.userFacts);
     const suggestionToken = result.mode === 'suggestion' ? createSuggestionToken({ userId, resumeId: resume.id, source: 'ats', targetId: issue.id, fieldId: field.fieldId, originalText: result.originalText, suggestedText: result.suggestedText, reason: result.reason, evidence: issue.message }) : undefined;
     return success(res, { issueId: issue.id, fieldId: field.fieldId, ...result, suggestionToken });
-  } catch (cause) { console.error('生成 ATS 优化建议失败:', cause); return error(res, '生成 ATS 优化建议失败，请稍后重试', 500); }
+  } catch (cause) { console.error('生成 ATS 优化建议失败'); return error(res, '生成 ATS 优化建议失败，请稍后重试', 500); }
 };
 
 export const applyResumeAtsOptimization = async (req: Request, res: Response) => {
@@ -227,7 +222,7 @@ export const applyResumeAtsOptimization = async (req: Request, res: Response) =>
       return { versionId: version.id, actionId: action.id, resume: updatedResume, fieldId: field.fieldId, previousScore: before.score, ats: after };
     });
     return success(res, result);
-  } catch (cause: any) { console.error('应用 ATS 优化建议失败:', cause); return error(res, cause?.message || '应用 ATS 优化建议失败', cause?.statusCode || 500); }
+  } catch (cause: any) { console.error('应用 ATS 优化建议失败'); return error(res, cause?.message || '应用 ATS 优化建议失败', cause?.statusCode || 500); }
 };
 
 export const restoreResumeVersion = async (req: Request, res: Response) => {
@@ -245,7 +240,7 @@ export const restoreResumeVersion = async (req: Request, res: Response) => {
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('恢复简历版本失败:', cause);
+    console.error('恢复简历版本失败');
     return error(res, cause?.message || '恢复简历版本失败', cause?.statusCode || 500);
   }
 };
@@ -269,7 +264,7 @@ export const getResumeOptimizationHistory = async (req: Request, res: Response) 
     const items = actions.slice(0, limit);
     return success(res, { items: items.map(optimizationActionDataView), nextCursor: hasMore ? items.at(-1)?.id ?? null : null });
   } catch (cause) {
-    console.error('获取优化历史失败:', cause);
+    console.error('获取优化历史失败');
     return error(res, '获取优化历史失败', 500);
   }
 };
@@ -299,7 +294,7 @@ export const revertResumeOptimizationAction = async (req: Request, res: Response
     });
     return success(res, result);
   } catch (cause: any) {
-    console.error('撤销优化失败:', cause);
+    console.error('撤销优化失败');
     return error(res, cause?.message || '撤销优化失败', cause?.statusCode || 500);
   }
 };
@@ -329,7 +324,7 @@ export const completeResumeOptimizationAction = async (req: Request, res: Respon
       return success(res, updated);
     }
     return error(res, '该优化记录无需异步回填', 400);
-  } catch (cause) { console.error('回填优化结果失败:', cause); return error(res, '回填优化结果失败', 500); }
+  } catch (cause) { console.error('回填优化结果失败'); return error(res, '回填优化结果失败', 500); }
 };
 
 export const rejectResumeOptimizationSuggestion = async (req: Request, res: Response) => {
@@ -342,7 +337,7 @@ export const rejectResumeOptimizationSuggestion = async (req: Request, res: Resp
     if (payload.userId !== userId || payload.resumeId !== req.params.id) return error(res, '建议凭证与当前用户或简历不匹配', 403);
     const action = await prisma.resumeOptimizationAction.create({ data: { user_id: userId, resume_id: payload.resumeId, source: payload.source, action_type: 'suggestion', target_id: payload.targetId, field_id: payload.fieldId, original_text: payload.originalText, final_text: payload.suggestedText, reason: payload.reason, evidence: payload.evidence, status: 'rejected' } });
     return success(res, { actionId: action.id });
-  } catch (cause) { console.error('拒绝优化建议失败:', cause); return error(res, '建议凭证无效或已过期', 400); }
+  } catch (cause) { console.error('拒绝优化建议失败'); return error(res, '建议凭证无效或已过期', 400); }
 };
 
 export const createResume = async (req: Request, res: Response) => {
@@ -364,16 +359,11 @@ export const createResume = async (req: Request, res: Response) => {
       },
     });
 
-    // 生成缩略图时需要确保 content 是对象
-    const contentForThumbnail =
-      typeof content === 'string' ? JSON.parse(content) : content;
-    await generateResumeThumbnail(resume.id, contentForThumbnail);
-
     return res
       .status(201)
       .json({ code: 200, message: '创建成功', data: resume });
   } catch (err: any) {
-    console.error('创建简历失败:', err);
+    console.error('创建简历失败');
     return error(res, '创建失败');
   }
 };
@@ -393,30 +383,34 @@ export const updateResume = async (req: Request, res: Response) => {
     });
 
     if (!existingResume) {
-      return error(res, '简历不存在', 404);
+      return notFound(res, '简历不存在');
     }
 
     if (existingResume.user_id !== userId) {
-      return error(res, '无权操作', 403);
+      return forbidden(res, '无权操作');
     }
 
+    const expected = req.body.expectedUpdatedAt;
+    if (expected !== undefined && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected)))) {
+      return error(res, '无效的简历版本', 400);
+    }
+    const version = expected ? new Date(expected) : existingResume.updated_at;
+    if (version.getTime() !== existingResume.updated_at.getTime()) {
+      return error(res.status(409), '简历已在别处更新，请刷新后重试', 409);
+    }
     const resume = await prisma.resume.update({
-      where: { id },
+      where: { id, user_id: userId, is_deleted: false, updated_at: version },
       data: {
         title,
         content,
-        updated_at: new Date(),
+        updated_at: new Date(Math.max(Date.now(), version.getTime() + 1)),
       },
     });
 
-    // 生成缩略图时需要确保 content 是对象
-    const contentForThumbnail =
-      typeof content === 'string' ? JSON.parse(content) : content;
-    await generateResumeThumbnail(id, contentForThumbnail);
-
     return res.json({ code: 200, message: '更新成功', data: resume });
   } catch (err: any) {
-    console.error('更新简历失败:', err);
+    if (err?.code === 'P2025') return error(res.status(409), '简历已在别处更新，请刷新后重试', 409);
+    console.error('更新简历失败');
     return error(res, '更新失败');
   }
 };
@@ -435,11 +429,11 @@ export const deleteResume = async (req: Request, res: Response) => {
     });
 
     if (!existingResume) {
-      return error(res, '简历不存在', 404);
+      return notFound(res, '简历不存在');
     }
 
     if (existingResume.user_id !== userId) {
-      return error(res, '无权操作', 403);
+      return forbidden(res, '无权操作');
     }
 
     await prisma.resume.update({
@@ -449,7 +443,7 @@ export const deleteResume = async (req: Request, res: Response) => {
 
     return res.json({ code: 200, message: '删除成功', data: null });
   } catch (err: any) {
-    console.error('删除简历失败:', err);
+    console.error('删除简历失败');
     return error(res, '删除失败');
   }
 };
@@ -465,64 +459,9 @@ export const exportResumePdf = async (req: Request, res: Response) => {
     });
     if (!resume) return error(res, '简历不存在', 404);
 
-    const puppeteer = (await import('puppeteer')).default;
-    const browser = await puppeteer.launch({
-      headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox'],
-    });
-    try {
-      const page = await browser.newPage();
-      await page.setViewport({ width: 794, height: 1123, deviceScaleFactor: 1 });
-
-      const frontendUrl = (
-        process.env.PDF_RENDER_URL ||
-        process.env.CORS_ORIGIN?.split(',')[0] ||
-        'http://localhost:5173'
-      ).replace(/\/$/, '');
-      const cookieHeader = req.headers.cookie;
-      if (cookieHeader) {
-        await page.setExtraHTTPHeaders({ cookie: cookieHeader });
-      }
-
-      const printUrl = `${frontendUrl}/resume/${encodeURIComponent(id)}/print`;
-      await page.goto(printUrl, { waitUntil: 'networkidle0' });
-      await Promise.race([
-        page.waitForSelector('[data-resume-preview-ready="true"]', {
-          timeout: 30_000,
-        }),
-        page.waitForSelector('[data-resume-print-error]', { timeout: 30_000 }).then(
-          () => {
-            throw new Error('打印页面无法加载简历');
-          }
-        ),
-      ]);
-      await page.evaluate(async () => {
-        const browserGlobal = globalThis as any;
-        await browserGlobal.document.fonts.ready;
-        await new Promise<void>((resolve) =>
-          browserGlobal.requestAnimationFrame(() =>
-            browserGlobal.requestAnimationFrame(() => resolve())
-          )
-        );
-      });
-      await page.emulateMediaType('print');
-      const pdf = await page.pdf({
-        format: 'A4',
-        printBackground: true,
-        preferCSSPageSize: true,
-        margin: { top: '0', right: '0', bottom: '0', left: '0' },
-      });
-      const filename = `${resume.title.replace(/[\\/:*?"<>|]/g, '_') || 'resume'}.pdf`;
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(filename)}`);
-      res.setHeader('Content-Length', pdf.length);
-      return res.send(pdf);
-    } finally {
-      await browser.close();
-    }
-  } catch (err) {
-    console.error('导出 PDF 失败:', err);
-    return error(res, '导出 PDF 失败');
+    return error(res.status(410), '请在简历编辑器或预览中打印并另存为 PDF', 410);
+  } catch {
+    return error(res, '读取简历失败');
   }
 };
 
@@ -540,11 +479,11 @@ export const getResumeById = async (req: Request, res: Response) => {
     });
 
     if (!resume) {
-      return error(res, '简历不存在', 404);
+      return notFound(res, '简历不存在');
     }
 
     if (resume.user_id !== userId) {
-      return error(res, '无权查看', 403);
+      return forbidden(res, '无权查看');
     }
 
     // Prisma Json 类型会自动解析，不需要手动 JSON.parse
@@ -563,7 +502,7 @@ export const getResumeById = async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    console.error('获取简历失败:', err);
+    console.error('获取简历失败');
     return error(res, '获取失败');
   }
 };
@@ -605,7 +544,7 @@ export const getUserResumes = async (req: Request, res: Response) => {
 
     return res.json({ code: 200, message: 'Success', data: result });
   } catch (err: any) {
-    console.error('获取简历列表失败:', err);
+    console.error('获取简历列表失败');
     return error(res, '获取失败');
   }
 };
@@ -617,7 +556,7 @@ export const getTemplates = async (req: Request, res: Response) => {
     );
     return res.json({ code: 200, message: 'Success', data: templates });
   } catch (err: any) {
-    console.error('获取模板列表失败:', err);
+    console.error('获取模板列表失败');
     return error(res, '获取失败');
   }
 };
@@ -652,170 +591,7 @@ export const getTemplateById = async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    console.error('获取模板失败:', err);
+    console.error('获取模板失败');
     return error(res, '获取失败');
   }
 };
-
-async function generateResumeThumbnail(resumeId: string, content: any) {
-  try {
-    await ensureThumbnailDirExists();
-    const thumbnailPath = getThumbnailPath(resumeId);
-
-    const htmlContent = generateResumeHtml(content);
-    await generateThumbnail(htmlContent, thumbnailPath);
-
-    console.log(`缩略图已生成: ${thumbnailPath}`);
-  } catch (error) {
-    console.error('生成缩略图失败:', error);
-  }
-}
-
-function generateResumeHtml(content: any): string {
-  const blocks = content?.blocks || [];
-
-  let html = `
-    <!DOCTYPE html>
-    <html>
-    <head>
-      <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; font-size: 12px; line-height: 1.5; color: #333; padding: 20px; background: #fff; width: 100%; }
-        .container { width: 100%; }
-        .header { border-bottom: 2px solid #333; padding-bottom: 10px; margin-bottom: 20px; }
-        .name { font-size: 24px; font-weight: bold; }
-        .title { color: #666; margin: 5px 0; }
-        .contact { font-size: 11px; color: #666; }
-        .section { margin-bottom: 15px; }
-        .section-title { font-size: 14px; font-weight: bold; margin-bottom: 8px; color: #333; border-bottom: 1px solid #eee; padding-bottom: 3px; }
-        .item { margin-bottom: 10px; }
-        .item-header { display: flex; justify-content: space-between; margin-bottom: 3px; }
-        .item-title { font-weight: bold; }
-        .item-subtitle { color: #666; }
-        .item-date { color: #999; font-size: 10px; }
-        .item-desc { font-size: 11px; color: #555; }
-        .skills { display: flex; flex-wrap: wrap; gap: 5px; }
-        .skill-tag { background: #f0f0f0; padding: 3px 8px; border-radius: 3px; font-size: 10px; }
-      </style>
-    </head>
-    <body>
-      <div class="container">
-  `;
-
-  for (const block of blocks) {
-    switch (block.type) {
-      case 'basic': {
-        const data = block.data;
-        html += `
-          <div class="header">
-            <div class="name">${data.name || '姓名'}</div>
-            <div class="title">${data.title || ''}</div>
-            <div class="contact">
-              ${data.email ? `📧 ${data.email} | ` : ''}
-              ${data.phone ? `📱 ${data.phone} | ` : ''}
-              ${data.location ? `📍 ${data.location}` : ''}
-            </div>
-            ${data.bio ? `<div class="item-desc" style="margin-top: 10px;">${data.bio}</div>` : ''}
-          </div>
-        `;
-        break;
-      }
-      case 'objective': {
-        html += `
-          <div class="section">
-            <div class="section-title">🎯 职业目标</div>
-            <div class="item-desc">${block.data?.objective || '暂无职业目标'}</div>
-          </div>
-        `;
-        break;
-      }
-      case 'education': {
-        const items = Array.isArray(block.data) ? block.data : [];
-        html += `<div class="section"><div class="section-title">🎓 教育背景</div>`;
-        items.forEach((item: any) => {
-          html += `
-            <div class="item">
-              <div class="item-header">
-                <span class="item-title">${item.school}</span>
-                <span class="item-date">${item.startDate} - ${item.endDate}</span>
-              </div>
-              <div class="item-subtitle">${item.major} | ${item.degree}</div>
-              ${item.description ? `<div class="item-desc">${item.description}</div>` : ''}
-            </div>
-          `;
-        });
-        html += `</div>`;
-        break;
-      }
-      case 'experience': {
-        const items = Array.isArray(block.data) ? block.data : [];
-        html += `<div class="section"><div class="section-title">💼 工作经历</div>`;
-        items.forEach((item: any) => {
-          html += `
-            <div class="item">
-              <div class="item-header">
-                <span class="item-title">${item.company}</span>
-                <span class="item-date">${item.startDate} - ${item.endDate}</span>
-              </div>
-              <div class="item-subtitle">${item.position}</div>
-              ${item.description ? `<div class="item-desc">${item.description}</div>` : ''}
-            </div>
-          `;
-        });
-        html += `</div>`;
-        break;
-      }
-      case 'projects': {
-        const items = Array.isArray(block.data) ? block.data : [];
-        html += `<div class="section"><div class="section-title">🚀 项目经验</div>`;
-        items.forEach((item: any) => {
-          html += `
-            <div class="item">
-              <div class="item-header">
-                <span class="item-title">${item.name}</span>
-                <span class="item-date">${item.startDate} - ${item.endDate}</span>
-              </div>
-              <div class="item-subtitle">${item.role}</div>
-              ${item.description ? `<div class="item-desc">${item.description}</div>` : ''}
-              ${item.techStack ? `<div class="skills">${item.techStack.map((t: string) => `<span class="skill-tag">${t}</span>`).join('')}</div>` : ''}
-            </div>
-          `;
-        });
-        html += `</div>`;
-        break;
-      }
-      case 'skills': {
-        const skills = Array.isArray(block.data) ? block.data : [];
-        html += `
-          <div class="section">
-            <div class="section-title">🛠️ 专业技能</div>
-            <div class="skills">
-              ${skills.map((skill: string) => `<span class="skill-tag">${skill}</span>`).join('')}
-            </div>
-          </div>
-        `;
-        break;
-      }
-      case 'certifications': {
-        const certs = block.data?.certifications || [];
-        html += `
-          <div class="section">
-            <div class="section-title">🏆 证书荣誉</div>
-            <div class="skills">
-              ${certs.map((cert: string) => `<span class="skill-tag">${cert}</span>`).join('')}
-            </div>
-          </div>
-        `;
-        break;
-      }
-    }
-  }
-
-  html += `
-      </div>
-    </body>
-    </html>
-  `;
-
-  return html;
-}

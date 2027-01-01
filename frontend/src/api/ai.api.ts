@@ -1,60 +1,34 @@
-import request from '@/utils/request';
+import request, { apiBase } from '@/utils/request';
 import { ApiResponse } from '@/types';
 
-export interface AICompleteRequest {
-  text: string;
-  context?: string;
-  targetField?: string;
+export interface ChatReviewDraft { jobId: string; jobProfileId: string; analysisId: string; requirementIndex: number; text: string; }
+export interface ReviewScope { resultId: string; questionId: string; mode: 'discuss' | 'retry' }
+export interface ReviewSession {
+  id: string;
+  options: Array<{ id: string; content: string; followUpFrom?: string }>;
+  context: { parent?: string; question: string; answer: string; evaluation: { feedback: string; score: number } };
 }
-
-export interface AIPolishRequest {
-  text: string;
-  targetField?: string;
-  tone?: 'professional' | 'concise' | 'creative' | 'formal';
-}
-
-export interface ChatMessage {
-  role: 'user' | 'assistant';
-  content: string;
-}
-
-export interface AIChatRequest {
-  sessionId?: string;
-  resumeId?: string;
-  messages: ChatMessage[];
-  resumeContent?: any;
-  currentField?: string;
-}
-
-export interface AIResponse {
-  content: string;
-}
-
+export interface ConversationMessage { review?: ReviewScope; id: string; role: 'user' | 'assistant'; content: string; status: 'done' | 'streaming' | 'failed'; requestId: string; jobScope?: { jobId: string; jobProfileId: string }; }
+export interface Conversation { id: string; title: string; resume_id: string | null; }
 export const aiApi = {
-  complete: async (
-    data: AICompleteRequest
-  ): Promise<ApiResponse<AIResponse>> => {
-    return await request.post('/ai/complete', data);
-  },
-
-  polish: async (data: AIPolishRequest): Promise<ApiResponse<AIResponse>> => {
-    return await request.post('/ai/polish', data);
-  },
-
-  chat: async (data: AIChatRequest): Promise<ApiResponse<AIResponse>> => {
-    return await request.post('/ai/chat', data);
-  },
+  openReview: (scope: ReviewScope): Promise<ApiResponse<ReviewSession>> => request.post('/ai/workbench/interview-review', scope),
+  listConversations: (resumeId?: string): Promise<ApiResponse<Conversation[]>> => request.get('/ai/workbench/sessions', { params: { resumeId } }),
+  createConversation: (resumeId?: string): Promise<ApiResponse<Conversation>> => request.post('/ai/workbench/sessions', { resumeId }),
+  getReviewDraft: (id: string): Promise<ApiResponse<ChatReviewDraft | null>> => request.get('/ai/workbench/sessions/' + encodeURIComponent(id) + '/review-draft'),
+  saveReviewDraft: (id: string, draft: Omit<ChatReviewDraft, 'jobProfileId'> | null): Promise<ApiResponse<null>> => request.put('/ai/workbench/sessions/' + encodeURIComponent(id) + '/review-draft', { draft }),
+  getConversation: (id: string, review?: ReviewScope): Promise<ApiResponse<{ id: string; resumeId: string | null; messages: ConversationMessage[] }>> => request.get('/ai/workbench/sessions/' + encodeURIComponent(id), { params: review }),
+  deleteConversation: (id: string): Promise<ApiResponse<null>> => request.delete('/ai/workbench/sessions/' + encodeURIComponent(id)),
 
   chatStream: async (
-    data: AIChatRequest,
+    data: { review?: ReviewScope; requestId: string; text: string; jobId?: string; jobProfileId?: string },
     handlers: {
       onDelta: (delta: string) => void;
       onComplete?: (content: string) => void;
     },
-    signal?: AbortSignal
+    signal: AbortSignal,
+    endpoint: string
   ): Promise<string> => {
-    const baseUrl = `${import.meta.env.VITE_API_BASE_URL || ''}/api`;
-    const response = await fetch(`${baseUrl}/ai/chat/stream`, {
+    const response = await fetch(`${apiBase}${endpoint}`, {
       method: 'POST',
       credentials: 'include',
       headers: {
@@ -71,6 +45,7 @@ export const aiApi = {
 
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let buffer = '';
+    let completed = false;
     let finalContent = '';
 
     const handleFrame = (frame: string) => {
@@ -84,6 +59,7 @@ export const aiApi = {
         handlers.onDelta(payload.delta);
       }
       if (payload.type === 'completed') {
+        completed = true;
         finalContent = payload.content || finalContent;
         handlers.onComplete?.(finalContent);
       }
@@ -101,6 +77,8 @@ export const aiApi = {
         buffer = frames.pop() || '';
         frames.forEach(handleFrame);
       }
+      if (buffer.trim()) handleFrame(buffer);
+      if (!completed) throw new Error('连接已中断，回复尚未完成，请刷新查看保存状态');
       return finalContent;
     } finally {
       reader.releaseLock();

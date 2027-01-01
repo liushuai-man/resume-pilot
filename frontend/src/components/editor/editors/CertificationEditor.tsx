@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { FormGroup, TextInput } from './EditorCommon';
 import type { SectionEditorProps } from './EditorCommon';
 import { AIFieldActions } from '../AIFieldActions';
@@ -38,21 +39,11 @@ export function CertificationEditor({
   return (
     <div>
       <div style={{ marginBottom: '16px' }}>
-        <button
+        <CrudButton fullWidth
           onClick={addItem}
-          style={{
-            width: '100%',
-            padding: '10px',
-            border: '2px dashed #d1d5db',
-            borderRadius: '6px',
-            backgroundColor: 'transparent',
-            color: '#6b7280',
-            fontSize: '13px',
-            cursor: 'pointer',
-          }}
         >
           + 添加证书荣誉
-        </button>
+        </CrudButton>
       </div>
 
       {items.map((item: any, index: number) => (
@@ -79,18 +70,11 @@ export function CertificationEditor({
             >
               证书 {index + 1}
             </span>
-            <button
+            <CrudButton
               onClick={() => removeItem(index)}
-              style={{
-                color: '#ef4444',
-                fontSize: '12px',
-                backgroundColor: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-              }}
             >
               删除
-            </button>
+            </CrudButton>
           </div>
 
           <FormGroup label="证书名称">

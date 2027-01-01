@@ -6,6 +6,7 @@ import {
   Question,
   LangGraphInterviewState,
 } from '../../types/interview.types';
+import { shouldFinishInterview } from './completion-policy';
 
 function cleanJson(str: string): string {
   let cleaned = str.trim();
@@ -17,12 +18,15 @@ function cleanJson(str: string): string {
 }
 
 export class InterviewDecisionAgent {
+  shouldFinishInterview(state: LangGraphInterviewState): boolean {
+    // 自适应模式由 Decision Agent 根据覆盖度和回答信息量收敛；即使证据不足，
+    // 第 8 题后也允许结束，最终仍由 10 题硬上限兜底。
+    return shouldFinishInterview(state);
+  }
+
   async generateNextQuestion(
     state: LangGraphInterviewState
   ): Promise<Question> {
-    if (process.env.INTERVIEW_DETAILED_NEXT_QUESTION !== 'true') {
-      return this.generateFastNextQuestion(state);
-    }
 
     const llm = await createUserLLM(state.userId, {
       temperature: 0.7,
@@ -87,7 +91,7 @@ export class InterviewDecisionAgent {
         dimensionKeys: [nextPlanItem?.dimensionKey || (parsed.type === 'project' ? 'project' : 'technical')],
       };
     } catch (error) {
-      console.error('InterviewDecisionAgent 生成下一题失败:', error);
+      console.error('InterviewDecisionAgent 生成下一题失败');
       return {
         id: `q-${Date.now()}-default`,
         content: '请谈谈你在工作中遇到的最大技术挑战以及你是如何解决的。',
@@ -99,38 +103,5 @@ export class InterviewDecisionAgent {
         dimensionKeys: ['technical'],
       };
     }
-  }
-
-  private generateFastNextQuestion(state: LangGraphInterviewState): Question {
-    const questionNumber = state.questions.length + 1;
-    const lastQuestion = state.questions[state.questions.length - 1];
-    const projects = Array.isArray(state.resumeContent?.projects) ? state.resumeContent.projects : [];
-    const skills = String(state.resumeContent?.skills || '')
-      .split(/[、,，/\n]/)
-      .map((skill) => skill.trim())
-      .filter(Boolean);
-    const nextPlanItem = [...state.interviewPlan]
-      .filter((item) => item.askedCount < item.count)
-      .sort((a, b) => b.priority - a.priority)[0];
-
-    const project = projects[(questionNumber - 2) % Math.max(projects.length, 1)];
-    if (project && (nextPlanItem?.dimensionKey === 'project' || questionNumber % 2 === 0)) {
-      const name = project.name || '这个项目';
-      return {
-        id: `q-${Date.now()}-project`,
-        content: `请选取${name}，说明你承担的职责、最有挑战的一项工作，以及如何验证最终效果。`,
-        section: 'projects', sectionKey: 'projects', type: 'project', topic: name,
-        difficulty: 'medium', projectName: name,
-        dimensionKeys: [nextPlanItem?.dimensionKey || 'project'],
-      };
-    }
-
-    const skill = nextPlanItem?.topic || skills[(questionNumber - 2) % Math.max(skills.length, 1)] || state.targetPosition || '核心技能';
-    return {
-      id: `q-${Date.now()}-technical`,
-      content: `围绕${skill}，请说明你在实际开发中会如何设计、排查问题并作出技术取舍？`,
-      section: 'skills', sectionKey: 'skills', type: 'technical', topic: skill, difficulty: 'medium',
-      dimensionKeys: [nextPlanItem?.dimensionKey || 'technical'],
-    };
   }
 }

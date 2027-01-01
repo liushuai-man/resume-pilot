@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+.pnpm-store/
 .pnp
 .pnp.js
 
@@ -9,10 +10,9 @@ build/
 
 # Environment
 .env
-.env.local
-.env.*.local
-.env.production
-.env.test
+.env.*
+!.env.example
+!.env.*.example
 
 # IDE
 .idea/
@@ -58,4 +58,6 @@ frontend/src/mock/
 frontend/dist/
 
 backend/src/uploads/templates
+
+/.change-handoff/
 

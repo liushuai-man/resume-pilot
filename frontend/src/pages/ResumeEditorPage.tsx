@@ -1,46 +1,46 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import EditorLayout from '@/layouts/EditorLayout';
 import EditorToolbar from '@/components/editor/EditorHeaderToolbar';
 import { SectionList } from '@/components/editor/SectionList';
 import { SectionEditorModal } from '@/components/editor/SectionEditorModal';
 import { DocumentPreview } from '@/components/preview/DocumentPreview';
 import { TemplateSettings } from '@/components/editor/TemplateSettings';
-import AIConversation from '@/components/editor/AIConversation';
 import ResumeOptimizationPanel from '@/components/editor/ResumeOptimizationPanel';
 import JobMatchOptimizationPanel from '@/components/editor/JobMatchOptimizationPanel';
 import AtsOptimizationPanel from '@/components/editor/AtsOptimizationPanel';
-import { downloadPdf } from '@/utils/downloadPdf';
+import { printResume } from '@/components/preview/PrintDocument';
 import { notification } from '@/components/common/Notification';
 import { useResumeStore } from '@/store/useResumeStore';
 import { useDocumentStore } from '@/store/useDocumentStore';
-import { contentToDocument, documentToContent } from '@/utils/resume-migration';
-import { resumeApi } from '@/api/home.api';
+import { contentToDocument } from '@/utils/resume-migration';
+import { guestWorkspace } from '@/services/guest-workspace';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import type { Resume } from '@/types/resume';
 import { useUserStore } from '@/store/useUserStore';
-import { CloudOff, LogIn } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
 
 export default function ResumeEditorPage() {
   const { id: resumeId } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const owner = useUserStore((state) => state.isGuest ? 'guest' : state.user?.id);
+  return <EditorSession key={owner + ':' + resumeId} resumeId={resumeId || ''} />;
+}
+
+function EditorSession({ resumeId }: { resumeId: string }) {
   const isGuest = useUserStore((state) => state.isGuest);
   const [searchParams] = useSearchParams();
-  const { resume, template, loadResume, initStore, loadTemplate } =
+  const { resume, template, loadResume, initStore } =
     useResumeStore();
   const {
     document,
     loadDocument,
     isSaving,
     lastSaved,
-    setSaving,
     setLastSaved,
     setActiveSection,
     updateTitle,
     reset,
   } = useDocumentStore();
-  const [manualSaving, setManualSaving] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [showTemplateSettings, setShowTemplateSettings] = useState(false);
   const [editorModalOpen, setEditorModalOpen] = useState(false);
   const optimizationAnalysisId = searchParams.get('analysisId');
@@ -52,42 +52,45 @@ export default function ResumeEditorPage() {
   const showMatchOptimization = Boolean(matchJobId && matchAnalysisId) && Number.isInteger(matchRequirementIndex) && matchRequirementIndex >= 0;
   const atsIssueId = searchParams.get('atsIssue');
 
-  const { saveNow } = useAutoSave(resumeId || '');
+  const { saveNow, markSaved } = useAutoSave(resumeId);
 
   useEffect(() => {
-    if (isGuest && resumeId?.startsWith('guest-')) {
-      initStore();
-      if (!useDocumentStore.getState().document) {
-        const guestDocument = useDocumentStore.getState().createEmptyDocument('我的简历');
-        guestDocument.id = resumeId;
-        loadDocument(guestDocument);
+    const controller = new AbortController();
+    const { signal } = controller;
+    async function open() {
+      const local = useDocumentStore.getState().document;
+      if (isGuest && !resumeId.startsWith('guest-')) return setStatus('failed');
+      if (isGuest && local?.id === resumeId) {
+        setStatus('ready');
+        return;
       }
-      return;
-    }
-    if (resumeId) {
-      localStorage.removeItem('resume-storage');
-      localStorage.removeItem('document-storage');
       reset();
+      useResumeStore.getState().reset();
+      initStore();
+      if (isGuest) {
+        const draft = (await guestWorkspace.listResumes()).find(item => item.id === resumeId);
+        if (signal.aborted) return;
+        if (draft) useResumeStore.getState().setResume(draft);
+      } else {
+        await loadResume(resumeId, signal);
+      }
+      if (signal.aborted) return;
+      const { resume: current, template: currentTemplate } = useResumeStore.getState();
+      if (!current || current.id !== resumeId) return setStatus('failed');
+      const doc = contentToDocument(current.content, currentTemplate?.style_config || null,
+        currentTemplate?.style_config?.layout || current.template_id || 'classic');
+      doc.id = current.id;
+      doc.title = current.title;
+      markSaved(doc, current.updated_at);
+      loadDocument(doc);
+      setStatus('ready');
     }
-
-    initStore();
-
-    if (resumeId) {
-      loadResume(resumeId)
-        .then(async () => {
-          const currentResume = useResumeStore.getState().resume;
-          if (currentResume?.template_id) {
-            await loadTemplate(currentResume.template_id);
-          }
-        })
-        .catch((error) => {
-          console.error('简历加载失败:', error);
-        });
-    }
-  }, [resumeId, loadResume, initStore, loadTemplate, reset, isGuest, loadDocument]);
+    void open().catch(() => { if (!signal.aborted) setStatus('failed'); });
+    return () => controller.abort();
+  }, [resumeId, loadResume, initStore, reset, isGuest, loadDocument, markSaved]);
 
   useEffect(() => {
-    if (!isGuest || !document) return;
+    if (!isGuest || !document || document.markdown) return;
     const updatedAt = document.updatedAt ? new Date(document.updatedAt).getTime() : Date.now();
     const savedAt = lastSaved ? new Date(lastSaved).getTime() : 0;
     if (!isSaving && savedAt >= updatedAt) return;
@@ -98,19 +101,6 @@ export default function ResumeEditorPage() {
     window.addEventListener('beforeunload', warnAboutLocalDraft);
     return () => window.removeEventListener('beforeunload', warnAboutLocalDraft);
   }, [isGuest, document, isSaving, lastSaved]);
-
-  useEffect(() => {
-    if (resume && !document) {
-      const doc = contentToDocument(
-        resume.content,
-        template?.style_config || null,
-        template?.style_config?.layout || resume.template_id || 'classic'
-      );
-      doc.id = resume.id;
-      doc.title = resume.title;
-      loadDocument(doc);
-    }
-  }, [resume, template, document, loadDocument]);
 
   useEffect(() => {
     const requestedSection = searchParams.get('section');
@@ -133,58 +123,15 @@ export default function ResumeEditorPage() {
   };
 
   const handleSave = async () => {
-    if (!resumeId || !document) return;
-    if (manualSaving || isSaving) return;
-
-    if (isGuest) {
-      setManualSaving(true);
-      try {
-        if (await saveNow()) notification.info('草稿已缓存到当前浏览器，登录后才能云端保存');
-        else notification.error('本机缓存失败，请重试');
-      } finally {
-        setManualSaving(false);
-      }
-      return;
-    }
-
-    setManualSaving(true);
-    setSaving(true);
-    try {
-      const content = documentToContent(document);
-      const response = await resumeApi.updateResume(resumeId, {
-        title: document.title,
-        content: content as any,
-      });
-      if (response.code === 200) {
-        setLastSaved(new Date());
-        notification.success('简历保存成功');
-      } else {
-        notification.error(response.message || '保存失败');
-      }
-    } catch (error) {
-      console.error('保存简历失败:', error);
-      notification.error('保存失败，请稍后重试');
-    } finally {
-      setSaving(false);
-      setManualSaving(false);
+    if (isSaving) return;
+    if (await saveNow()) {
+      if (isGuest) notification.info('草稿已缓存到当前浏览器，登录后才能云端保存');
+      else notification.success('简历保存成功');
     }
   };
 
-  const handleExport = async () => {
-    if (!resumeId) return;
-    if (isGuest) {
-      notification.info('将打开浏览器打印，可选择“另存为 PDF”');
-      window.print();
-      return;
-    }
-    try {
-      notification.info('正在生成 PDF 简历…');
-      const pdf = await resumeApi.exportResumePdf(resumeId);
-      downloadPdf(pdf, document?.title || resume?.title || '简历');
-      notification.success('PDF 简历导出成功');
-    } catch {
-      notification.error('PDF 导出失败');
-    }
+  const handleExport = () => {
+    if (document) void printResume(document);
   };
 
   const handleTitleChange = (title: string) => {
@@ -192,6 +139,7 @@ export default function ResumeEditorPage() {
   };
 
   const handleOptimizedResume = (updatedResume: Resume) => {
+    if (updatedResume.id !== resumeId || useDocumentStore.getState().document?.id !== resumeId) return;
     useResumeStore.getState().setResume(updatedResume);
     const updatedDocument = contentToDocument(
       updatedResume.content,
@@ -200,6 +148,7 @@ export default function ResumeEditorPage() {
     );
     updatedDocument.id = updatedResume.id;
     updatedDocument.title = updatedResume.title;
+    markSaved(updatedDocument, updatedResume.updated_at);
     loadDocument(updatedDocument);
     setLastSaved(new Date());
   };
@@ -217,14 +166,30 @@ export default function ResumeEditorPage() {
     return lastSavedDate.toLocaleDateString();
   };
 
+  if (status === 'failed') return <p>简历加载失败，请返回列表重试。</p>;
+  if (status !== 'ready' || document?.id !== resumeId) return <p>正在加载简历…</p>;
+
+  if (document.markdown) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex items-center gap-4 border-b p-3 print:hidden">
+          <Link to="/resumes">返回我的简历</Link>
+          <span className="min-w-0 truncate">{document.title} · 只读预览</span>
+          <button type="button" onClick={handleExport}>打印 / 另存为 PDF</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto"><DocumentPreview document={document} /></div>
+      </div>
+    );
+  }
+
   const leftPanelContent = (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       {/* 选项卡头部 */}
       <div
         style={{
           display: 'flex',
-          borderBottom: '1px solid #e5e7eb',
-          backgroundColor: '#f9fafb',
+          borderBottom: '1px solid rgb(var(--color-border))',
+          backgroundColor: 'rgb(var(--color-canvas))',
           paddingLeft: '44px',
         }}
       >
@@ -237,10 +202,10 @@ export default function ResumeEditorPage() {
             backgroundColor: 'transparent',
             fontSize: '13px',
             fontWeight: !showTemplateSettings ? 600 : 400,
-            color: !showTemplateSettings ? '#4338ca' : '#6b7280',
+            color: !showTemplateSettings ? 'rgb(var(--color-ink))' : 'rgb(var(--color-muted))',
             cursor: 'pointer',
             borderBottom: !showTemplateSettings
-              ? '2px solid #4f46e5'
+              ? '2px solid rgb(var(--color-ink))'
               : '2px solid transparent',
             marginBottom: '-1px',
             transition: 'all 0.15s',
@@ -257,10 +222,10 @@ export default function ResumeEditorPage() {
             backgroundColor: 'transparent',
             fontSize: '13px',
             fontWeight: showTemplateSettings ? 600 : 400,
-            color: showTemplateSettings ? '#4338ca' : '#6b7280',
+            color: showTemplateSettings ? 'rgb(var(--color-ink))' : 'rgb(var(--color-muted))',
             cursor: 'pointer',
             borderBottom: showTemplateSettings
-              ? '2px solid #4f46e5'
+              ? '2px solid rgb(var(--color-ink))'
               : '2px solid transparent',
             marginBottom: '-1px',
             transition: 'all 0.15s',
@@ -303,9 +268,7 @@ export default function ResumeEditorPage() {
             ? <JobMatchOptimizationPanel jobId={matchJobId} resumeId={resumeId} analysisId={matchAnalysisId} requirementIndex={matchRequirementIndex} onResumeChanged={handleOptimizedResume} />
             : showOptimization && resumeId && optimizationAnalysisId
             ? <ResumeOptimizationPanel resumeId={resumeId} analysisId={optimizationAnalysisId} issueIndex={optimizationIssueIndex} onResumeChanged={handleOptimizedResume} />
-            : isGuest
-            ? <div className="flex h-full flex-col items-center justify-center bg-[#F7F9F8] px-8 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-lg bg-[#FFF1D6] text-[#806138]"><CloudOff size={21} /></span><h3 className="mt-4 text-sm font-semibold text-[#17211D]">AI 优化需要登录</h3><p className="mt-2 max-w-xs text-xs leading-5 text-[#66736D]">登录后可安全保存简历，并使用内容优化、岗位匹配和历史版本。</p><button type="button" onClick={() => navigate('/auth/login', { state: { from: location.pathname } })} className="mt-5 flex items-center gap-2 rounded-lg bg-[#176B52] px-4 py-2 text-xs font-semibold text-white"><LogIn size={15} />登录并保存</button></div>
-            : <AIConversation currentField="" />
+            : undefined
         }
       >
         <DocumentPreview />

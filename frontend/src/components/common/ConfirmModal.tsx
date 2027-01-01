@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { Modal, Button, Group, Text } from '@mantine/core';
 import { AlertCircle, CheckCircle } from 'lucide-react';
 
@@ -46,16 +47,13 @@ export default function ConfirmModal({
           >
             {cancelText}
           </Button>
-          <Button
-            variant="filled"
-            color={type === 'warning' ? 'red' : 'green'}
+          <CrudButton className="flex-1"
             onClick={() => {
               onConfirm();
             }}
-            className="flex-1"
           >
             {confirmText}
-          </Button>
+          </CrudButton>
         </Group>
       </div>
     </Modal>

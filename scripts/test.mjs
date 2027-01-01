@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 
 const integration = process.argv.includes('--integration');
-if (integration && !new URL(process.env.DATABASE_URL || 'postgresql://localhost/missing').pathname.endsWith('_test')) {
+const migrateTest = process.argv.includes('--migrate-test');
+if ((integration || migrateTest) && !new URL(process.env.DATABASE_URL || 'postgresql://localhost/missing').pathname.endsWith('_test')) {
   throw new Error('Integration tests require DATABASE_URL to name a dedicated _test database');
 }
 const suffix = integration ? '.integration.ts' : '.test.ts';
@@ -14,13 +15,13 @@ function discover(directory) {
   }).sort();
 }
 
-const files = discover(integration ? 'tests' : 'src');
-if (!files.length) throw new Error('No tests discovered');
-const flags = process.argv.slice(2).filter((flag) => flag !== '--integration');
+const files = migrateTest ? [] : discover(integration ? 'tests' : 'src');
+if (!migrateTest && !files.length) throw new Error('No tests discovered');
+const flags = process.argv.slice(2).filter((flag) => !['--integration', '--migrate-test'].includes(flag));
 if (flags.some((flag) => !['--watch', '--experimental-test-coverage'].includes(flag))) {
   throw new Error('Unsupported test runner option');
 }
-const child = spawn(process.execPath, [
+const child = spawn(process.execPath, migrateTest ? ['node_modules/prisma/build/index.js', 'migrate', 'deploy'] : [
   '--import', 'tsx', '--test', ...flags,
   ...(flags.includes('--experimental-test-coverage') ? [
     '--test-coverage-include=src/**/*.ts',

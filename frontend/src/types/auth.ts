@@ -1,10 +1,3 @@
-export interface GithubLoginRequest {
-  code: string;
-}
-export interface GithubLoginResponse {
-  code: number;
-  data: GithubUser;
-}
 export interface GithubUser {
   id: string;
   github_login: string;

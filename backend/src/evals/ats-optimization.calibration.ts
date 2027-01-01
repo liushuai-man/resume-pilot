@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../load-root-env';
 import { prisma } from '../database/prisma';
 import { generateResumeOptimization } from '../services/resume-optimization.service';
 

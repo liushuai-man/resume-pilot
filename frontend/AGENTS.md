@@ -7,6 +7,9 @@ Parent instructions apply. This guide contains frontend-specific additions.
 - This is a React 18 SPA built with Vite, not Next.js. Keep routing in `src/router/`,
   API integration in `src/api/`, state in `src/store/`, and guest persistence in
   `src/services/guest-workspace.ts` using the surrounding patterns.
+- Extract repeated UI and behavior into shared components. Use
+  `src/components/common/CrudButton.tsx` for CRUD buttons and configure shared
+  colors in `src/theme/colors.css` instead of hardcoding colors per page.
 - Preserve Mantine 7, Tailwind, and the existing theme provider and CSS conventions.
   Check installed component types and current usage before using version-specific
   APIs. The `@/` alias resolves to `src/` in TypeScript and Vite.

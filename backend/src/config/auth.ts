@@ -1,5 +1,5 @@
 import type { StringValue } from 'ms';
-import 'dotenv/config';
+import '../load-root-env';
 
 export const authConfig = {
   jwt: {

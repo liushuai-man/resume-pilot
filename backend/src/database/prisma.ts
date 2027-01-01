@@ -1,3 +1,5 @@
+import '../load-root-env';
+
 let prismaInstance: any = null;
 
 export async function getPrisma() {

@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../load-root-env';
 import { prisma } from '../database/prisma';
 import { evaluateResumeContent } from '../services/content-quality.service';
 import { contentQualityFixtures } from './content-quality.fixtures';

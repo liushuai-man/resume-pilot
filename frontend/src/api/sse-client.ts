@@ -1,3 +1,5 @@
+import { apiBase } from '@/utils/request';
+
 export interface SseEnvelope<T = unknown> {
   type: string;
   sequence: number;
@@ -27,8 +29,7 @@ const parseFrame = (frame: string): SseEnvelope | null => {
 };
 
 export async function postSse({ path, body, signal, onEvent }: SsePostOptions) {
-  const baseUrl = `${import.meta.env.VITE_API_BASE_URL || ''}/api`;
-  const response = await fetch(`${baseUrl}${path}`, {
+  const response = await fetch(`${apiBase}${path}`, {
     method: 'POST',
     credentials: 'include',
     headers: {

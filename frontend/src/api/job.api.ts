@@ -5,13 +5,19 @@ import type {
   JobMatchAnalysis,
   EditableJobProfile,
   JobDescription,
+  JobTask,
+  TaskInput,
   JobProfile,
   JobMatchOptimizationResult,
 } from '@/types/job';
 import type { AppliedResumeOptimization } from '@/types/content-quality';
 
 export const jobApi = {
-  list: (): Promise<ApiResponse<JobDescription[]>> => request.get('/jobs'),
+  list: (summary = false): Promise<ApiResponse<JobDescription[]>> =>
+    request.get('/jobs', summary ? { params: { summary: 1 } } : undefined),
+  tasks: (): Promise<ApiResponse<JobTask[]>> => request.get('/jobs/tasks'),
+  enqueue: (input: TaskInput | FormData): Promise<ApiResponse<JobTask>> => request.post('/jobs/tasks', input),
+  dismissTask: (id: string): Promise<ApiResponse<null>> => request.delete(`/jobs/tasks/${id}`),
   create: (data: {
     title?: string;
     company?: string;
@@ -24,10 +30,12 @@ export const jobApi = {
     request.post(`/jobs/${id}/analyze`),
   analyzeAts: (id: string, resumeId: string): Promise<ApiResponse<AtsAnalysisResult>> =>
     request.post(`/jobs/${id}/ats`, { resumeId }),
-  analyzeMatch: (id: string, resumeId: string): Promise<ApiResponse<JobMatchAnalysis>> =>
-    request.post(`/jobs/${id}/match`, { resumeId }),
+  analyzeMatch: (id: string, resumeId: string, jobProfileId?: string): Promise<ApiResponse<JobMatchAnalysis>> =>
+    request.post(`/jobs/${id}/match`, { resumeId, ...(jobProfileId ? { jobProfileId } : {}) }),
   getLatestMatch: (id: string, resumeId: string): Promise<ApiResponse<JobMatchAnalysis | null>> =>
     request.get(`/jobs/${id}/match/latest`, { params: { resumeId } }),
+  listMatches: (id: string, resumeId: string): Promise<ApiResponse<JobMatchAnalysis[]>> =>
+    request.get(`/jobs/${id}/match/history`, { params: { resumeId } }),
   optimizeMatchRequirement: (id: string, data: { analysisId: string; requirementIndex: number; userFacts?: string }): Promise<ApiResponse<JobMatchOptimizationResult>> =>
     request.post(`/jobs/${id}/match/optimize`, data),
   applyMatchOptimization: (id: string, data: { analysisId: string; requirementIndex: number; suggestedText: string }): Promise<ApiResponse<AppliedResumeOptimization>> =>

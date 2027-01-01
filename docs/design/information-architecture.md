@@ -1,5 +1,9 @@
 # ResumePilot V2.0 信息架构与界面规范
 
+> 本文保留 V2 信息架构。3.0 导航和模块边界见 [3.0 产品范围](../product/v3-product-spec.md) 与 [ADR-003](../decisions/ADR-003-product-module-boundaries.md)。
+
+> 本文保留 V2 路由和页面行为供兼容追溯。本轮导航与页面职责以 [Agent 工作台基线](../product/agent-workbench.md) 为准：全局侧栏为首页/工作台、个人中心/设置；旧岗位和面试路由不再代表一级导航，仍保留兼容能力。新开发按 [W1–W4 路线](../roadmap/v3-roadmap.md) 执行。
+
 ## 1. 设计目标
 
 ResumePilot 的一级导航围绕用户任务设计，不按照后端表、Agent 或技术模块拆分。用户应能回答四个问题：我有哪些简历、我要投什么岗位、我要开始什么训练、我在哪里看训练结果。
@@ -124,7 +128,7 @@ JD 岗位匹配
 本地前后端开发使用 `docker-compose.local.yml` 仅启动 PostgreSQL（含 pgvector）和 Redis，并将端口映射到宿主机。生产环境继续使用 `docker-compose.yml`，两者不能混用。
 
 ```powershell
-# 密码应与 backend/.env 的 DATABASE_URL 保持一致，不提交到仓库
+# 密码应与 根目录 .env 的 DATABASE_URL 保持一致，不提交到仓库
 $env:LOCAL_POSTGRES_PASSWORD = '<local database password>'
 docker compose -f docker-compose.local.yml up -d
 cd backend

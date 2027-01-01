@@ -40,9 +40,9 @@ Run from `backend/`:
 - `pnpm test` discovers every `src/**/*.test.ts`; `pnpm test:watch` reruns on
   changes (restart after adding new files); `pnpm test:coverage` records raw V8
   coverage. These do not intentionally call real model services.
-- `pnpm test:integration` loads `.env.test` if present and requires a dedicated
+- `pnpm test:integration` loads the repository-root `.env.test` if present and requires a dedicated
   database named with an `_test` suffix. It writes and cleans up its own fixtures.
-  Run `pnpm prisma:deploy` against that test database and build before executing it;
+  Run `pnpm prisma:deploy:test` against that test database and build before executing it;
   see `docs/operations/development.md`. Do not use a production database.
 
 Deployment uses Node 22 Docker images; the build's esbuild output target is Node 20.

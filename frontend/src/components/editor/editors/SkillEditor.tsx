@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { TextArea, TextInput } from './EditorCommon';
 import type { SectionEditorProps } from './EditorCommon';
 
@@ -21,14 +22,6 @@ const CATEGORY_OPTIONS = [
 function generateItemId() {
   return `item-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
-
-const buttonStyle = {
-  border: '1px solid #d1d5db',
-  borderRadius: '6px',
-  backgroundColor: '#ffffff',
-  cursor: 'pointer',
-  fontSize: '13px',
-} as const;
 
 export function SkillEditor({ data, onChange }: SectionEditorProps) {
   const items: SkillDraft[] = Array.isArray(data) ? data : [];
@@ -81,18 +74,12 @@ export function SkillEditor({ data, onChange }: SectionEditorProps) {
               <span style={{ fontSize: '13px', fontWeight: 600, color: '#374151' }}>
                 技能项 {index + 1}
               </span>
-              <button
+              <CrudButton
                 type="button"
                 onClick={() => removeItem(item.id)}
-                style={{
-                  ...buttonStyle,
-                  padding: '4px 10px',
-                  color: '#dc2626',
-                  borderColor: '#fecaca',
-                }}
               >
                 删除
-              </button>
+              </CrudButton>
             </div>
 
             <label
@@ -138,21 +125,12 @@ export function SkillEditor({ data, onChange }: SectionEditorProps) {
         ))}
       </div>
 
-      <button
+      <CrudButton fullWidth mt="sm"
         type="button"
         onClick={addItem}
-        style={{
-          ...buttonStyle,
-          width: '100%',
-          marginTop: items.length > 0 ? '12px' : 0,
-          padding: '9px',
-          color: '#4f46e5',
-          borderColor: '#a5b4fc',
-          borderStyle: 'dashed',
-        }}
       >
         + 添加技能项
-      </button>
+      </CrudButton>
 
       {items.length === 0 && (
         <p

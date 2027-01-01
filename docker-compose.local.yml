@@ -3,7 +3,7 @@ services:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: ${LOCAL_POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:?set LOCAL_POSTGRES_PASSWORD to the password in backend/.env DATABASE_URL}
+      POSTGRES_PASSWORD: ${LOCAL_POSTGRES_PASSWORD:?set LOCAL_POSTGRES_PASSWORD to the password in the root .env DATABASE_URL}
       POSTGRES_DB: ${LOCAL_POSTGRES_DB:-resume_pilot}
     ports:
       - "127.0.0.1:${LOCAL_POSTGRES_PORT:-5432}:5432"

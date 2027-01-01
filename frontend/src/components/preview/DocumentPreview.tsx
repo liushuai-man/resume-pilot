@@ -4,6 +4,7 @@ import { ModernTemplate } from './templates/ModernTemplate';
 import { ClassicTemplate } from './templates/ClassicTemplate';
 import { MinimalTemplate } from './templates/MinimalTemplate';
 import { SidebarTemplate } from './templates/SidebarTemplate';
+import { MarkdownResume } from './MarkdownResume';
 import type {
   ResumeDocument,
   ResumeLayout,
@@ -98,7 +99,7 @@ export function DocumentPreview({
 
   useLayoutEffect(() => {
     const element = measureRef.current;
-    if (!element || !document) return;
+    if (!element || !document || document.markdown) return;
 
     const updatePagination = () => {
       const measures = new Map<string, SectionMeasure>();
@@ -255,6 +256,21 @@ export function DocumentPreview({
   const stageWidth = A4_PAGE_WIDTH * calculatedScale;
   const stageHeight = unscaledHeight * calculatedScale;
 
+  if (document?.markdown) {
+    return (
+      <div ref={viewportRef} className={className} style={{ width: '100%', overflow: printMode ? 'visible' : 'auto' }}>
+        <MarkdownResume
+          value={document.markdown}
+          scale={printMode ? 1 : calculatedScale}
+          thumbnail={maxPages === 1}
+          printMode={printMode}
+          width={A4_PAGE_WIDTH}
+          height={A4_PAGE_HEIGHT}
+        />
+      </div>
+    );
+  }
+
   if (!document) {
     return (
       <div
@@ -316,8 +332,8 @@ export function DocumentPreview({
           }}
         >
           {pages.map((pageDocument, index) => (
-            <div key={`${pageDocument.id || 'resume'}-page-${index}`}>
-              {index > 0 && (
+            <div className={printMode ? 'print-sheet' : undefined} key={`${pageDocument.id || 'resume'}-page-${index}`}>
+              {!printMode && index > 0 && (
                 <div
                   aria-hidden="true"
                   style={{
@@ -347,8 +363,6 @@ export function DocumentPreview({
                     : '0 3px 14px rgba(15, 23, 42, 0.12)',
                   position: 'relative',
                   overflow: 'hidden',
-                  breakAfter:
-                    printMode && index < pages.length - 1 ? 'page' : 'auto',
                 }}
               >
                 <div style={{ width: '100%', height: '100%' }}>

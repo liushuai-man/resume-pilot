@@ -1,5 +1,5 @@
 import { BriefcaseBusiness, FileText, ListChecks, NotebookPen, PanelRightClose } from 'lucide-react';
-import type { InterviewWorkspacePanel } from './InterviewWorkspaceRail';
+import type { InterviewWorkspacePanel } from '@/hooks/useInterviewWorkspace';
 
 const tools = [
   { key: 'resume' as const, label: '简历', icon: FileText },

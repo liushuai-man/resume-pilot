@@ -20,8 +20,8 @@ export const getPresets = async (req: AuthRequest, res: Response) => {
     const presets = getProviderPresets();
     return success(res, presets, '获取预设成功');
   } catch (err: any) {
-    console.error('获取预设失败:', err);
-    return error(res, `获取预设失败: ${err.message}`, 500);
+    console.error('获取预设失败');
+    return error(res, '获取预设失败，请稍后重试', 500);
   }
 };
 export const listConfigs = async (req: AuthRequest, res: Response) => {
@@ -46,8 +46,8 @@ export const listConfigs = async (req: AuthRequest, res: Response) => {
 
     return success(res, sanitizedConfigs, '获取列表成功');
   } catch (err: any) {
-    console.error('获取模型配置列表失败:', err);
-    return error(res, `获取列表失败: ${err.message}`, 500);
+    console.error('获取模型配置列表失败');
+    return error(res, '获取列表失败，请稍后重试', 500);
   }
 };
 
@@ -81,8 +81,8 @@ export const getConfig = async (req: AuthRequest, res: Response) => {
       '获取成功'
     );
   } catch (err: any) {
-    console.error('获取模型配置失败:', err);
-    return error(res, `获取失败: ${err.message}`, 500);
+    console.error('获取模型配置失败');
+    return error(res, '获取失败，请稍后重试', 500);
   }
 };
 
@@ -147,8 +147,8 @@ export const createConfig = async (req: AuthRequest, res: Response) => {
       '创建成功'
     );
   } catch (err: any) {
-    console.error('创建模型配置失败:', err);
-    return error(res, `创建失败: ${err.message}`, 500);
+    console.error('创建模型配置失败');
+    return error(res, '创建失败，请稍后重试', 500);
   }
 };
 
@@ -217,8 +217,8 @@ export const updateConfig = async (req: AuthRequest, res: Response) => {
       '更新成功'
     );
   } catch (err: any) {
-    console.error('更新模型配置失败:', err);
-    return error(res, `更新失败: ${err.message}`, 500);
+    console.error('更新模型配置失败');
+    return error(res, '更新失败，请稍后重试', 500);
   }
 };
 
@@ -249,11 +249,11 @@ export const setDefault = async (req: AuthRequest, res: Response) => {
       '设为默认成功'
     );
   } catch (err: any) {
-    console.error('设为默认失败:', err);
+    console.error('设为默认失败');
     if (err?.message === 'ONLY_CHAT_MODEL_CAN_BE_DEFAULT') {
       return badRequest(res, '只有聊天模型可以设为默认模型');
     }
-    return error(res, `设为默认失败: ${err.message}`, 500);
+    return error(res, '设为默认失败，请稍后重试', 500);
   }
 };
 
@@ -273,7 +273,7 @@ export const deleteConfig = async (req: AuthRequest, res: Response) => {
 
     return success(res, null, '删除成功');
   } catch (err: any) {
-    console.error('删除模型配置失败:', err);
-    return error(res, `删除失败: ${err.message}`, 500);
+    console.error('删除模型配置失败');
+    return error(res, '删除失败，请稍后重试', 500);
   }
 };

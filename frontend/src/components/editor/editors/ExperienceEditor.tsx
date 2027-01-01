@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { FormGroup, TextInput } from './EditorCommon';
 import type { SectionEditorProps } from './EditorCommon';
 import { AIFieldActions } from '../AIFieldActions';
@@ -41,21 +42,11 @@ export function ExperienceEditor({
   return (
     <div>
       <div style={{ marginBottom: '16px' }}>
-        <button
+        <CrudButton fullWidth
           onClick={addItem}
-          style={{
-            width: '100%',
-            padding: '10px',
-            border: '2px dashed #d1d5db',
-            borderRadius: '6px',
-            backgroundColor: 'transparent',
-            color: '#6b7280',
-            fontSize: '13px',
-            cursor: 'pointer',
-          }}
         >
           + 添加工作经历
-        </button>
+        </CrudButton>
       </div>
 
       {items.map((item: any, index: number) => (
@@ -82,18 +73,11 @@ export function ExperienceEditor({
             >
               工作经历 {index + 1}
             </span>
-            <button
+            <CrudButton
               onClick={() => removeItem(index)}
-              style={{
-                color: '#ef4444',
-                fontSize: '12px',
-                backgroundColor: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-              }}
             >
               删除
-            </button>
+            </CrudButton>
           </div>
 
           <div style={{ display: 'flex', gap: '12px' }}>

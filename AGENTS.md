@@ -26,6 +26,13 @@ local guides contain application-specific contracts.
   limitations. Prose-only changes need reference and diff checks, not a full build.
 - Preserve unrelated user changes. Update guidance for durable constraints, not as
   a task log. Do not read or expose credentials or commit local environment files.
+- Local commits are authorized by default in this project. Commit each small,
+  coherent change as soon as its relevant checks pass, before starting the next
+  independent change. Do not wait for a reminder or ask again for each commit.
+  Keep related implementation, tests, and documentation together, and avoid
+  batching unrelated work at the end. Push only when explicitly authorized.
+- Use `type(scope): 中文说明` for Git commit subjects, with an English type
+  and scope and an ASCII colon. Write descriptions and commit bodies in Chinese.
 
 ## Sources of truth
 
@@ -57,7 +64,7 @@ checks have passed in the current checkout. Run them from the stated directory.
 | `frontend/`, `backend/` | Type-check and build | `pnpm build` |
 
 From the root, `pnpm run setup` installs both applications and generates Prisma
-without overwriting an existing backend environment file; `pnpm dev` starts both
+without overwriting the root `.env`; `pnpm dev` starts both
 watchers; `pnpm check` runs lint, type checks, discovered unit tests, and builds.
 `pnpm test:e2e` checks the built guest UI, and `pnpm test:hmr` checks Vite updates.
 See `docs/operations/development.md` for infrastructure and integration commands.
@@ -75,3 +82,14 @@ The repository ships `.codex/skills/frontend-design/SKILL.md` for new UI or
 substantial visual redesign. Read it when applicable. Preserve the established
 product design for routine fixes. Personal skills installed outside this repository
 are not shared project dependencies or automatically enabled workflows.
+
+<!-- change-handoff:start -->
+## Change handoff
+
+For coding tasks in this project, read and follow the change-handoff skill at
+`C:/Users/ls/.codex/skills/change-handoff/SKILL.md`.
+Maintain one lightweight local notes file per task under .change-handoff/tasks/.
+Record material decisions and actual verification; checkpoint successful commits.
+Keep ordinary recording unobtrusive. Push does not generate another document.
+Generate or refresh a review report only when the user requests review or a report.
+<!-- change-handoff:end -->

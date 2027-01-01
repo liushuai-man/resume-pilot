@@ -23,8 +23,15 @@ jobs:
   quality:
     uses: ./.github/workflows/quality.yml
 
+  deployment-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: sh docker/test-deploy.sh
+      - run: docker compose --env-file config/env/.env.production.example -f docker-compose.production.yml config --no-env-resolution -q
+
   build:
-    needs: quality
+    needs: [quality, deployment-check]
     name: Build ${{ matrix.service }} image
     runs-on: ubuntu-latest
     strategy:

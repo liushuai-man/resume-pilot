@@ -1,5 +1,8 @@
 import React from 'react';
 
+const FieldContext = React.createContext<{ label: string; id: string } | null>(null);
+export const useEditorField = () => React.useContext(FieldContext);
+
 export interface SectionEditorProps {
   sectionId: string;
   data: any;
@@ -27,6 +30,7 @@ export function SectionTitleInput({
         模块标题
       </label>
       <input
+        aria-label="模块标题"
         value={title}
         onChange={(e) => onChange(e.target.value)}
         style={{
@@ -51,8 +55,9 @@ export function FormGroup({
   children: React.ReactNode;
   labelExtra?: React.ReactNode;
 }) {
+  const id = React.useId();
   return (
-    <div style={{ marginBottom: '14px' }}>
+    <FieldContext.Provider value={{ label, id }}><div style={{ marginBottom: '14px' }}>
       <div
         style={{
           display: 'flex',
@@ -62,6 +67,7 @@ export function FormGroup({
         }}
       >
         <label
+          htmlFor={id}
           style={{
             fontSize: '12px',
             fontWeight: 500,
@@ -73,7 +79,7 @@ export function FormGroup({
         {labelExtra}
       </div>
       {children}
-    </div>
+    </div></FieldContext.Provider>
   );
 }
 
@@ -92,9 +98,12 @@ export function FormRow({ children }: { children: React.ReactNode }) {
 }
 
 export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const field = useEditorField();
   return (
     <input
       {...props}
+      id={props.id || field?.id}
+      aria-label={props['aria-label'] || field?.label}
       style={{
         width: '100%',
         padding: '8px 12px',

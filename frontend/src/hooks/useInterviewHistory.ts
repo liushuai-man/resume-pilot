@@ -1,19 +1,21 @@
+import { sampleInterview } from '@/utils/guest-samples';
 import { useCallback, useEffect, useState } from 'react';
 import { notifications } from '@mantine/notifications';
 import { interviewApi, type InterviewResult } from '@/api/interview.api';
+import { retryReport } from '@/api/interview-run.api';
 import { useUserStore } from '@/store/useUserStore';
 import { guestWorkspace } from '@/services/guest-workspace';
 
 const POLL_INTERVAL = 4000;
 
 export function useInterviewHistory() {
-  const isGuest = useUserStore((state) => state.isGuest);
+  const isGuest = useUserStore((state) => state.isGuest || !state.user?.id);
   const [results, setResults] = useState<InterviewResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [retryingId, setRetryingId] = useState<string | null>(null);
 
   const refresh = useCallback(async (silent = false) => {
-    try { setResults(isGuest ? await guestWorkspace.listInterviewResults() : await interviewApi.getInterviewResults()); }
+    try { setResults(isGuest ? [sampleInterview, ...await guestWorkspace.listInterviewResults()] : await interviewApi.getInterviewResults()); }
     catch { if (!silent) notifications.show({ title: '加载失败', message: '暂时无法获取面试记录', color: 'red' }); }
     finally { if (!silent) setLoading(false); }
   }, [isGuest]);
@@ -29,9 +31,7 @@ export function useInterviewHistory() {
     if (isGuest) return;
     setRetryingId(result.id);
     try {
-      const updated = result.failed_node && result.evaluation_input_hash
-        ? await interviewApi.retryInterviewNode(result.id, result.failed_node, result.evaluation_input_hash)
-        : await interviewApi.retryInterviewReport(result.id);
+      const updated = await retryReport(result);
       setResults((items) => items.map((item) => item.id === result.id ? updated : item));
       notifications.show(updated.status === 'completed'
         ? { title: '报告已生成', message: '现在可以查看完整评价', color: 'green' }

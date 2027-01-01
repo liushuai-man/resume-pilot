@@ -1,3 +1,4 @@
+import { comparisonKey } from './interview-growth';
 import { prisma } from '../database/prisma';
 
 interface InterviewRow {
@@ -152,15 +153,16 @@ export async function getUserProfileOverview(userId: string) {
   );
   interviews.forEach((interview) => {
     const profile = contextOf(interview.report)?.jobProfile;
-    const key = profile?.id || 'general';
+    const key = comparisonKey(interview.position, interview.report) ?? 'unverified-' + interview.id;
     const group = positionGroups.get(key) || {
-      label: profile?.jobTitle || '通用岗位',
+      label: profile?.jobTitle || interview.position,
       interviews: [],
     };
     group.interviews.push(interview);
     positionGroups.set(key, group);
   });
   const trend = interviews.map((item) => ({
+    comparisonKey: comparisonKey(item.position, item.report),
     id: item.id,
     position: item.position,
     score: item.score,

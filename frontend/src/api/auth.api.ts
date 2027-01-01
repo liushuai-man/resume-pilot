@@ -1,15 +1,5 @@
 import request from '@/utils/request';
-import type {
-  ApiResponse,
-  GithubUser,
-  GithubLoginRequest,
-} from '@/types/index';
-
-export const githubLogin = async (
-  code: GithubLoginRequest
-): Promise<ApiResponse<GithubUser>> => {
-  return request.post('/auth/github', { code });
-};
+import type { ApiResponse, GithubUser } from '@/types';
 
 export const logout = async (): Promise<ApiResponse<null>> => {
   return request.post('/auth/logout');

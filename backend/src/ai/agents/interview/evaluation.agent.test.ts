@@ -34,3 +34,13 @@ test('批量评价拒绝非数组与空缺结构，不生成默认分数', () =>
   assert.throws(() => validateBatchEvaluations({}, ['q1']), /INVALID/);
   assert.throws(() => validateBatchEvaluations([], ['q1']), /INCOMPLETE/);
 });
+
+test('评分不接受类型转换，只有跳过的自我介绍允许零分', () => {
+  for (const score of [null, true, false, '', '7', 0]) {
+    assert.throws(() => validateBatchEvaluations([{ ...evaluation('q'), score }], ['q']), /SCORE_INVALID/);
+  }
+  assert.equal(validateBatchEvaluations([evaluation('q', 0)], ['q'], ['q'])[0].score, 0);
+  assert.throws(() => validateBatchEvaluations([{ ...evaluation('q'), dimensionEvaluations: [
+    { key: 'communication', score: true, rationale: '测试' },
+  ] }], ['q']), /DIMENSION_INVALID/);
+});

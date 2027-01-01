@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button, Loader, Modal, Text } from '@mantine/core';
 import { CheckCircle2, PanelRightOpen } from 'lucide-react';
-import { InterviewChat, InterviewNotesPanel, InterviewReport } from '@/components/interview';
+import InterviewChat from '@/components/interview/InterviewChat';
+import SimulationWorkspace from '@/components/interview/SimulationWorkspace';
+import InterviewNotesPanel from '@/components/interview/InterviewNotesPanel';
+import InterviewReport from '@/components/interview/InterviewReport';
 import InterviewResumePreview from '@/components/interview/InterviewResumePreview';
 import InterviewToolbar from '@/components/interview/InterviewToolbar';
 import InterviewTranscriptPanel from '@/components/interview/InterviewTranscriptPanel';
@@ -21,35 +24,39 @@ const getSectionName = (key: string) => sectionNames[key] || key;
 const INTERVIEW_TOOL_MIN_WIDTH = 340;
 const INTERVIEW_TOOL_MAX_WIDTH = 800;
 
-export default function InterviewPage() {
+interface InterviewPageProps { embedded?: boolean; workspaceResumeId?: string; onExit?: () => void; }
+
+export default function InterviewPage(props: InterviewPageProps = {}) {
+  const { user, isGuest } = useUserStore();
+  return <InterviewWorkspace key={isGuest ? 'guest' : user?.id || 'anonymous'} {...props} />;
+}
+
+function InterviewWorkspace({ embedded = false, workspaceResumeId, onExit }: InterviewPageProps) {
   const navigate = useNavigate();
   const { resumeId } = useParams<{ resumeId?: string }>();
   const [searchParams] = useSearchParams();
   const { user, isGuest } = useUserStore();
-  const resources = useInterviewResources(user?.id, resumeId, isGuest);
-  const interview = useInterviewSession(isGuest);
+  const guest = isGuest || !user?.id;
+  const resources = useInterviewResources(user?.id, workspaceResumeId || resumeId || searchParams.get('resumeId') || undefined, guest, searchParams.get('jobId') || undefined, searchParams.get('jobProfileId') || undefined);
+  const interview = useInterviewSession(guest, user?.id, workspaceResumeId || resumeId || searchParams.get('resumeId') || undefined, searchParams.get('jobProfileId') || undefined);
   const workspace = useInterviewWorkspace(interview.sessionId);
 
-  const [questionCount, setQuestionCount] = useState('5');
+  const [questionCount, setQuestionCount] = useState('');
   const [pdfPage, setPdfPage] = useState(1);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState(false);
   const [toolWidth, setToolWidth] = useState(() => Math.min(INTERVIEW_TOOL_MAX_WIDTH, Math.max(INTERVIEW_TOOL_MIN_WIDTH, Number(localStorage.getItem('resume-pilot:interview-tool-width')) || 520)));
   const [resizing, setResizing] = useState(false);
   const [reportReadyOpen, setReportReadyOpen] = useState(false);
   const announcedReportId = useRef<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const login = () => navigate('/auth/login', { state: { from: '/interviews' } });
 
   useEffect(() => {
-    setPdfPage(1); setPreviewError(false); setPreviewLoading(Boolean(resources.resume?.content?.isUploadedFile));
+    setPdfPage(1);
   }, [resources.resume?.id]);
   useEffect(() => {
-    if (resources.resume?.content?.isUploadedFile) { setPreviewError(false); setPreviewLoading(true); }
-  }, [pdfPage, resources.resume?.content?.isUploadedFile, resources.resume?.id]);
-  useEffect(() => {
     if (interview.sessionResumeId) resources.setSelectedResumeId(interview.sessionResumeId);
-    if (interview.sessionId) setQuestionCount(String(interview.maxQuestions));
-  }, [interview.maxQuestions, interview.sessionId, interview.sessionResumeId, resources.setSelectedResumeId]);
+    if (interview.sessionId) setQuestionCount(interview.questionCountMode === 'adaptive' ? '' : String(interview.maxQuestions));
+  }, [interview.maxQuestions, interview.questionCountMode, interview.sessionId, interview.sessionResumeId, resources.setSelectedResumeId]);
   useEffect(() => {
     if (!resizing) return;
     const resize = (event: MouseEvent) => setToolWidth(Math.min(INTERVIEW_TOOL_MAX_WIDTH, Math.max(INTERVIEW_TOOL_MIN_WIDTH, window.innerWidth - event.clientX)));
@@ -71,18 +78,31 @@ export default function InterviewPage() {
 
   const selectedResume = resources.resumes.find((item) => item.id === resources.selectedResumeId);
   const selectedProfile = resources.jobProfiles.find((item) => item.id === resources.selectedJobProfileId);
-  const startInterview = () => {
-    if (!selectedResume) return;
-    interview.start({ resumeId: selectedResume.id, targetPosition: selectedProfile?.jobTitle,
-      questionCount: Number(questionCount), jobProfileId: selectedProfile?.id, practiceTopic: searchParams.get('practice') || undefined });
-  };
-  return <div className="flex h-[calc(100vh-4rem)] flex-col bg-canvas text-ink">
+  const toolbar = <InterviewToolbar setup={!interview.sessionId && !interview.restoreError} resumes={resources.resumes} selectedResumeId={resources.selectedResumeId}
+    jobProfiles={resources.jobProfiles} selectedJobProfileId={resources.selectedJobProfileId} questionCount={questionCount}
+    questionCountMode={interview.questionCountMode} minQuestions={interview.minQuestions} maxQuestions={interview.maxQuestions}
+    sessionId={interview.sessionId} answerCount={interview.answers.length} finishing={interview.finishing}
+    uploading={resources.uploading} fileInputRef={fileInputRef}
+    onSelectResume={resources.setSelectedResumeId} onSelectJobProfile={resources.selectJobProfile}
+    onQuestionCountChange={setQuestionCount} onImport={guest ? login : undefined} onFileUpload={resources.uploadResume} onFinish={() => interview.finish()} />;
+
+  if (!interview.sessionId && !interview.isFinished) {
+    if (interview.restoreError) return <div className="mx-auto max-w-5xl space-y-4 p-6">
+      <p role="alert" className="text-danger">{interview.restoreError}</p>
+      <button className="tool-button" onClick={interview.retryRestore}>重试恢复面试</button>
+    </div>;
+    return <SimulationWorkspace userId={user?.id} guest={guest} login={login}
+      toolbar={toolbar} resumeId={selectedResume?.id} jobProfileId={selectedProfile?.id}
+      materialError={resources.uploading ? '正在导入简历…' : resources.profilePending ? '正在核对目标岗位…' : resources.materialError}
+      questionCount={questionCount}/>;
+  }
+  return <div className="interview-experience relative flex h-full min-h-0 flex-col bg-surface text-ink">
     <Modal opened={reportReadyOpen} onClose={() => setReportReadyOpen(false)} centered radius="lg" title={<span className="font-semibold text-[#17211D]">面试报告已生成</span>} overlayProps={{ backgroundOpacity: 0.42, blur: 2 }}>
       <div className="pb-1 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#E7F3EE] text-[#176B52]"><CheckCircle2 size={26}/></div>
         <Text mt="md" fw={600}>四维能力评价已完成</Text>
         <Text mt={6} size="sm" c="dimmed">查看技术深度、项目阐述、表达沟通和问题解决的得分与证据。</Text>
-        <div className="mt-6 flex justify-end gap-3"><Button variant="subtle" color="gray" onClick={() => setReportReadyOpen(false)}>稍后查看</Button><Button color="#176B52" onClick={() => { setReportReadyOpen(false); navigate(`/interviews/results/${interview.interviewResult?.id}`); }}>查看报告</Button></div>
+        <div className="mt-6 flex justify-end gap-3"><Button variant="subtle" color="gray" onClick={() => setReportReadyOpen(false)}>稍后查看</Button><Button color="#176B52" onClick={() => { setReportReadyOpen(false); if (!embedded) navigate(`/interviews/results/${interview.interviewResult?.id}`); }}>查看报告</Button></div>
       </div>
     </Modal>
     <div className="flex flex-1 overflow-hidden">
@@ -90,36 +110,28 @@ export default function InterviewPage() {
         {interview.isFinished ? interview.interviewResult?.status === 'failed'
           ? <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center"><Text fw={700} size="lg">报告生成失败</Text><Text size="sm" c="dimmed">完整问题和回答已经保存，不需要重新面试。</Text><Button onClick={interview.retryReport} loading={interview.finishing}>重新生成报告</Button></div>
           : <InterviewReport result={interview.interviewResult} questions={interview.questions} answers={interview.answers}
-              generating={interview.finishing && !interview.interviewResult} onRestart={interview.restart} onBackHome={() => navigate('/resumes')}
+              generating={interview.finishing && !interview.interviewResult} onRestart={interview.restart} onBackHome={() => { if (onExit) onExit(); else { interview.restart(); navigate('/interviews'); } }}
               onImproveResume={(question) => navigate(`/resumes/${interview.sessionResumeId || resources.selectedResumeId}/edit?section=${encodeURIComponent(question.sectionKey)}`)}
-              onPractice={(_question, topic) => { interview.restart(); navigate(`/interviews/resume/${interview.sessionResumeId || resources.selectedResumeId}?practice=${encodeURIComponent(topic)}`); }} />
+              onPractice={(_question, topic) => { interview.restart(); if (embedded) { const next = new URLSearchParams(searchParams); next.set('practice', topic); navigate({ search: next.toString() }, { replace: true }); } else navigate(`/interviews/resume/${interview.sessionResumeId || resources.selectedResumeId}?practice=${encodeURIComponent(topic)}`); }} />
           : <InterviewChat questions={interview.questions} answers={interview.answers} currentQuestion={interview.currentQuestion}
               currentAnswer={interview.currentAnswer} submitting={interview.submitting} isThinking={interview.isThinking}
               streamStage={interview.streamStage}
               onAnswerChange={interview.setCurrentAnswer} onSubmitAnswer={interview.submitAnswer} getSectionName={getSectionName}
-              sessionStarted={Boolean(interview.sessionId)} nextQuestionFailed={interview.nextQuestionFailed}
-              onStart={startInterview} starting={interview.starting} canStart={Boolean(selectedResume)}
-              onRetryNextQuestion={interview.retryNextQuestion} controls={<InterviewToolbar resumes={resources.resumes} selectedResumeId={resources.selectedResumeId}
-                jobProfiles={resources.jobProfiles} selectedJobProfileId={resources.selectedJobProfileId} questionCount={questionCount}
-                sessionId={interview.sessionId} answerCount={interview.answers.length} finishing={interview.finishing}
-                uploading={resources.uploading} fileInputRef={fileInputRef}
-                onSelectResume={(id) => resources.setSelectedResumeId(id)}
-                onSelectJobProfile={resources.setSelectedJobProfileId} onQuestionCountChange={setQuestionCount} onFileUpload={resources.uploadResume}
-                onFinish={() => interview.finish()} />} />}
+              nextQuestionFailed={interview.nextQuestionFailed}
+              onRetryNextQuestion={interview.retryNextQuestion} controls={toolbar} />}
       </div></main>
 
-      {workspace.collapsed && <button type="button" onClick={() => workspace.selectPanel('resume')} aria-label="展开侧边栏" title="展开侧边栏" className="group absolute right-3 top-[calc(4rem+12px)] z-20 flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted shadow-sm transition-all hover:border-border-strong hover:bg-surface-raised focus-visible:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"><PanelRightOpen size={15} className="shrink-0"/><span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-24 group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:max-w-24 group-focus-visible:opacity-100">展开侧边栏</span></button>}
+      {workspace.collapsed && <button type="button" onClick={() => workspace.selectPanel('resume')} aria-label="展开侧边栏" title="展开侧边栏" className="group absolute right-3 top-3 z-20 flex h-9 items-center overflow-hidden rounded-lg border border-border bg-surface px-2.5 text-xs font-medium text-muted shadow-sm transition-all hover:border-border-strong hover:bg-surface-raised focus-visible:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/25"><PanelRightOpen size={15} className="shrink-0"/><span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:ml-1.5 group-hover:max-w-24 group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:max-w-24 group-focus-visible:opacity-100">展开侧边栏</span></button>}
       {!workspace.collapsed && <div role="separator" aria-orientation="vertical" aria-label="调整工具区域宽度" onMouseDown={() => setResizing(true)} className={`group relative z-30 w-1 shrink-0 cursor-col-resize bg-border transition-colors hover:bg-brand ${resizing ? 'bg-brand' : ''}`}><span className="absolute left-1/2 top-1/2 h-12 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-transparent group-hover:bg-brand/15"/></div>}
-      <aside aria-hidden={workspace.collapsed} style={{ width: workspace.collapsed ? 0 : toolWidth }} className={`shrink-0 overflow-hidden bg-surface ${resizing ? '' : 'transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none'} ${workspace.collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
+      <aside aria-hidden={workspace.collapsed} style={{ visibility: workspace.collapsed ? 'hidden' : 'visible', width: workspace.collapsed ? 0 : toolWidth }} className={`shrink-0 overflow-hidden bg-surface ${resizing ? '' : 'transition-[width,opacity] duration-300 ease-out motion-reduce:transition-none'} ${workspace.collapsed ? 'pointer-events-none opacity-0' : 'opacity-100'}`}>
         <div style={{ width: toolWidth }} className="h-full min-w-[340px]">
         <InterviewToolTabs activePanel={workspace.activePanel} onSelect={workspace.selectPanel} onCollapse={workspace.toggleCollapsed}/>
         <div className="h-[calc(100%-3rem)]">
-        {workspace.activePanel === 'job' ? <JobProfilePanel profile={selectedProfile} />
+        {workspace.activePanel === 'job' ? (interview.context ? <div className="p-4 text-sm">{interview.context.jobProfile ? `${interview.context.jobProfile.jobTitle} · 画像 V${interview.context.jobProfile.version}` : '通用岗位'}</div> : <JobProfilePanel profile={selectedProfile} />)
           : workspace.activePanel === 'transcript' ? <InterviewTranscriptPanel questions={interview.questions} answers={interview.answers} getSectionName={getSectionName} />
           : workspace.activePanel === 'notes' ? <InterviewNotesPanel notes={workspace.notes} sessionStarted={Boolean(interview.sessionId)} onChange={workspace.setNotes} />
-          : <InterviewResumePreview resume={resources.resume} highlightSection={interview.currentQuestion?.sectionKey} pdfPage={pdfPage}
-              loading={previewLoading} error={previewError} onPageChange={setPdfPage} onLoad={() => setPreviewLoading(false)}
-              onError={() => { setPreviewLoading(false); setPreviewError(true); }} />}
+          : <InterviewResumePreview resume={interview.context?.resumeContent ? { id: interview.sessionResumeId, title: interview.context.resumeTitle, content: interview.context.resumeContent } : null} highlightSection={interview.currentQuestion?.sectionKey} pdfPage={pdfPage}
+              onPageChange={setPdfPage} />}
         </div>
         </div>
       </aside>

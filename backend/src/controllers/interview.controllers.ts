@@ -21,6 +21,7 @@ export const getActiveInterviewSessionHandler = async (req: Request, res: Respon
     return success(res, result, '面试会话已恢复');
   } catch (err) {
     const message = err instanceof Error ? err.message : '';
+    if (message === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     if (message.includes('not found') || message.includes('forbidden')) return error(res, '面试会话不存在或无权访问', 404);
     if (message.includes('no longer active')) return error(res, '面试会话已经结束', 410);
     return error(res, '恢复面试会话失败');
@@ -37,6 +38,7 @@ export const retryInterviewNodeHandler = async (req: Request, res: Response) => 
     return success(res, result, result.status === 'completed' ? '报告已生成' : '节点执行失败');
   } catch (err) {
     const code = err instanceof Error ? err.message : '';
+    if (code === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     if (code === 'INTERVIEW_RESULT_NOT_FOUND') return error(res, '未找到面试结果', 404);
     if (code === 'INTERVIEW_SESSION_UNAVAILABLE') return error(res, '完整问答记录不可用', 409);
     if (code === 'INTERVIEW_CHECKPOINT_STALE') return error(res, '面试输入已变化，请刷新后重新生成', 409);
@@ -54,6 +56,7 @@ export const retryInterviewReportHandler = async (req: Request, res: Response) =
     const result = await retryInterviewReport(userId, req.params.id);
     return success(res, result, result.status === 'completed' ? '报告已生成' : '报告生成失败');
   } catch (err) {
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
     if (err instanceof Error && err.message === 'INTERVIEW_RESULT_NOT_FOUND') return error(res, '未找到面试结果', 404);
     if (err instanceof Error && err.message === 'INTERVIEW_SESSION_UNAVAILABLE') return error(res, '完整问答记录不可用，无法重试', 409);
     return error(res, '重试报告生成失败');
@@ -68,7 +71,9 @@ export const getNextQuestionHandler = async (req: Request, res: Response) => {
     const question = await generateInterviewNextQuestion(userId, sessionId);
     return success(res, { question });
   } catch (err) {
-    console.error('生成下一题失败:', err);
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') {
+      return error(res.status(409), '面试进度已更新，请刷新后核对', 409);
+    }
     return error(res, '生成下一题失败');
   }
 };
@@ -86,12 +91,13 @@ export const startInterviewHandler = async (req: Request, res: Response) => {
       return error(res, '请提供简历ID', 400);
     }
 
-    const normalizedQuestionCount = Number(questionCount || 5);
-    if (
+    const hasQuestionCount = questionCount !== undefined && questionCount !== null && questionCount !== '';
+    const normalizedQuestionCount = hasQuestionCount ? Number(questionCount) : undefined;
+    if (normalizedQuestionCount !== undefined && (
       !Number.isInteger(normalizedQuestionCount) ||
       normalizedQuestionCount < 3 ||
       normalizedQuestionCount > 10
-    ) {
+    )) {
       return error(res, '面试题数必须是 3 到 10 之间的整数', 400);
     }
 
@@ -105,7 +111,7 @@ export const startInterviewHandler = async (req: Request, res: Response) => {
     );
     return success(res, result, '面试已开始');
   } catch (err) {
-    console.error('开始面试失败:', err);
+    console.error('开始面试失败');
     if (err instanceof Error && err.message === 'RESUME_NOT_FOUND') {
       return error(res, '所选简历不存在或已被删除', 404);
     }
@@ -136,8 +142,10 @@ export const submitAnswerHandler = async (req: Request, res: Response) => {
 
     return success(res, result, '答案已提交');
   } catch (err) {
-    console.error('提交答案失败:', err);
-    if (err instanceof Error && err.message === 'INTERVIEW_QUESTION_UNAVAILABLE') return error(res, '当前问题不可用，请刷新会话', 409);
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') {
+      return error(res.status(409), '面试进度已更新，请刷新后核对', 409);
+    }
+    if (err instanceof Error && err.message === 'INTERVIEW_QUESTION_UNAVAILABLE') return error(res.status(409), '当前问题不可用，请刷新会话', 409);
     return error(res, '提交答案失败');
   }
 };
@@ -157,7 +165,8 @@ export const finishInterviewHandler = async (req: Request, res: Response) => {
 
     return success(res, result, '面试已完成');
   } catch (err) {
-    console.error('完成面试失败:', err);
+    if (err instanceof Error && err.message === 'INTERVIEW_STATE_CONFLICT') return error(res.status(409), '面试版本已变化，请刷新后核对', 409);
+    console.error('完成面试失败');
     return error(res, '完成面试失败');
   }
 };
@@ -176,7 +185,7 @@ export const getInterviewResultsHandler = async (
     const results = await getInterviewResults(userId);
     return success(res, results, '获取成功');
   } catch (err) {
-    console.error('获取面试结果失败:', err);
+    console.error('获取面试结果失败');
     return error(res, '获取面试结果失败');
   }
 };
@@ -201,7 +210,7 @@ export const getInterviewResultHandler = async (
 
     return success(res, result, '获取成功');
   } catch (err) {
-    console.error('获取面试结果失败:', err);
+    console.error('获取面试结果失败');
     return error(res, '获取面试结果失败');
   }
 };
@@ -226,7 +235,10 @@ export const deleteInterviewResultHandler = async (
 
     return success(res, null, '删除成功');
   } catch (err) {
-    console.error('删除面试结果失败:', err);
+    if (err instanceof Error && ['INTERVIEW_NODE_ALREADY_RUNNING', 'INTERVIEW_STATE_CONFLICT'].includes(err.message)) {
+      return error(res.status(409), '报告正在生成或状态已变化，请刷新后重试', 409);
+    }
+    console.error('删除面试结果失败');
     return error(res, '删除面试结果失败');
   }
 };

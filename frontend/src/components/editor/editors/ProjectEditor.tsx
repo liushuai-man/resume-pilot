@@ -1,3 +1,4 @@
+import CrudButton from '@/components/common/CrudButton';
 import { useState } from 'react';
 import { FormGroup, TextInput } from './EditorCommon';
 import type { SectionEditorProps } from './EditorCommon';
@@ -42,21 +43,11 @@ export function ProjectEditor({
   return (
     <div>
       <div style={{ marginBottom: '16px' }}>
-        <button
+        <CrudButton fullWidth
           onClick={addItem}
-          style={{
-            width: '100%',
-            padding: '10px',
-            border: '2px dashed #d1d5db',
-            borderRadius: '6px',
-            backgroundColor: 'transparent',
-            color: '#6b7280',
-            fontSize: '13px',
-            cursor: 'pointer',
-          }}
         >
           + 添加项目经验
-        </button>
+        </CrudButton>
       </div>
 
       {items.map((item: any, index: number) => (
@@ -123,18 +114,11 @@ function ProjectItemEditor({
         <span style={{ fontWeight: 500, fontSize: '14px', color: '#374151' }}>
           项目 {index + 1}
         </span>
-        <button
+        <CrudButton
           onClick={onRemove}
-          style={{
-            color: '#ef4444',
-            fontSize: '12px',
-            backgroundColor: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-          }}
         >
           删除
-        </button>
+        </CrudButton>
       </div>
 
       <div style={{ display: 'flex', gap: '12px' }}>
@@ -195,19 +179,11 @@ function ProjectItemEditor({
               }}
             >
               {tech}
-              <button
+              <CrudButton iconOnly w={22} h={22} aria-label={`移除${tech}`}
                 onClick={() => removeTech(i)}
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  color: '#4f46e5',
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  padding: 0,
-                }}
               >
                 ×
-              </button>
+              </CrudButton>
             </span>
           ))}
         </div>
@@ -224,20 +200,11 @@ function ProjectItemEditor({
             placeholder="输入技术栈，按回车添加"
             style={{ flex: 1 }}
           />
-          <button
+          <CrudButton
             onClick={addTech}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: '#4f46e5',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '13px',
-            }}
           >
             添加
-          </button>
+          </CrudButton>
         </div>
       </FormGroup>
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import type { InterviewWorkspacePanel } from '@/components/interview/InterviewWorkspaceRail';
+
+export type InterviewWorkspacePanel = 'resume' | 'job' | 'transcript' | 'notes';
 
 const PREFERENCES_KEY = 'resume-pilot:interview-workspace-preferences-v2';
 const NOTES_KEY_PREFIX = 'resume-pilot:interview-notes:';

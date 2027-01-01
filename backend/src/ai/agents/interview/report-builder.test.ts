@@ -26,3 +26,17 @@ test('没有覆盖的维度不稀释已评价维度', () => {
   const report = buildInterviewReport(questions, [], evaluations, extended, { skills: {}, overallLevel: 0 });
   assert.equal(report.overallScore, 72);
 });
+
+test('追问只补充主问题证据，旧评分按逐题口径保留', () => {
+  const items = [
+    { ...questions[0], id: 'a' }, { ...questions[0], id: 'b', followUpFrom: 'a' },
+    { ...questions[0], id: 'c' },
+  ];
+  const scores = items.map((q, i) => ({ ...evaluations[0], questionId: q.id, score: [10, 8, 3][i] }));
+  const profile = { skills: {}, overallLevel: 0 };
+  const report = buildInterviewReport(items, [], scores, rubric, profile, 'main-group');
+  assert.equal(report.overallScore, 60);
+  assert.equal(report.dimensionScores[0].questionCount, 2);
+  assert.equal(report.dimensionScores[0].evidence.length, 3);
+  assert.equal(buildInterviewReport(items, [], scores, rubric, profile).overallScore, 70);
+});

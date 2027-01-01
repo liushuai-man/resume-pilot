@@ -1,0 +1,43 @@
+#resume-print {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  pointer-events: none;
+}
+
+.print-document { width: 794px; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+
+  html:has(.print-document), body:has(.print-document), #resume-print {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+  body:has(#resume-print) > :not(#resume-print),
+  .print-document [data-resume-preview-ready] > [aria-hidden] {
+    display: none !important;
+  }
+  .print-document {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+    /* Leave room for fractional A4 pixel rounding. */
+    zoom: 0.998;
+    overflow-wrap: anywhere;
+  }
+  .print-document [data-resume-preview-ready],
+  .print-document [data-resume-preview-ready] > div,
+  .print-document .resume-preview-page,
+  .print-document .resume-preview-page > div {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+  .print-document .resume-template { min-height: 1123px !important; }
+  .print-sheet + .print-sheet { break-before: page; }
+  .print-sheet img { max-width: 100%; max-height: 1000px; }
+}
