@@ -1,10 +1,20 @@
 import { scanResumeComponents } from './resume-components';
 
 const themes = ['classic', 'sidebar', 'modern', 'minimal'] as const;
-type Theme = typeof themes[number];
+export type MarkdownTheme = typeof themes[number];
+export interface MarkdownDraft {
+  version: 1;
+  source: string;
+  theme: MarkdownTheme;
+  page: { fontSize: number; margin: number };
+}
+
+export function blankMarkdown(): MarkdownDraft {
+  return { version: 1, source: '', theme: 'classic', page: { fontSize: 15, margin: 38 } };
+}
 
 export type MarkdownPreview =
-  | { version: 1; source: string; theme: Theme; page: { fontSize: number; margin: number } }
+  | MarkdownDraft
   | { error: string };
 
 function record(value: unknown): value is Record<string, unknown> {

@@ -88,3 +88,28 @@ export function scanResumeComponents(source: string): ScanResult {
   if (unclosed) return { ok: false, line: unclosed.line, message: '组件缺少结束标记' };
   return { ok: true, components: components.sort((a, b) => a.start - b.start) };
 }
+
+// Return one replace operation so a toolbar action is a single undo step.
+export function sidebarEdit(source: string, side: Side | null) {
+  const result = scanResumeComponents(source);
+  if (!result.ok) return result;
+  const sidebar = result.components.find((node) => node.kind === 'sidebar');
+  if (!sidebar) {
+    if (!side) return { ok: true, edit: null } as const;
+    const newline = source.match(/\r\n?|\n/)?.[0] ?? '\n';
+    const prefix = source && !/[\r\n]$/.test(source) ? newline : '';
+    const text = prefix + ['::: sidebar ' + side, '', ':::'].join(newline);
+    return { ok: true, edit: { start: source.length, end: source.length, text } } as const;
+  }
+  if (side === sidebar.side) return { ok: true, edit: null } as const;
+  const { start, end, contentStart, contentEnd, markerEnd } = sidebar;
+  if (!side) {
+    return { ok: true, edit: { start, end, text: source.slice(contentStart, contentEnd) } } as const;
+  }
+  const direction = /left|right/.exec(source.slice(markerEnd, contentStart));
+  const from = markerEnd + (direction?.index ?? 0);
+  return {
+    ok: true,
+    edit: { start: from, end: from + (direction?.[0].length ?? 0), text: direction ? side : ' ' + side },
+  } as const;
+}

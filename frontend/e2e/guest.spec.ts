@@ -29,6 +29,172 @@ async function enterGuest(page: Page) {
   await expect(page).toHaveURL('/resumes');
 }
 
+test('Markdown 只读预览保留布局、隔离外部资源并报告异常源码', async ({ page }) => {
+  await enterGuest(page);
+  const source = [
+    '::: header', '# 林知夏', ':::',
+    '::: sidebar right', '::: tags', 'React | Vue', ':::', ':::',
+    '::: row', '**研发工程师**', '||', '2024', ':::',
+    '![头像](https://example.invalid/photo.png)', '<img src="https://example.invalid/raw.png">',
+  ].join('\n');
+  const remote: string[] = [];
+  await page.route('https://example.invalid/**', route => {
+    remote.push(route.request().url());
+    return route.abort();
+  });
+  let markdown = { version: 1, source, theme: 'classic' };
+  await page.route('**/api/resume/markdown-demo', route => route.fulfill({
+    json: { code: 200, data: { id: 'markdown-demo', template_id: 'sidebar', content: { _markdown: markdown } } },
+  }));
+  await page.goto('/resume/markdown-demo/print');
+  const paper = page.locator('.resume-preview-page');
+  await expect(paper.locator('header h1')).toHaveText('林知夏');
+  await expect(paper.locator('aside span')).toHaveText(['React', 'Vue']);
+  await expect(paper.locator('article strong')).toHaveText('研发工程师');
+  const left = async (selector: string) =>
+    paper.locator(selector).evaluate(node => node.getBoundingClientRect().left);
+  expect(await left('aside')).toBeGreaterThan(await left('article'));
+  const color = await paper.locator('header').evaluate(node => getComputedStyle(node).color);
+  markdown = { ...markdown, theme: 'modern', source: source.replace('sidebar right', 'sidebar left') };
+  await page.reload();
+  await expect(paper.locator('header')).not.toHaveCSS('color', color);
+  expect(await left('aside')).toBeLessThan(await left('article'));
+  await expect(paper.locator('img')).toHaveCount(0);
+  expect(remote).toEqual([]);
+  markdown.source = '正文\n::: sidebar';
+  await page.reload();
+  await expect(page.locator('[data-resume-print-error]')).toContainText('第 2 行');
+  await expect(page.locator('[data-resume-preview-ready=true]')).toHaveCount(0);
+});
+
+test('游客从首页打开未知版本 Markdown 时保持只读', async ({ page }) => {
+  await enterGuest(page);
+  // Let the application create the workspace and its IndexedDB schema first.
+  await expect.poll(() => page.evaluate(async () => {
+    const dbs = await indexedDB.databases();
+    return dbs.some(db => db.name === 'resume-pilot-guest-workspace' && db.version === 1);
+  })).toBe(true);
+  await page.evaluate(async () => {
+    const workspaceId = localStorage.getItem('resume-pilot:guest-workspace-id');
+    const id = 'guest-markdown';
+    const now = new Date().toISOString();
+    const content = { _markdown: { version: 2, source: '# 只读样例' } };
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('resume-pilot-guest-workspace');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('entities', 'readwrite');
+        transaction.objectStore('entities').put({
+          key: `${workspaceId}:resume:${id}`, workspaceId, entityId: id, entityType: 'resume',
+          schemaVersion: 1, updatedAt: now, syncState: 'local',
+          payload: { id, title: '区域文档', content, created_at: now, updated_at: now },
+        });
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onabort = () => reject(transaction.error);
+      };
+    });
+  });
+  await page.reload();
+  const warning = page.getByText('无法识别此简历格式，请使用兼容版本打开。');
+  await expect(warning).toHaveCount(1);
+  await page.getByRole('button', { name: '只读预览', exact: true }).click();
+  await expect(page.getByText('区域文档 · 只读预览')).toBeVisible();
+  await expect(page.getByPlaceholder('简历标题')).toHaveCount(0);
+  await expect(warning).toBeVisible();
+  await expect(page.getByLabel('Markdown 源码')).toHaveCount(0);
+  await page.getByRole('link', { name: '返回我的简历' }).click();
+  await expect(page).toHaveURL('/resumes');
+});
+
+test('游客 Markdown 组件、撤销、切换主题与本机保存', async ({ page }) => {
+  await enterGuest(page);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const mobile = page.viewportSize()!.width < 768;
+  await button('Markdown 简历').click();
+  const field = page.getByLabel('Markdown 源码');
+  await field.fill('# 林知夏\n\nReact | Vue');
+  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(7, el.value.length));
+  await button('组件').click();
+  await button('插入技能标签').click();
+  await expect(field).toHaveValue(/::: tags\nReact \| Vue\n:::/);
+  await button('撤销').click();
+  await expect(field).toHaveValue('# 林知夏\n\nReact | Vue');
+  await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(7, el.value.length));
+  await button('标签').click();
+  const original = await field.inputValue();
+  if (mobile) await button('预览').click();
+  const paper = page.locator('.resume-preview-page');
+  await expect(paper.locator('article span')).toHaveText(['React', 'Vue']);
+  await page.getByLabel('视觉主题').selectOption('modern');
+  await expect(field).toHaveValue(original);
+  await page.getByLabel('页面布局').selectOption('right');
+  await expect(paper.locator('aside')).toBeVisible();
+  await page.getByLabel('页面布局').selectOption('');
+  await expect(field).toHaveValue(original);
+  if (mobile) await button('写作').click();
+  await page.getByLabel('简历标题').fill('设计师方向');
+  await button('返回我的简历').click();
+  await expect(page.getByText('设计师方向', { exact: true })).toBeVisible();
+  await page.reload();
+  await button('编辑 Markdown').click();
+  await expect(field).toHaveValue(original);
+  if (mobile) await button('预览').click();
+  await expect(page.getByLabel('视觉主题')).toHaveValue('modern');
+  expect(await paper.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(page.viewportSize()!.width);
+});
+
+test('Markdown 连续输入按服务端版本依次保存', async ({ page }) => {
+  const user = { id: 'ui-test-user', github_login: 'ui-test' };
+  const versions = [0, 1, 2].map(n => new Date(1700000000000 + n).toISOString());
+  const doc = { user_id: user.id, id: 'md-queue', title: '草稿', updated_at: versions[0],
+    content: { _markdown: { version: 1, source: '' } } };
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { code: 200, data: user } }));
+  const writes: string[][] = [];
+  let finishFirst!: () => void;
+  const waitForTyping = new Promise<void>(resolve => { finishFirst = resolve; });
+  await page.route('**/api/resume/md-queue', async route => {
+    if (route.request().method() === 'PUT') {
+      const payload = route.request().postDataJSON();
+      writes.push([payload.expectedUpdatedAt, payload.content._markdown.source]);
+      if (writes.length === 1) await waitForTyping;
+      doc.content = payload.content;
+      doc.updated_at = versions[writes.length];
+    }
+    await route.fulfill({ json: { code: 200, data: doc } });
+  });
+  await page.goto('/resumes/md-queue/edit');
+  const field = page.getByLabel('Markdown 源码');
+  await field.fill('# 初稿');
+  await expect.poll(() => writes.length).toBe(1);
+  await field.fill('# 新稿');
+  finishFirst();
+  await expect.poll(() => writes).toEqual([[versions[0], '# 初稿'], [versions[1], '# 新稿']]);
+  await expect(page.getByText(/已保存/).filter({ visible: true }).first()).toBeVisible();
+  await page.reload();
+  await expect(field).toHaveValue('# 新稿');
+});
+
+test('登录用户 Markdown 保存带版本，冲突时保留当前输入', async ({ page }) => {
+  const user = { id: 'ui-test-user', github_login: 'ui-test' };
+  const version = '2026-01-01T12:00:00.000Z';
+  const doc = { user_id: user.id, id: 'md-test', title: '云端', updated_at: version,
+    content: { _markdown: { version: 1, source: '# 原稿' }, extra: '保留' } };
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { code: 200, data: user } }));
+  const writes: unknown[] = [];
+  await page.route('**/api/resume/md-test', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: { code: 200, data: doc } });
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ status: 409, json: { code: 409, message: '版本冲突' } });
+  });
+  await page.goto('/resumes/md-test/edit');
+  const field = page.getByLabel('Markdown 源码');
+  await field.fill('# 修改稿');
+  await expect(page.getByText(/简历已在别处更新/).filter({ visible: true }).first()).toBeVisible();
+  expect(writes).toMatchObject([{ expectedUpdatedAt: version, content: { _markdown: { source: '# 修改稿' }, extra: '保留' } }]);
+  await expect(field).toHaveValue('# 修改稿');
+});
+
 async function navigateFromSidebar(page: Page, name: string) {
   const opener = page.getByRole('button', { name: '打开导航', exact: true });
   if (page.viewportSize()!.width < 768) await opener.click();

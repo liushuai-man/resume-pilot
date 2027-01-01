@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import EditorLayout from '@/layouts/EditorLayout';
+import { MarkdownEditor } from '@/components/editor/MarkdownEditor';
 import EditorToolbar from '@/components/editor/EditorHeaderToolbar';
 import { SectionList } from '@/components/editor/SectionList';
 import { SectionEditorModal } from '@/components/editor/SectionEditorModal';
@@ -60,7 +61,7 @@ function EditorSession({ resumeId }: { resumeId: string }) {
     async function open() {
       const local = useDocumentStore.getState().document;
       if (isGuest && !resumeId.startsWith('guest-')) return setStatus('failed');
-      if (isGuest && local?.id === resumeId) {
+      if (isGuest && local?.id === resumeId && !local.markdown) {
         setStatus('ready');
         return;
       }
@@ -168,7 +169,9 @@ function EditorSession({ resumeId }: { resumeId: string }) {
 
   if (status === 'failed') return <p>简历加载失败，请返回列表重试。</p>;
   if (status !== 'ready' || document?.id !== resumeId) return <p>正在加载简历…</p>;
-
+  if (document.markdown && 'source' in document.markdown && resume?.id === resumeId) {
+    return <MarkdownEditor resume={resume} initial={document.markdown} base={document} />;
+  }
   if (document.markdown) {
     return (
       <div className="flex h-full min-h-0 flex-col">

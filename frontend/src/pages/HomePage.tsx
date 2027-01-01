@@ -8,6 +8,7 @@ import ImportedResume from '@/components/home/ImportedResume';
 import ResumeTemplate from '@/components/home/ResumeTemplate';
 import { resumeApi } from '@/api/home.api';
 import { emptyResumeContent } from '@/utils/emptyResumeContent';
+import { blankMarkdown } from '@/utils/resume-markdown';
 import { useUserStore } from '@/store/useUserStore';
 import { useNavigate } from 'react-router-dom';
 import { notification } from '@/components/common/Notification';
@@ -62,23 +63,29 @@ export default function HomePage() {
     return result;
   }, [resumes, searchKeyword, sortBy, sortOrder]);
 
-  const createResume = async (templateId: string, title = '我的简历') => {
+  const createResume = async (templateId: string, title = '我的简历', markdown = false) => {
+    const content = markdown
+      ? { ...emptyResumeContent, _documentSections: [], _markdown: blankMarkdown() }
+      : emptyResumeContent;
     if (isGuest) {
-      const id = `guest-${Date.now()}`;
-      const guestResume: Resume = { id, user_id: 'guest', template_id: templateId, title, content: emptyResumeContent, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_deleted: false };
-      const doc = contentToDocument(emptyResumeContent, null, templateId);
-      doc.id = id;
-      doc.title = title;
-      useDocumentStore.getState().loadDocument(doc);
-      useResumeStore.getState().setResume(guestResume);
-      await guestWorkspace.saveResume(guestResume);
-      notification.info('已创建游客草稿，仅保存在当前浏览器');
-      return navigate(`/resumes/${id}/edit`);
+      const id = `guest-${crypto.randomUUID()}`;
+      const guestResume: Resume = { id, user_id: 'guest', template_id: templateId, title, content, created_at: new Date().toISOString(), updated_at: new Date().toISOString(), is_deleted: false };
+      setIsCreating(true);
+      try {
+        await guestWorkspace.saveResume(guestResume);
+        const doc = contentToDocument(content, null, templateId);
+        useDocumentStore.getState().loadDocument({ ...doc, id, title });
+        useResumeStore.getState().setResume(guestResume);
+        notification.info('已创建游客草稿，仅保存在当前浏览器');
+        return navigate(`/resumes/${id}/edit`);
+      } catch { notification.error('创建失败，请检查浏览器存储空间'); }
+      finally { setIsCreating(false); }
+      return;
     }
     if (!isLoggedIn) return navigate('/auth/login');
     setIsCreating(true);
     try {
-      const response = await resumeApi.createResume({ template_id: templateId, title, content: emptyResumeContent });
+      const response = await resumeApi.createResume({ template_id: templateId, title, content });
       if (response.data) { notification.success('简历创建成功'); navigate(`/resumes/${response.data.id}/edit`); }
     } catch { notification.error('创建简历失败，请稍后重试'); }
     finally { setIsCreating(false); }
@@ -122,6 +129,7 @@ export default function HomePage() {
             <input ref={fileInputRef} type="file" accept=".pdf,image/jpeg,image/png,image/gif,image/webp" className="hidden" onChange={(event) => void importResume(event)} />
             <CrudButton h={40} type="button" onClick={() => fileInputRef.current?.click()} disabled={isUploading}><Upload size={16} />{isUploading ? '导入中…' : '导入简历'}</CrudButton>
             <CrudButton h={40} type="button" onClick={() => void createResume('classic-blue')} disabled={isCreating}><Plus size={16} />{isCreating ? '创建中…' : '创建简历'}</CrudButton>
+            <CrudButton h={40} onClick={() => void createResume('classic', 'Markdown 简历', true)} disabled={isCreating}><Plus size={16} />Markdown 简历</CrudButton>
           </div>
         </div>
 
