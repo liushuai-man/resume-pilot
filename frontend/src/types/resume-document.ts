@@ -1,3 +1,5 @@
+import type { MarkdownPreview } from '@/utils/resume-markdown';
+
 export interface ResumeDocument {
   id: string;
   title: string;
@@ -7,6 +9,7 @@ export interface ResumeDocument {
   style: ResumeStyle;
 
   layout: ResumeLayout;
+  markdown?: MarkdownPreview;
 
   createdAt?: string;
   updatedAt?: string;

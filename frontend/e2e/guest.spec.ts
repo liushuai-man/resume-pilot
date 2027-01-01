@@ -397,3 +397,24 @@ for (const template of ['classic', 'modern', 'minimal', 'sidebar']) {
     expect(requests).toEqual([]);
   });
 }
+
+test('Markdown resume prints across pages without writes or editor controls', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop Chromium PDF inspection');
+  const source = ['::: header', '# 简历样例', ':::', '## 工作经历',
+    ...Array.from({ length: 90 }, (_, i) => '- **项目** ' + i), '## 结束标记'].join('\n');
+  const resume = { id: 'md', title: '只读文档', content: { _markdown: { version: 1, source, theme: 'modern' } } };
+  const writes: string[] = [];
+  page.on('request', req => { if (req.method() !== 'GET') writes.push(req.url()); });
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { code: 200, data: { id: 'tester', github_login: 'tester' } } }));
+  await page.route('**/api/resume/md', route => route.fulfill({ json: { code: 200, data: resume } }));
+  await page.addInitScript(() => {
+    window.print = () => document.body.append(document.getElementById('resume-print')!.cloneNode(true));
+  });
+  await page.goto('/resumes/md/edit');
+  await page.getByRole('button', { name: '打印 / 另存为 PDF' }).click();
+  await expect(page.locator('#resume-print li')).toHaveCount(90);
+  await expect(page.locator('#resume-print')).toContainText('结束标记');
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page\b/g)?.length).toBe(3);
+  expect(writes).toEqual([]);
+});

@@ -22,7 +22,7 @@ export default function ResumePrintPage() {
         const loadedResume = response.data;
         setResume(loadedResume);
 
-        if (loadedResume.template_id) {
+        if (loadedResume.template_id && loadedResume.content._markdown === undefined) {
           const templateResponse = await resumeApi.getTemplateById(
             loadedResume.template_id
           );

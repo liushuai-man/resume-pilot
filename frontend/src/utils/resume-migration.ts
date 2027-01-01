@@ -13,6 +13,7 @@ import type {
   ResumeLayout,
 } from '@/types/resume-document';
 import { createEmptyResumeSections } from '@/utils/emptyResumeContent';
+import { readMarkdown } from './resume-markdown';
 
 let sectionIdCounter = 0;
 let itemIdCounter = 0;
@@ -242,7 +243,8 @@ export function contentToDocument(
   sectionIdCounter = 0;
   itemIdCounter = 0;
 
-  const savedSections = getSavedSections(content);
+  const markdown = readMarkdown(content._markdown);
+  const savedSections = markdown ? [] : getSavedSections(content);
   const sections: ResumeSection[] = savedSections || [];
 
   if (!savedSections) {
@@ -314,12 +316,14 @@ export function contentToDocument(
     id: '',
     title: '',
     sections: reordered,
+    ...(markdown && { markdown }),
     style,
     layout: resumeLayout,
   };
 }
 
 export function documentToContent(document: ResumeDocument): ResumeContent {
+  if (document.markdown) throw new Error('不能用旧版编辑器覆盖 Markdown 简历');
   const content = {
     blocks: [],
     basicInfo: {

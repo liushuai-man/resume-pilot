@@ -27,7 +27,7 @@ async function ready(host: HTMLElement) {
   // ResizeObserver repaginates after fonts and images settle.
   await frame();
   await frame();
-  if (!host.querySelector('[data-resume-preview-ready="true"] .print-sheet')) {
+  if (!host.querySelector('[data-resume-preview-ready="true"]')) {
     throw new Error('Preview unavailable');
   }
 }
