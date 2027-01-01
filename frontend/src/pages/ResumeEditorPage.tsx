@@ -9,12 +9,11 @@ import { TemplateSettings } from '@/components/editor/TemplateSettings';
 import ResumeOptimizationPanel from '@/components/editor/ResumeOptimizationPanel';
 import JobMatchOptimizationPanel from '@/components/editor/JobMatchOptimizationPanel';
 import AtsOptimizationPanel from '@/components/editor/AtsOptimizationPanel';
-import { downloadPdf } from '@/utils/downloadPdf';
+import { printResume } from '@/components/preview/PrintDocument';
 import { notification } from '@/components/common/Notification';
 import { useResumeStore } from '@/store/useResumeStore';
 import { useDocumentStore } from '@/store/useDocumentStore';
 import { contentToDocument } from '@/utils/resume-migration';
-import { resumeApi } from '@/api/home.api';
 import { guestWorkspace } from '@/services/guest-workspace';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import type { Resume } from '@/types/resume';
@@ -131,21 +130,8 @@ function EditorSession({ resumeId }: { resumeId: string }) {
     }
   };
 
-  const handleExport = async () => {
-    if (!resumeId) return;
-    if (isGuest) {
-      notification.info('将打开浏览器打印，可选择“另存为 PDF”');
-      window.print();
-      return;
-    }
-    try {
-      notification.info('正在生成 PDF 简历…');
-      const pdf = await resumeApi.exportResumePdf(resumeId);
-      downloadPdf(pdf, document?.title || resume?.title || '简历');
-      notification.success('PDF 简历导出成功');
-    } catch {
-      notification.error('PDF 导出失败');
-    }
+  const handleExport = () => {
+    if (document) void printResume(document);
   };
 
   const handleTitleChange = (title: string) => {

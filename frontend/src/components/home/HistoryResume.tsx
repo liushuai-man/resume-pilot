@@ -11,7 +11,7 @@ import ThumbnailPreview from '@/components/home/ThumbnailPreview';
 import { DocumentPreview } from '@/components/preview/DocumentPreview';
 import { contentToDocument } from '@/utils/resume-migration';
 import { resumeApi } from '@/api/home.api';
-import { downloadPdf } from '@/utils/downloadPdf';
+import { printResume } from '@/components/preview/PrintDocument';
 import { formatDateTime } from '@/utils/format';
 import ConfirmModal from '@/components/common/ConfirmModal';
 import { useUserStore } from '@/store/useUserStore';
@@ -37,18 +37,12 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
   const document = useMemo(() => contentToDocument(content, templateStyle || null, layout), [content, templateStyle, layout]);
 
   const handleExport = async () => {
-    if (isGuest) {
-      setPreviewOpen(true);
-      notification.info('打开预览后，可使用浏览器打印并另存为 PDF');
-      return;
-    }
     setIsExporting(true);
     try {
-      notification.info('正在生成 PDF 简历…');
-      downloadPdf(await resumeApi.exportResumePdf(id), title);
-      notification.success('PDF 简历导出成功');
-    } catch { notification.error('PDF 导出失败，请稍后重试'); }
-    finally { setIsExporting(false); }
+      await printResume({ ...document, title });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   const confirmDelete = async () => {
@@ -86,7 +80,7 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
           </div>
           <ResumeActionsMenu title={title} onPreview={() => setPreviewOpen(true)} onDelete={() => setDeleteOpen(true)}>
             {!isGuest && <Menu.Item leftSection={<History size={15} />} onClick={() => navigate(`/resumes/${id}/optimizations`)}>优化历史</Menu.Item>}
-            <Menu.Item leftSection={<Download size={15} />} onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? '导出中…' : '导出 PDF'}</Menu.Item>
+            <Menu.Item leftSection={<Download size={15} />} onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? '导出中…' : '打印 / 另存为 PDF'}</Menu.Item>
           </ResumeActionsMenu>
         </div>
         <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
@@ -109,7 +103,7 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
         <div className="max-h-[70vh] overflow-auto bg-[#EDF2F0]"><DocumentPreview document={document} className="min-h-full" /></div>
         <div className="flex justify-end gap-3 border-t border-[#D8E1DD] bg-white p-4">
           <CrudButton onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</CrudButton>
-          <Button color="teal" loading={isExporting} onClick={() => void handleExport()}>导出 PDF</Button>
+          <Button color="teal" loading={isExporting} onClick={() => void handleExport()}>打印 / 另存为 PDF</Button>
         </div>
       </div>
     </Modal>

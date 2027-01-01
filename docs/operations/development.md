@@ -34,7 +34,7 @@ pnpm --dir backend exec node --env-file-if-exists=../.env node_modules/prisma/bu
 
 确认目标为预期开发库、已备份重要数据并审阅全部待执行迁移后，停止开发进程，依次运行 `pnpm --dir backend prisma:deploy`、`pnpm --dir backend prisma:generate` 和 `pnpm dev`。部署命令会应用所有待执行迁移。若只补齐了数据库且 API 仍在运行，队列会在 30 秒后重试，连续故障期间每个错误码只记录一次，包含首次失败的阶段，成功后会输出“岗位任务队列已恢复”。
 
-模板初始化是可选的 `pnpm --dir backend init:templates`，缩略图生成另需 Puppeteer 浏览器环境。
+模板初始化是可选的 `pnpm --dir backend init:templates`，模板图片仅在离线开发环境生成。确认目标库后，在 backend 下运行 `pnpm exec playwright-core install chromium`（或设置 CHROMIUM_PATH）和 `pnpm generate:thumbnails`。脚本更新模板记录，输出到 `backend/src/uploads/templates`。首页直接渲染 React 预览，服务器不补图。
 `pnpm infra:down` 停止本地基础服务但不删除数据卷。
 
 已有部署可继续使用根目录 `.env.production`，由 Docker Compose 注入。旧版分目录配置需手动将所需项合并到根目录。合并前保留本机备份，合并后移走旧包目录中的 `.env`，避免 Prisma CLI 自动拾取它。测试配置统一使用根目录 `.env.test`，避免与开发数据库混用。

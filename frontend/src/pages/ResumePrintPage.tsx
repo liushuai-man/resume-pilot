@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { resumeApi } from '@/api/home.api';
-import { DocumentPreview } from '@/components/preview/DocumentPreview';
+import { PrintDocument } from '@/components/preview/PrintDocument';
 import type { Resume, StyleConfig } from '@/types/resume';
 import { contentToDocument } from '@/utils/resume-migration';
 
@@ -63,22 +63,5 @@ export default function ResumePrintPage() {
     return <main>正在准备简历...</main>;
   }
 
-  return (
-    <main
-      style={{
-        width: '794px',
-        margin: 0,
-        padding: 0,
-        background: '#ffffff',
-      }}
-    >
-      <DocumentPreview
-        document={document}
-        scale={1}
-        pageGap={0}
-        showPageNumbers={false}
-        printMode
-      />
-    </main>
-  );
+  return <PrintDocument resume={document} />;
 }

@@ -316,8 +316,8 @@ export function DocumentPreview({
           }}
         >
           {pages.map((pageDocument, index) => (
-            <div key={`${pageDocument.id || 'resume'}-page-${index}`}>
-              {index > 0 && (
+            <div className={printMode ? 'print-sheet' : undefined} key={`${pageDocument.id || 'resume'}-page-${index}`}>
+              {!printMode && index > 0 && (
                 <div
                   aria-hidden="true"
                   style={{
@@ -347,8 +347,6 @@ export function DocumentPreview({
                     : '0 3px 14px rgba(15, 23, 42, 0.12)',
                   position: 'relative',
                   overflow: 'hidden',
-                  breakAfter:
-                    printMode && index < pages.length - 1 ? 'page' : 'auto',
                 }}
               >
                 <div style={{ width: '100%', height: '100%' }}>
