@@ -42,20 +42,16 @@ CI/CD 使用独立生产 Compose 文件。需要手动查看时执行：
 ```bash
 cd /root/resume-pilot
 docker compose --env-file .env.production -f docker-compose.production.yml ps
-docker compose --env-file .env.production -f docker-compose.production.yml logs --since=10m backend frontend
+docker compose --env-file .env.production -f docker-compose.production.yml logs --since=10m gateway "backend-$(awk 'NR==1 {print $2}' routes/active.conf)"
 ```
 
 需要手动重新部署当前 GHCR 镜像时执行：
 
 ```bash
 cd /root/resume-pilot
-sh docker/deploy.sh
+IMAGE_TAG="$RELEASE_SHA" FORCE_RELEASE=true sh docker/deploy.sh
 ```
 
 ## 资源说明
 
-镜像编译发生在 GitHub Actions，2 核 2G ECS 只执行镜像拉取、迁移和容器重建。建议继续保留已经创建的 2 GB Swap，并定期清理无用的旧镜像：
-
-```bash
-docker image prune -f
-```
+镜像编译发生在 GitHub Actions。RELEASE_SHA 使用已发布镜像的完整提交 SHA。2 核 2 GB 推荐 low-memory，配置、旧单组迁移、回滚和资源验证见[生产部署](./deployment.md)。

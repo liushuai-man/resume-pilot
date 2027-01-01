@@ -53,25 +53,35 @@ async function processNext() {
   return true;
 }
 
-export function startJobWorker() {
+export function startJobWorker(enabled = () => true) {
+  let stopping = false;
+  let current: Promise<void>;
+  function schedule() {
+    if (!stopping) current = poll();
+  }
+
   const health = queueHealth();
   let nextCleanup = 0;
   async function poll() {
     let delay = 2000;
     let stage: '清理' | '领取' = '清理';
     try {
+      if (!enabled()) {
+        setTimeout(schedule, delay).unref();
+        return;
+      }
       if (Date.now() >= nextCleanup) {
         await expire();
         nextCleanup = Date.now() + 60_000;
       }
       stage = '领取';
-      if (await processNext()) delay = 20;
+      if (!stopping && enabled() && await processNext()) delay = 20;
       health.recovered();
     } catch (cause) {
       health.failure(cause, stage);
       delay = 30_000;
     }
-    setTimeout(poll, delay).unref();
+    if (!stopping) setTimeout(schedule, delay).unref();
   }
 
   // A crashed worker cannot silently repeat a paid model call. Let the user retry.
@@ -84,5 +94,9 @@ export function startJobWorker() {
     });
   }
 
-  void poll();
+  schedule();
+  return async () => {
+    stopping = true;
+    await current;
+  };
 }
