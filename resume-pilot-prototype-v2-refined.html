@@ -18,15 +18,21 @@
   --ok:21 122 79; --info:37 99 235;
   --shadow:24 24 24; --font:'Noto Sans SC','Microsoft YaHei UI','Segoe UI',sans-serif;
 }
+</style>
+<style id="dark-palette" media="screen">
 html[data-theme='dark']{
-  --canvas:42 44 45; --surface:49 51 52; --surface-muted:61 64 65;
-  --surface-raised:68 71 72; --border:79 82 83; --border-strong:105 109 110;
-  --ink:239 239 236; --muted:183 183 179; --subtle:177 181 180;
-  --brand:90 190 151; --brand-hover:116 209 172; --brand-soft:27 63 49;
+  color-scheme:dark;
+  --canvas:23 36 32; --surface:33 51 45; --surface-muted:43 67 59;
+  --surface-raised:39 61 54; --border:65 85 77; --border-strong:100 135 121;
+  --ink:224 234 230; --muted:177 206 193; --subtle:159 189 176;
+  --brand:108 210 169; --brand-hover:141 225 192; --brand-soft:49 84 71;
+  --recessed:18 32 28;
   --brand-contrast:8 31 23; --danger:235 139 139; --warning:221 173 105;
   --ok:104 199 158; --info:147 180 250;
   --shadow:0 0 0;
 }
+</style>
+<style>
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{font-family:var(--font);font-size:14px;line-height:1.55;color:rgb(var(--ink));background:rgb(var(--canvas));-webkit-font-smoothing:antialiased;transition:background-color .18s ease,color .18s ease}
@@ -436,7 +442,12 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
   :root{--crud:#176b52}
   .btn-brand,#chat-new,.wb-sessionbar button:last-child{background:var(--crud);color:white;border-color:var(--crud)}
   .sidebar{overflow-y:auto}
-  [data-theme=dark] .sidebar{background:#171818}
+  [data-theme=dark] .sidebar{background:rgb(var(--recessed))}
+  [data-theme=dark] .wb{background:rgb(var(--canvas))}
+  [data-theme=dark] :is(.btn-brand,#chat-new){background:rgb(var(--brand));color:rgb(var(--brand-contrast));border-color:transparent}
+  [data-theme=dark] :is(.btn-brand,#chat-new):hover{background:rgb(var(--brand-hover))}
+  [data-theme=dark] .wb-sessionbar button:last-child{background:transparent;color:rgb(var(--danger));border-color:transparent}
+  [data-theme=dark] .composer textarea{background:transparent}
   [data-theme=dark] :is(input,textarea,select){background:rgb(var(--surface-raised));color:rgb(var(--ink))}
   .sidebar-secondary,.account-row{display:flex;gap:5px;align-items:center}
   .sidebar-secondary{flex-direction:column;align-items:flex-start}
@@ -860,13 +871,42 @@ html[data-theme='dark'] .login-note{color:rgb(var(--warning))}
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <!-- 两个模块使用独立的样式作用域，路由与材料由外层统一管理。 -->
+<!-- 模块与外层工作台共用深色调色板。仅作用于屏幕，保留纸张和打印颜色。 -->
+<template id="module-theme">
+<style media="screen">
+html[data-theme=dark] body{
+ --g:rgb(var(--brand));--soft:rgb(var(--brand-soft));--line:rgb(var(--border));
+ --l:var(--line);--m:rgb(var(--muted));
+ background:rgb(var(--canvas));color:rgb(var(--ink));
+}
+[data-theme=dark] :is(dialog,.panel,.box,.mode,.person,.line,.card,.empty,.info,.manage div,nav,:where(#desk) .bar,:where(#page) article),
+[data-theme=dark] :is(#desk,#drawer,#confirmAction){
+ background:rgb(var(--surface));color:rgb(var(--ink));border-color:var(--line)
+}
+[data-theme=dark] :is(input:not([type=checkbox]),textarea,select,.bar select,.empty svg,.soft,.bubble,.drop,.tags span,.purple,.track){
+ background:rgb(var(--surface-raised));color:rgb(var(--ink));border-color:var(--line)
+}
+[data-theme=dark] :is(small,.muted,.template b,.tabs button,:where(#page) article p,details p),
+[data-theme=dark] #saved{color:var(--m)}
+[data-theme=dark] ::placeholder{color:rgb(var(--subtle))}
+[data-theme=dark] :is(.tag,.mode svg,.sample,.me,.on,.active,.manage summary:hover,.manage[open] summary,button:hover,.mode:hover){
+ background:var(--soft);color:var(--g)
+}
+[data-theme=dark] :is(.tabs .active,.tabs button:hover){color:var(--g);background:none}
+[data-theme=dark] :is(.cta,.primary){background:var(--g);color:rgb(var(--brand-contrast))}
+[data-theme=dark] :is(.cta,.primary):hover{background:rgb(var(--brand-hover))}
+[data-theme=dark] .warn{color:rgb(var(--warning))}
+[data-theme=dark] .danger{color:rgb(var(--danger))}
+[data-theme=dark] :is(.card:hover,.empty:hover,.mode:hover,#page article:hover){border-color:rgb(var(--border-strong))}
+</style>
+</template>
 <template id="jobs-source">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>岗位信息 · Resume Pilot</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;--g:#176b52;--soft:#e5f2ec;--line:#e5e7e4;--muted:#68716e;color:#202623;font:14px/1.65 "Microsoft YaHei UI",sans-serif}
+body{margin:0;--g:#176b52;--soft:#e5f2ec;--line:#e5e7e4;--job-muted:#68716e;color:#202623;font:14px/1.65 "Microsoft YaHei UI",sans-serif}
 button,input,textarea,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;padding:8px 12px;background:white;max-width:100%}
 button,select{cursor:pointer}
 button{font-weight:550;background:none;border-color:transparent}
@@ -880,11 +920,11 @@ h1,h2,h3,p{margin:0}
 h1{font-size:26px}
 h2{font-size:19px}
 h3{font-size:16px}
-small{font-size:13px;color:var(--muted)}
+small{font-size:13px;color:var(--job-muted)}
 .row,.tabs,.tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .row{justify-content:space-between}
 .tabs{border-bottom:1px solid var(--line);margin:24px 0;gap:24px}
-.tabs button{padding:10px 1px;border-radius:0;border-bottom:2px solid transparent;color:var(--muted)}
+.tabs button{padding:10px 1px;border-radius:0;border-bottom:2px solid transparent;color:var(--job-muted)}
 .tabs .active{color:var(--g);border-bottom-color:currentColor;background:none}
 .tabs small{font:13px Consolas;margin-left:6px;color:inherit}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:18px}
@@ -914,7 +954,7 @@ textarea{min-height:170px;resize:vertical}
 .summary strong{font:bold 38px Consolas}
 details{padding:15px 0;border-bottom:1px solid var(--line)}
 summary{cursor:pointer;font-weight:bold}
-details p{padding:10px 0;color:var(--muted)}
+details p{padding:10px 0;color:var(--job-muted)}
 dialog{margin:auto;width:min(540px,94vw);max-width:none;max-height:90dvh;padding:24px;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 72px #142f242b;color:inherit}
 dialog::backdrop{background:#11271f52}
 .drop{display:block;width:100%;text-align:center;border:1px dashed #8ab6a5;background:#f6fbf8;border-radius:12px;padding:56px 8px;cursor:pointer}
@@ -1448,11 +1488,13 @@ main{margin:26px auto 75px}
  #mine .manage button{padding:4px 7px}
 }
 @media(max-width:355px){.grid{grid-template-columns:1fr}}
-@media screen{html[data-theme=dark] body{background:#172420;color:#e0eae6;--line:#41554d}
-html[data-theme=dark] :is(.info,.empty,button:not(.primary),select,input,#drawer,.manage div,nav,.bar,dialog,#confirmAction,#desk,textarea){background:#21332d;color:#e0eae6}
-html[data-theme=dark] :is(small,.template b,#saved){color:#b1cec1}
-html[data-theme=dark] :is(button:hover,.sample,.active){background:#315447;color:white}
-html[data-theme=dark] #read{background:#12201c}}
+@media screen{
+ [data-theme=dark] button:not(.primary,.cover,.empty,.template,.danger):not(:hover,.active){background:rgb(var(--surface));color:rgb(var(--ink))}
+ [data-theme=dark] :is(.cover,.manage div,.info,.empty svg){border-color:var(--line)}
+ [data-theme=dark] .manage .danger:not(:hover){background:rgb(var(--surface))}
+ [data-theme=dark] #read{background:rgb(var(--recessed))}
+ [data-theme=dark] #source{background:rgb(var(--canvas))}
+}
 </style>
 <div id="printArea"></div>
 <nav id="top"><svg class="logo" width="35" height="35" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2"><path d="M4 2h10l6 6v14H4zM14 2v6h6M8 12h8m-8 4h6"/></svg><span class="brand">Resume Pilot</span><span class="push"></span><small id="local">本机工作区</small></nav>
@@ -2024,12 +2066,18 @@ parent.moduleReady()
   /* ---------- 主题 ---------- */
   const system = matchMedia('(prefers-color-scheme: dark)');
   let preference = localStorage.getItem('prototype-theme') || 'system';
+  const moduleFrames=[resumesFrame,jobsFrame,interviewFrame];
+  function syncModuleTheme(){
+    for(const frame of moduleFrames){
+      frame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme;
+    }
+  }
   function setTheme(value) {
     preference = value;
     const theme = value === 'system' ? (system.matches ? 'dark' : 'light') : value;
     document.documentElement.dataset.theme = theme;
     document.documentElement.style.colorScheme = theme;
-    if(resumes)resumesFrame.contentDocument.documentElement.dataset.theme=theme;
+    if(resumes)syncModuleTheme();
     localStorage.setItem('prototype-theme', value);
     $$('[data-theme-set]').forEach(button => button.classList.toggle('is-active', button.dataset.themeSet === value));
   }
@@ -2498,7 +2546,11 @@ parent.moduleReady()
   window.moduleReady = () => {
     if (++ready !== 3) return;
     resumes=resumesFrame.contentWindow.resumes;
-    resumesFrame.contentDocument.documentElement.dataset.theme=document.documentElement.dataset.theme;
+    for(const frame of moduleFrames){
+      const head=frame.contentDocument.head;
+      head.append($('#dark-palette').cloneNode(true),$('#module-theme').content.cloneNode(true));
+    }
+    syncModuleTheme();
     jobsAPI = jobsFrame.contentWindow.jobsAPI;
     window.addEventListener('hashchange', openRoute);
     openRoute();
