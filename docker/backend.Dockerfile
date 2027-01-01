@@ -11,6 +11,7 @@ RUN --mount=type=cache,id=pnpm-backend,target=/pnpm/store \
 COPY backend/ ./
 RUN pnpm prisma:generate \
     && pnpm build \
+    && pnpm exec esbuild src/scripts/init-templates.ts --bundle --platform=node --format=esm --packages=external --outfile=dist/init-templates.js \
     && pnpm prune --prod
 
 FROM node:22-bookworm-slim AS runtime

@@ -38,52 +38,99 @@ pull_image() {
   done
 }
 
-# Versions deployed before the uploads path fix wrote imported resumes to the
-# container-only /uploads directory. Preserve any files still present before
-# replacing that container.
-current_backend_id="$(compose ps -q backend 2>/dev/null || true)"
-if [ -n "$current_backend_id" ]; then
-  echo "Migrating legacy imported files into the persistent uploads volume..."
-  docker exec "$current_backend_id" sh -c \
-    'if [ -d /uploads ]; then cp -a /uploads/. /app/uploads/; fi'
+exec 9>.release.lock
+flock -n 9 || { echo "Deployment already running" >&2; exit 1; }
+: "${IMAGE_TAG:?Set IMAGE_TAG to the full commit SHA}"
+echo "$IMAGE_TAG" | grep -Eq '^[0-9a-f]{40}$' || exit 1
+mkdir -p routes
+route=routes/active.conf
+active=
+if [ -f "$route" ]; then
+  active=$(awk 'NR==1 {print $2}' "$route")
+  case "$active" in
+    blue) next=green ;;
+    green) next=blue ;;
+    *) echo "Invalid active route" >&2; exit 1 ;;
+  esac
+  if [ "${FORCE_RELEASE:-false}" != true ] && grep -qx "# $active $IMAGE_TAG" "$route"; then
+    echo "Already deployed $IMAGE_TAG"
+    exit 0
+  fi
+else
+  next=blue
 fi
 
-echo "Pulling application images..."
-pull_image backend
-pull_image frontend
+backend=backend-$next
+frontend=frontend-$next
+pull_image "$backend"
+pull_image "$frontend"
+compose up -d --no-recreate --wait --wait-timeout 150 db redis
+compose run --rm --no-deps "$backend" node node_modules/prisma/build/index.js migrate deploy
 
-echo "Ensuring PostgreSQL and Redis are running..."
-compose up -d db redis
-
-echo "Applying Prisma migrations..."
-compose run --rm --no-deps backend node node_modules/prisma/build/index.js migrate deploy
-
-echo "Replacing application containers..."
-compose up -d --no-build --remove-orphans backend frontend
-
-echo "Waiting for application health checks..."
-attempt=1
-while [ "$attempt" -le 18 ]; do
-  backend_id="$(compose ps -q backend)"
-  frontend_id="$(compose ps -q frontend)"
-
-  if [ -n "$backend_id" ] && [ -n "$frontend_id" ]; then
-    backend_health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$backend_id")"
-    frontend_health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$frontend_id")"
-
-    echo "Health check $attempt/18: backend=$backend_health frontend=$frontend_health"
-    if [ "$backend_health" = "healthy" ] && [ "$frontend_health" = "healthy" ]; then
-      compose ps
-      echo "Deployment completed successfully."
-      exit 0
+# Only the inactive pair can be recreated. Keep shared storage and the live pair.
+switching=false
+cleanup() {
+  status=$?
+  trap - EXIT
+  set +e
+  if [ "$switching" = true ]; then
+    if [ -n "$active" ]; then
+      mv routes/previous "$route" && compose exec -T gateway nginx -s reload || {
+        echo "Rollback failed. Check gateway before stopping either pair." >&2
+        exit 1
+      }
+    else
+      compose stop gateway
+      rm -f "$route"
     fi
   fi
+  compose stop "$frontend" "$backend"
+  exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+compose up -d --no-deps --force-recreate --wait --wait-timeout 180 "$backend" "$frontend"
+compose exec -T "$frontend" wget -T 5 -qO- http://127.0.0.1/health | grep -q '"status":"ok"'
 
-  sleep 10
+cat >routes/candidate <<EOF
+# $next $IMAGE_TAG
+server {
+  listen 80;
+  client_max_body_size 10m;
+  resolver 127.0.0.11 valid=2s ipv6=off;
+  location / {
+    set \$origin http://$frontend;
+    proxy_pass \$origin;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$http_host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_buffering off;
+    proxy_read_timeout 600s;
+    add_header X-Release "$IMAGE_TAG-$next" always;
+  }
+}
+EOF
+if [ -n "$active" ]; then cp "$route" routes/previous; fi
+switching=true
+mv routes/candidate "$route"
+compose up -d --no-recreate gateway
+compose exec -T gateway nginx -t
+compose exec -T gateway nginx -s reload
+
+probe() {
+  headers=$(compose exec -T gateway wget -T 4 -S -O /dev/null http://127.0.0.1/ 2>&1) &&
+  echo "$headers" | grep -qi "X-Release: $IMAGE_TAG-$next" &&
+  compose exec -T gateway wget -T 4 -qO- http://127.0.0.1/health | grep -q '"status":"ok"'
+}
+attempt=0
+until probe; do
   attempt=$((attempt + 1))
+  [ "$attempt" -lt 10 ] || { echo "Gateway probe failed" >&2; exit 1; }
+  sleep 2
 done
-
-echo "ERROR: application did not become healthy in time" >&2
-compose ps >&2
-compose logs --since=5m backend frontend >&2
-exit 1
+trap - EXIT HUP INT TERM
+echo "Serving $IMAGE_TAG on $next"
+if [ -n "$active" ]; then
+  sleep "${DRAIN_SECONDS:-90}"
+  compose stop "frontend-$active" "backend-$active"
+fi
