@@ -162,7 +162,7 @@ export const useResumeStore = create<ResumeState>()(
               initialized: true,
             });
 
-            if (response.data.template_id) {
+            if (response.data.template_id && response.data.content._markdown === undefined) {
               await get().loadTemplate(response.data.template_id, signal);
             }
           } else {

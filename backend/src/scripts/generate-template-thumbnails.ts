@@ -8,6 +8,7 @@ import {
 } from '../services/thumbnail.service';
 import { defaultResume } from '../utils/defaultResume';
 import path from 'path';
+import sharp from 'sharp';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -23,7 +24,10 @@ async function generateTemplateThumbnails() {
     try {
       const styleConfig = (template.style_config as object) || {};
 
-      const html = generateResumeHtml(defaultResume, styleConfig);
+      const schema = typeof template.schema === 'string' ? JSON.parse(template.schema) : template.schema;
+      const html = generateResumeHtml(schema?.defaultContent || (schema?.blocks ? schema : defaultResume), {
+        ...styleConfig, layout: (styleConfig as any).layout || schema?.layout || 'classic',
+      });
 
       await ensureTemplateDirExists(template.id);
 
@@ -43,6 +47,7 @@ async function generateTemplateThumbnails() {
 
       console.log('  生成预览图...');
       await generatePreviewImage(html, previewTempPath);
+      await sharp(previewTempPath).webp({ quality: 90 }).toFile(previewOutputPath);
 
       // 生成缩略图 (300 × 424, 从预览图压缩)
       const thumbnailOutputPath = path.join(
@@ -70,6 +75,7 @@ async function generateTemplateThumbnails() {
       console.log(`  预览图: ${previewUrl}`);
       console.log(`  缩略图: ${thumbnailUrl}`);
     } catch (error) {
+      process.exitCode = 1;
       console.error(`  处理模板 ${template.name} 失败:`, error);
     }
   }
@@ -82,7 +88,7 @@ async function main() {
     await generateTemplateThumbnails();
   } catch (error) {
     console.error('生成预览图和缩略图失败:', error);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     await closeBrowser();
     await prisma.$disconnect();

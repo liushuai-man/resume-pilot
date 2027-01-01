@@ -63,12 +63,6 @@ export const resumeApi = {
     return await request.delete(`/resume/${id}`);
   },
 
-  exportResumePdf: async (id: string): Promise<Blob> => {
-    return await request.get(`/resume/${id}/export-pdf`, {
-      responseType: 'blob',
-    });
-  },
-
   analyzeContentQuality: async (id: string): Promise<ApiResponse<ContentQualityAnalysis>> => {
     return await request.post(`/resume/${id}/content-quality`);
   },

@@ -145,7 +145,12 @@ test('manual editing keeps field AI without a chat panel', async ({ page }) => {
   await expect(page.getByRole('heading', { name: '测试同学', exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: '向 Agent 发送消息' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '展开 AI 助手' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '导出 PDF', exact: true })).toBeVisible();
+  await page.evaluate(() => {
+    window.print = () => { document.body.dataset.printed = document.querySelector('#resume-print .print-sheet')?.textContent || ''; };
+  });
+  await page.getByRole('button', { name: '打印 / 另存为 PDF', exact: true }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed', /测试同学/);
+  await expect(page.locator('#resume-print')).toHaveCount(0);
 });
 
 test('workbench scopes a resume, adds tools, and never fabricates a guest analysis', async ({ page }) => {
@@ -348,4 +353,68 @@ test('游客切换实战与陪练、复盘示例，开始训练只引导登录',
   await page.getByRole('button', { name: '开始陪练' }).click();
   await expect(page).toHaveURL(/auth\/login/);
   expect(calls).toEqual([]);
+});
+
+for (const template of ['classic', 'modern', 'minimal', 'sidebar']) {
+  test('client PDF renders A4 pages for ' + template, async ({ page, isMobile }) => {
+    test.skip(isMobile, 'Desktop Chromium PDF inspection');
+    const resume = {
+      id: 'print-test', title: '打印样例', updated_at: '2026-01-01',
+      content: {
+        basicInfo: { name: '测试同学' }, _documentLayout: { template },
+        experience: Array.from({ length: 23 }, (_, i) => ({
+          id: String(i), position: '工程师' + i, company: '测试公司', description: '**Markdown** 项目经历',
+        })),
+      },
+    };
+    const requests: string[] = [];
+    page.on('request', req => { if (req.url().includes('export-pdf')) requests.push(req.url()); });
+    await page.route('**/api/auth/me', route => route.fulfill({ json: { code: 200, data: { id: 'tester', github_login: 'tester' } } }));
+    await page.route('**/api/resume', route => route.fulfill({ json: { code: 200, data: [resume] } }));
+    await page.route('**/api/resume/print-test', route => route.fulfill({ json: { code: 200, data: resume } }));
+    // Preserve only the print subtree as it existed at the native dialog boundary.
+    await page.addInitScript(() => {
+      window.print = () => document.body.append(document.getElementById('resume-print')!.cloneNode(true));
+    });
+    await page.goto('/resumes');
+    await expect(page.locator('article .resume-preview-page').first()).toContainText('测试同学');
+    await page.locator('article button').first().click();
+    await page.getByRole('dialog').getByText('打印 / 另存为 PDF').click();
+    const sheets = page.locator('#resume-print .print-sheet');
+    await expect(sheets.first()).toContainText('测试同学');
+    await expect(sheets.last()).toContainText('工程师22');
+    await expect(sheets.locator('strong').first()).toHaveText('Markdown');
+    expect(await sheets.count()).toBeGreaterThan(1);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('#root')).toBeHidden();
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString('latin1');
+    expect(pdf.match(/\/Type\s*\/Page\b/g)).toHaveLength(await sheets.count());
+    expect(pdf).toMatch(/\/MediaBox\s*\[0 0 59[45][\d.]* 84[12]/);
+    await page.emulateMedia({ media: 'screen' });
+    await page.goto('/resumes/print-test/edit');
+    await page.getByRole('button', { name: '打印 / 另存为 PDF' }).click();
+    await expect(sheets.last()).toContainText('工程师22');
+    expect(requests).toEqual([]);
+  });
+}
+
+test('Markdown resume prints across pages without writes or editor controls', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'Desktop Chromium PDF inspection');
+  const source = ['::: header', '# 简历样例', ':::', '## 工作经历',
+    ...Array.from({ length: 90 }, (_, i) => '- **项目** ' + i), '## 结束标记'].join('\n');
+  const resume = { id: 'md', title: '只读文档', content: { _markdown: { version: 1, source, theme: 'modern' } } };
+  const writes: string[] = [];
+  page.on('request', req => { if (req.method() !== 'GET') writes.push(req.url()); });
+  await page.route('**/api/auth/me', route => route.fulfill({ json: { code: 200, data: { id: 'tester', github_login: 'tester' } } }));
+  await page.route('**/api/resume/md', route => route.fulfill({ json: { code: 200, data: resume } }));
+  await page.addInitScript(() => {
+    window.print = () => document.body.append(document.getElementById('resume-print')!.cloneNode(true));
+  });
+  await page.goto('/resumes/md/edit');
+  await page.getByRole('button', { name: '打印 / 另存为 PDF' }).click();
+  await expect(page.locator('#resume-print li')).toHaveCount(90);
+  await expect(page.locator('#resume-print')).toContainText('结束标记');
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  expect(pdf.match(/\/Type\s*\/Page\b/g)?.length).toBe(3);
+  expect(writes).toEqual([]);
 });

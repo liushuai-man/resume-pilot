@@ -1,0 +1,54 @@
+.paper {
+  display: flex;
+  flex-direction: column;
+  color: #263340;
+  background: white;
+  font-family: 'Microsoft YaHei', sans-serif;
+  line-height: 1.54;
+  overflow-wrap: anywhere;
+  print-color-adjust: exact;
+}
+.classic { --tone: #176b52; }
+.sidebar { --tone: #214967; }
+.modern { --tone: #495590; }
+.minimal { --tone: #493e39; font-family: SimSun, serif; }
+.paper header { text-align: center; color: var(--tone); padding: 8px 0 18px; }
+.sidebar header { text-align: left; border-top: 6px solid; padding-top: 20px; }
+.modern header { background: var(--tone); color: white; padding: 20px; }
+.columns { display: flex; gap: 26px; flex: 1; }
+.columns[data-side='right'] { flex-direction: row-reverse; }
+.columns > article { flex: 1; min-width: 0; }
+.columns > aside { flex: 0 0 30%; min-width: 0; background: var(--tone); color: white; padding: 18px; }
+.paper :is(h1,h2,h3,h4,h5,h6) { font-weight: 700; break-after: avoid; }
+.paper h1 { font-size: 2.3em; letter-spacing: .12em; }
+.paper h2 { font-size: 1.26em; border-bottom: 2px solid; margin: 1.1em 0 .6em; color: var(--tone); padding-bottom: .28em; }
+.paper aside h2, .modern header h2 { color: inherit; }
+.modern h2 { border: 0; border-left: 5px solid; padding: 0 12px; }
+.minimal h2 { border-bottom-width: 1px; }
+.paper h3 { font-size: 1.08em; margin: 1em 0 0; }
+.paper p { margin: .25em 0; white-space: pre-line; }
+.paper ul { list-style: disc; padding-left: 1.4em; }
+.paper ol { list-style: decimal; padding-left: 1.4em; }
+.paper pre { white-space: pre-wrap; }
+.paper table { width: 100%; table-layout: fixed; }
+.paper :is(th,td) { border: 1px solid; padding: .25em; }
+.paper blockquote { border-left: 3px solid; padding-left: .6em; }
+.center { text-align: center; }
+.link { text-decoration: underline; }
+.row { display: flex; justify-content: space-between; gap: 10px; margin-top: .85em; break-inside: avoid; }
+.row > div { min-width: 0; }
+.row > div:last-child { font-size: .92em; opacity: .84; text-align: right; }
+.row p { margin: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.tags span { background: color-mix(in srgb, var(--tone) 10%, white); color: var(--tone); border-radius: 4px; padding: 2px 9px; }
+@media print {
+  .paper {
+    zoom: 1 !important;
+    margin: 0 !important;
+    display: block;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .columns:not([data-side]) { display: block; }
+  .paper :is(li, tr) { break-inside: avoid; }
+}
