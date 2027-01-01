@@ -89,18 +89,22 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
             <Menu.Item leftSection={<Download size={15} />} onClick={() => void handleExport()} disabled={isExporting}>{isExporting ? '导出中…' : '导出 PDF'}</Menu.Item>
           </ResumeActionsMenu>
         </div>
-        <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
-          <AppTooltip label="在 Chat 中修改">
-            <CrudButton iconOnly type="button" aria-label="在 Chat 中修改" onClick={() => navigate({ pathname: '/workbench', search: new URLSearchParams({ resume: id }).toString() })}>
-              <MessageSquare size={17} aria-hidden="true" />
-            </CrudButton>
-          </AppTooltip>
-          <AppTooltip label="手动编辑">
-            <CrudButton iconOnly type="button" aria-label="手动编辑" onClick={() => navigate(`/resumes/${id}/edit`)}>
-              <Edit3 size={17} aria-hidden="true" />
-            </CrudButton>
-          </AppTooltip>
-        </div>
+        {document.markdown ? (
+          <CrudButton className="mt-3" onClick={() => navigate(`/resumes/${id}/edit`)}>只读预览</CrudButton>
+        ) : (
+          <div className="mt-3 flex gap-2" role="group" aria-label={`${title}操作`}>
+            <AppTooltip label="在 Chat 中修改">
+              <CrudButton iconOnly type="button" aria-label="在 Chat 中修改" onClick={() => navigate({ pathname: '/workbench', search: new URLSearchParams({ resume: id }).toString() })}>
+                <MessageSquare size={17} aria-hidden="true" />
+              </CrudButton>
+            </AppTooltip>
+            <AppTooltip label="手动编辑">
+              <CrudButton iconOnly type="button" aria-label="手动编辑" onClick={() => navigate(`/resumes/${id}/edit`)}>
+                <Edit3 size={17} aria-hidden="true" />
+              </CrudButton>
+            </AppTooltip>
+          </div>
+        )}
       </div>
     </article>
 
@@ -108,7 +112,7 @@ export default function HistoryResume({ resume, onDelete, templateStyle, templat
       <div className="overflow-hidden border-t border-[#D8E1DD]">
         <div className="max-h-[70vh] overflow-auto bg-[#EDF2F0]"><DocumentPreview document={document} className="min-h-full" /></div>
         <div className="flex justify-end gap-3 border-t border-[#D8E1DD] bg-white p-4">
-          <CrudButton onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</CrudButton>
+          {!document.markdown && <CrudButton onClick={() => { setPreviewOpen(false); navigate(`/resumes/${id}/edit`); }}>编辑简历</CrudButton>}
           <Button color="teal" loading={isExporting} onClick={() => void handleExport()}>导出 PDF</Button>
         </div>
       </div>

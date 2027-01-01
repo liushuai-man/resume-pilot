@@ -163,6 +163,7 @@ export interface ResumeContent {
   pageCount?: number;
   // 编辑器模块骨架，用于保留空模块、顺序、显隐和自定义标题。
   _documentSections?: unknown;
+  _markdown?: unknown;
 }
 
 export interface Resume {

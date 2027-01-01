@@ -9,6 +9,7 @@ interface Opening {
   contentStart: number;
   markerEnd: number;
   side?: Side;
+  divider?: { start: number; end: number };
 }
 
 export interface ComponentRange extends Opening {
@@ -48,9 +49,18 @@ export function scanResumeComponents(source: string): ScanResult {
       fence = { marker: code[1], line };
       continue;
     }
+    const parent = stack[stack.length - 1];
+    if (parent?.kind === 'row' && /^ {0,3}\|\|[ \t]*$/.test(text)) {
+      if (parent.divider) return { ok: false, line, message: '左右对齐只能有一个分隔行' };
+      parent.divider = { start, end };
+      continue;
+    }
     if (closing.test(text)) {
       const open = stack.pop();
       if (!open) return { ok: false, line, message: '缺少对应的组件开始标记' };
+      if (open.kind === 'row' && !open.divider) {
+        return { ok: false, line: open.line, message: '左右对齐需要单独一行 ||' };
+      }
       components.push({ ...open, contentEnd: start, end });
       continue;
     }
@@ -60,6 +70,8 @@ export function scanResumeComponents(source: string): ScanResult {
       return { ok: false, line, message: '无法识别组件或参数' };
     }
     const kind = parts[2] as Component;
+    if (parent?.kind === 'tags') return { ok: false, line, message: '标签内不能嵌套组件' };
+    if (stack.length >= 32) return { ok: false, line, message: '组件嵌套过深' };
     if (kind === 'header' || kind === 'main' || kind === 'sidebar') {
       if (stack.length) return { ok: false, line, message: '页面区域不能嵌套' };
       if (regions.has(kind)) return { ok: false, line, message: '页面区域重复' };

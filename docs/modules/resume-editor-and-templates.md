@@ -14,7 +14,9 @@
 | 只读导入文件 | 沿用原文件预览和下载。 | 不经 Markdown 转换或自动保存。 |
 | 无法识别的文档版本 | 保留原始数据并提示版本不兼容。 | 禁止回退到空白编辑器后自动写回。 |
 
-新格式拟在 `ResumeContent` 内使用带版本的 `_markdown` 对象。版本 1 包含 `version`、原文 `source`、视觉主题 `theme` 和页面参数 `page`。主题只定义字体、颜色和组件外观，页面参数负责纸张和边距。区域及顺序只由源码定义。解析树和测量结果只在运行时生成。
+前端已支持读取 `ResumeContent._markdown`。版本 1 的最小输入为 `{ "version": 1, "source": "# 张三" }`。可选 `theme` 取 `classic`、`sidebar`、`modern` 或 `minimal`，只改变外观。可选 `page.fontSize` 和 `page.margin` 以像素计，默认分别为 15 和 38。区域及顺序只由源码定义。解析树和测量结果只在运行时生成。
+
+当前为只读阶段。[渲染组件](../../frontend/src/components/preview/MarkdownResume.tsx)用于首页、编辑器、工作台和打印页。完整预览按 A4 宽度连续排版，缩略图只取首屏。原始 HTML 不执行，外部图片只显示替代文本。语法错误提供行号，未知格式阻止旧编辑器保存。以下新建、跨页、迁移及 AI 写回规则仍为后续目标。
 
 旧格式继续保留节 ID、条目 ID、顺序、隐藏状态及自定义内容。转换前逐项对照原始数据，检查头像、图标、隐藏节、重复节、旧版 `blocks`、`campusExperiences` 和 `clubs`。当前 [序列化器](../../frontend/src/utils/resume-migration.ts) 会重建字段，无法作为无损转换器。无法映射的内容应列出具体位置并停止转换，禁止将隐藏内容写入可见源码。用户仍可编辑原件。
 

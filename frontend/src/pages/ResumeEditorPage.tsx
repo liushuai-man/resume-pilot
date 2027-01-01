@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import EditorLayout from '@/layouts/EditorLayout';
 import EditorToolbar from '@/components/editor/EditorHeaderToolbar';
 import { SectionList } from '@/components/editor/SectionList';
@@ -91,7 +91,7 @@ function EditorSession({ resumeId }: { resumeId: string }) {
   }, [resumeId, loadResume, initStore, reset, isGuest, loadDocument, markSaved]);
 
   useEffect(() => {
-    if (!isGuest || !document) return;
+    if (!isGuest || !document || document.markdown) return;
     const updatedAt = document.updatedAt ? new Date(document.updatedAt).getTime() : Date.now();
     const savedAt = lastSaved ? new Date(lastSaved).getTime() : 0;
     if (!isSaving && savedAt >= updatedAt) return;
@@ -182,6 +182,17 @@ function EditorSession({ resumeId }: { resumeId: string }) {
 
   if (status === 'failed') return <p>简历加载失败，请返回列表重试。</p>;
   if (status !== 'ready' || document?.id !== resumeId) return <p>正在加载简历…</p>;
+  if (document.markdown) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="flex items-center gap-4 border-b p-3 print:hidden">
+          <Link to="/resumes">返回我的简历</Link>
+          <span className="min-w-0 truncate">{document.title} · 只读预览</span>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto"><DocumentPreview document={document} /></div>
+      </div>
+    );
+  }
 
   const leftPanelContent = (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

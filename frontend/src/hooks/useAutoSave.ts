@@ -29,7 +29,7 @@ export function useAutoSave(resumeId: string) {
 
   const save = useCallback(async () => {
     const state = useDocumentStore.getState();
-    if (!active.current || !document || document.id !== resumeId ||
+    if (!active.current || !document || document.markdown || document.id !== resumeId ||
         state.document !== document || state.isSaving) return false;
     const previous = baseline.current;
     if (!isGuest && !previous?.version) {
@@ -81,7 +81,7 @@ export function useAutoSave(resumeId: string) {
   }, [document, resumeId, isGuest, setSaving, setLastSaved, markSaved]);
 
   useEffect(() => {
-    if (!document || isSaving || failed.current === document || document.id !== resumeId) return;
+    if (!document || document.markdown || isSaving || failed.current === document || document.id !== resumeId) return;
     if (baseline.current?.snapshot === JSON.stringify(document)) return;
     const timeout = setTimeout(() => { void save(); }, 2000);
     return () => clearTimeout(timeout);

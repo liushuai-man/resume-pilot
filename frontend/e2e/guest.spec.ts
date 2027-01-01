@@ -29,6 +29,84 @@ async function enterGuest(page: Page) {
   await expect(page).toHaveURL('/resumes');
 }
 
+test('Markdown 只读预览保留布局、隔离外部资源并报告异常源码', async ({ page }) => {
+  await enterGuest(page);
+  const source = [
+    '::: header', '# 林知夏', ':::',
+    '::: sidebar right', '::: tags', 'React | Vue', ':::', ':::',
+    '::: row', '**研发工程师**', '||', '2024', ':::',
+    '![头像](https://example.invalid/photo.png)', '<img src="https://example.invalid/raw.png">',
+  ].join('\n');
+  const remote: string[] = [];
+  await page.route('https://example.invalid/**', route => {
+    remote.push(route.request().url());
+    return route.abort();
+  });
+  let markdown = { version: 1, source, theme: 'classic' };
+  await page.route('**/api/resume/markdown-demo', route => route.fulfill({
+    json: { code: 200, data: { id: 'markdown-demo', template_id: 'sidebar', content: { _markdown: markdown } } },
+  }));
+  await page.goto('/resume/markdown-demo/print');
+  const paper = page.locator('.resume-preview-page');
+  await expect(paper.locator('header h1')).toHaveText('林知夏');
+  await expect(paper.locator('aside span')).toHaveText(['React', 'Vue']);
+  await expect(paper.locator('article strong')).toHaveText('研发工程师');
+  const left = async (selector: string) =>
+    paper.locator(selector).evaluate(node => node.getBoundingClientRect().left);
+  expect(await left('aside')).toBeGreaterThan(await left('article'));
+  const color = await paper.locator('header').evaluate(node => getComputedStyle(node).color);
+  markdown = { ...markdown, theme: 'modern', source: source.replace('sidebar right', 'sidebar left') };
+  await page.reload();
+  await expect(paper.locator('header')).not.toHaveCSS('color', color);
+  expect(await left('aside')).toBeLessThan(await left('article'));
+  await expect(paper.locator('img')).toHaveCount(0);
+  expect(remote).toEqual([]);
+  markdown.source = '正文\n::: sidebar';
+  await page.reload();
+  await expect(page.locator('[data-resume-print-error]')).toContainText('第 2 行');
+  await expect(page.locator('[data-resume-preview-ready=true]')).toHaveCount(0);
+});
+
+test('游客从首页打开 Markdown 只读文档时不会加载旧表单', async ({ page }) => {
+  await enterGuest(page);
+  // Let the application create the workspace and its IndexedDB schema first.
+  await expect.poll(() => page.evaluate(async () => {
+    const dbs = await indexedDB.databases();
+    return dbs.some(db => db.name === 'resume-pilot-guest-workspace' && db.version === 1);
+  })).toBe(true);
+  await page.evaluate(async () => {
+    const workspaceId = localStorage.getItem('resume-pilot:guest-workspace-id');
+    const id = 'guest-markdown';
+    const now = new Date().toISOString();
+    const content = { _markdown: { version: 1, source: '# 只读样例\n\n## 教育经历\n示例大学' } };
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('resume-pilot-guest-workspace');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction('entities', 'readwrite');
+        transaction.objectStore('entities').put({
+          key: `${workspaceId}:resume:${id}`, workspaceId, entityId: id, entityType: 'resume',
+          schemaVersion: 1, updatedAt: now, syncState: 'local',
+          payload: { id, title: '区域文档', content, created_at: now, updated_at: now },
+        });
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onabort = () => reject(transaction.error);
+      };
+    });
+  });
+  await page.reload();
+  const paper = page.locator('.resume-preview-page').filter({ hasText: '只读样例' });
+  await expect(paper).toHaveCount(1);
+  await page.getByRole('button', { name: '只读预览', exact: true }).click();
+  await expect(page.getByText('区域文档 · 只读预览')).toBeVisible();
+  await expect(page.getByPlaceholder('简历标题')).toHaveCount(0);
+  await expect(paper).toContainText('示例大学');
+  expect(await paper.evaluate(el => el.getBoundingClientRect().width)).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await page.getByRole('link', { name: '返回我的简历' }).click();
+  await expect(page).toHaveURL('/resumes');
+});
+
 async function navigateFromSidebar(page: Page, name: string) {
   const opener = page.getByRole('button', { name: '打开导航', exact: true });
   if (page.viewportSize()!.width < 768) await opener.click();
