@@ -26,6 +26,17 @@ h2{font-size:21px;margin:0}.grid{display:grid;grid-template-columns:repeat(4,1fr
 #mine .cover:focus-visible{outline-offset:-4px}
 .info{position:absolute;bottom:0;width:100%;padding:16px;background:#ffffffef;backdrop-filter:blur(12px);border-top:1px solid #dce6e2;box-shadow:0 -8px 28px #172e2810}
 .info b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.info b,.info small{display:block;padding-right:34px}
+.manage{position:absolute;right:7px;top:7px}
+.manage summary{cursor:pointer;list-style:none;text-align:center;width:34px;line-height:34px;border-radius:7px;font-weight:bold}
+.manage summary::-webkit-details-marker{display:none}
+.manage summary:hover,.manage[open] summary{background:#e3f2eb;color:var(--g)}
+.manage div{position:absolute;right:0;bottom:100%;width:115px;background:white;border:1px solid var(--line);box-shadow:0 4px 18px #192f2b22;border-radius:10px;padding:4px}
+.info .manage button{display:block;width:100%;border:0;padding:8px 12px;text-align:left;font-size:14px}
+.danger{color:#b42318}
+#confirmAction{width:min(380px,92vw);background:white;padding:24px;overflow-wrap:anywhere}
+#newName{width:100%;margin:16px 0}
+#applyAction.danger{background:#b42318;color:white}
 
 
 .info .flex{margin-top:12px}.info button{flex:auto;padding:6px;font-size:13px}
@@ -75,6 +86,14 @@ dialog::backdrop{background:#10292085}#big{max-height:73vh}#title{width:25vw;bor
 <select id="layout" aria-label="侧栏布局"><option value="">单栏</option><option value="left">左侧栏</option><option value="right">右侧栏</option></select>
 <button onclick="panel(3)">页面</button><span class="push"></span><button onclick="scale(-.1)">−</button><button id="ratio" title="适应宽度" onclick="scale(0)"></button><button onclick="scale(.1)">＋</button></div><div id="canvas"></div></div></div>
 <dialog id="modal"><div class="flex"><b id="caption"></b><button class="push" onclick="modal.close()">关闭</button></div><div id="big"></div><div class="flex"><button onclick="step(-1)">上一份</button><button onclick="step(1)">下一份</button><button class="push primary" id="go"></button></div></dialog>
+<dialog id="confirmAction" aria-labelledby="actionTitle">
+ <form id="actionForm">
+  <h2 id="actionTitle"></h2>
+  <p id="warning"></p>
+  <input id="newName" required aria-label="简历名称">
+  <div class="flex"><button class="push" type="button" id="cancelAction" onclick="$('confirmAction').close()">取消</button><button id="applyAction"></button></div>
+ </form>
+</dialog>
 <script>
 const $=id=>document.getElementById(id), esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const names=['松石经典','深海左栏','靛蓝通栏','墨韵右栏'], colors=['#176b52','#214967','#495590','#493e39']
@@ -185,6 +204,50 @@ function fit(){
   if(p.id==='canvas')$('ratio').textContent=Math.round(z*100)+'%'
  })
 }
+function persist(){
+ try{
+  localStorage.setItem(key,JSON.stringify(docs))
+  $('saved').textContent='✓ 已保存到本机'
+  $('local').textContent='本机工作区'
+ }catch{
+  $('local').textContent=$('saved').textContent='修改仅本次会话有效'
+ }
+}
+function closeMenus(except){
+ document.querySelectorAll('.manage[open]').forEach(menu=>{
+  if(menu!==except)menu.open=false
+ })
+}
+document.addEventListener('click',e=>closeMenus(e.target.closest('summary')?.parentElement))
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape')closeMenus()
+})
+function manage(i,action){
+ const doc=docs[i],input=$('newName'),remove=action==='delete'
+ if(action==='copy'){
+  docs.splice(i+1,0,{...doc,name:doc.name+' · 副本'})
+  persist();gallery();return
+ }
+ $('actionTitle').textContent=remove?'删除简历？':'重命名简历'
+ $('warning').hidden=!remove
+ $('warning').textContent='将从本机删除「'+doc.name+'」，删除后无法恢复。'
+ input.hidden=input.disabled=remove
+ input.value=doc.name
+ input.oninput=()=>input.setCustomValidity(input.value.trim()?'':'请输入简历名称')
+ input.setCustomValidity('')
+ $('applyAction').textContent=remove?'确认删除':'保存'
+ $('applyAction').className=remove?'danger':'primary'
+ $('actionForm').onsubmit=e=>{
+  e.preventDefault()
+  if(remove)docs.splice(i,1)
+  else doc.name=input.value.trim()
+  $('confirmAction').close()
+  persist();gallery()
+ }
+ $('confirmAction').showModal()
+ if(remove)$('cancelAction').focus()
+ else{input.focus();input.select()}
+}
 function gallery(){
  for(const own of [true,false]){
   const items=own?docs:names.map((_,i)=>preset(i))
@@ -198,6 +261,11 @@ function gallery(){
    return `<div class="card">
     <button class="cover" aria-label="预览 ${label}" onclick="${preview}">${paper(d)}</button>
     <div class="info"><b>${label}</b><small>${layout} · ${names[d.t].slice(0,2)}主题</small>
+     <details class="manage"><summary aria-label="管理 ${label}" title="管理简历">···</summary>
+      <div><button onclick="manage(${i},'rename')">重命名</button>
+      <button onclick="manage(${i},'copy')">复制简历</button>
+      <button class="danger" onclick="manage(${i},'delete')">删除简历</button></div>
+     </details>
      <div class="flex"><button onclick="${preview}">预览</button><button class="primary" onclick="edit(${i})">手动编辑</button></div>
     </div></div>`
   }).join('')
@@ -239,7 +307,7 @@ function update(){
  $('status').textContent=error||'Markdown   ·   '+current.src.length+' 字符   ·   A4'
  $('canvas').innerHTML=paper(current);fit()
  if($('canvas').firstChild.offsetHeight>1125&&!error)$('status').textContent+=' · 超出一页，分页请查看打印预览'
- try{localStorage.setItem(key,JSON.stringify(docs));$('saved').textContent='✓ 已保存到本机'}catch{$('saved').textContent='仅本次会话'}
+ persist()
  if(opened===0)outline()
 }
 function scale(n){zoom=n?Math.max(.25,Math.min(1.6,(zoom||parseInt($('ratio').textContent)/100)+n)):0;fit()}
