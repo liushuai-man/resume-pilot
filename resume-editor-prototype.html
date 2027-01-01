@@ -263,12 +263,18 @@ function manage(i,action){
  if(remove)$('cancelAction').focus()
  else{input.focus();input.select()}
 }
+function layoutName(d){
+ const pos=parse(d.src).side?.pos
+ return pos==='left'?'左侧栏':pos?'右侧栏':'单栏'
+}
+function filteredTemplates(){
+ return names.map((_,i)=>preset(i)).filter(d=>!$('filter').selectedIndex||$('filter').value===layoutName(d))
+}
 function gallery(){
  for(const own of [true,false]){
-  const items=own?docs:names.map((_,i)=>preset(i))
+  const items=own?docs:filteredTemplates()
   $(own?'mine':'templates').innerHTML=items.map((d,i)=>{
-   const pos=parse(d.src).side?.pos,layout=pos==='left'?'左侧栏':pos?'右侧栏':'单栏'
-   if(!own&&$('filter').selectedIndex&&$('filter').value!==layout)return ''
+   const layout=layoutName(d)
    const preview='peek('+own+','+i+')'
    const label=esc(d.name).replaceAll('"','&quot;')
    if(!own)return `<button class="card template" aria-label="预览 ${label}简历模板" onclick="${preview}">
@@ -307,9 +313,9 @@ function exportPDF(doc){
 }
 function peek(own,i){
  $('previewPDF').hidden=!own
- list=own?docs:names.map((_,j)=>preset(j));index=i
+ list=own?docs:filteredTemplates();index=i
  $('go').textContent=own?'手动编辑':'使用模板新建'
- $('go').onclick=()=>{$('modal').close();own?edit(index):create(index)}
+ $('go').onclick=()=>{$('modal').close();own?edit(index):create(list[index].t)}
  $('modal').showModal();step(0)
 }
 function step(delta){
