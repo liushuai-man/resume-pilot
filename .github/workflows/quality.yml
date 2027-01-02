@@ -7,6 +7,14 @@ permissions:
   contents: read
 
 jobs:
+  release-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          for file in docker/*.sh; do sh -n "$file"; done
+          sh docker/test-deploy.sh
+
   application:
     name: ${{ matrix.app }} / Node ${{ matrix.node }}
     runs-on: ubuntu-latest
