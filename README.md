@@ -63,8 +63,8 @@ pnpm dev
 
 ## 登录与模型配置
 
-1. 在 GitHub 注册 OAuth 应用。默认本地回调地址为 `http://localhost:3001/api/auth/github/callback`，须与服务端配置一致。
-2. 在根目录 `.env` 填写 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`GITHUB_REDIRECT_URI`，核对 `FRONTEND_URL` 后重启服务。未配置授权时仍可使用游客模式。
+1. 按 [GitHub 登录配置与排查](./docs/operations/github-login.md) 核对或注册 OAuth 应用。默认本地回调地址为 `http://localhost:3001/api/auth/github/callback`，须与服务端配置一致。
+2. 在根目录 `.env` 填写 `GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`GITHUB_REDIRECT_URI`，运行 `pnpm check:github` 核对配置后重启服务。未配置授权时仍可使用游客模式。
 3. 登录后进入 [设置 → AI 模型](http://localhost:5173/settings?tab=models)，添加 OpenAI 兼容服务的地址、模型名和 API Key，设为默认聊天模型。在 Chat 发送普通问题验证连接。诊断脚本使用的 Key 不会自动成为账号的默认模型。
 
 聊天模型用于问答、润色、分析和面试。向量模型用于长期记忆检索，可选配。向量服务不可用时可回退到关键词检索。

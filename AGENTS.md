@@ -72,8 +72,9 @@ See `docs/operations/development.md` for infrastructure and integration commands
 Use the relevant `test:*` scripts and local guides for test selection. Neither
 package defines a formatter script. ESLint recommended correctness rules apply,
 with legacy `any` and unused declarations excluded. CI tests Node 22/24, fresh
-migrations, API isolation, browser flows, and HMR before publishing and deploying
-production on pushes to `main`. Dependency audits are reporting-only until the
+migrations, API isolation, browser flows, and HMR before publishing. With
+`ECS_DEPLOY_ENABLED=true`, production deploys on pushes to `main`, manual runs
+on `main`, and a daily 02:15 Asia/Shanghai catch-up for missing releases. Dependency audits are reporting-only until the
 documented backlog is resolved. Do not push or deploy as a verification step.
 
 ## Skills

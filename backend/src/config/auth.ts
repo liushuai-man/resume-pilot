@@ -1,16 +1,23 @@
 import type { StringValue } from 'ms';
-import '../load-root-env';
+import { env } from './env';
+import { githubIssues } from './github';
+
+const issues = githubIssues(env);
+if (issues.length && (env.GITHUB_CLIENT_ID || env.GITHUB_CLIENT_SECRET)) {
+  console.warn('GitHub 登录已停用', issues.join('，'));
+}
 
 export const authConfig = {
   jwt: {
-    secret: process.env.JWT_SECRET!,
-    expiresIn: process.env.JWT_EXPIRES_IN! as StringValue,
+    secret: env.JWT_SECRET,
+    expiresIn: env.JWT_EXPIRES_IN as StringValue,
   },
   github: {
-    clientId: process.env.GITHUB_CLIENT_ID!,
-    clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-    redirectUri: process.env.GITHUB_REDIRECT_URI!,
+    enabled: issues.length === 0,
+    clientId: env.GITHUB_CLIENT_ID,
+    clientSecret: env.GITHUB_CLIENT_SECRET,
+    redirectUri: env.GITHUB_REDIRECT_URI,
   },
 
-  frontendUrl: process.env.FRONTEND_URL!, 
+  frontendUrl: env.FRONTEND_URL.replace(/\/$/, ''),
 };

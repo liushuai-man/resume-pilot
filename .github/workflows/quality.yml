@@ -7,6 +7,15 @@ permissions:
   contents: read
 
 jobs:
+  release-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          for file in docker/*.sh; do sh -n "$file"; done
+          sh docker/test-deploy.sh
+          docker compose --env-file config/env/.env.production.example -f docker-compose.production.yml config --no-env-resolution -q
+
   application:
     name: ${{ matrix.app }} / Node ${{ matrix.node }}
     runs-on: ubuntu-latest

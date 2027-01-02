@@ -13,6 +13,7 @@
     "test:coverage": "node scripts/project.mjs test:coverage",
     "build": "node scripts/project.mjs build",
     "check": "node scripts/project.mjs check",
+    "check:github": "cd backend && node --import tsx src/scripts/check-github.ts",
     "test:e2e": "node scripts/project.mjs test:e2e",
     "test:hmr": "node scripts/project.mjs test:hmr",
     "infra:up": "docker compose --env-file .env -f docker-compose.local.yml up -d --wait",
