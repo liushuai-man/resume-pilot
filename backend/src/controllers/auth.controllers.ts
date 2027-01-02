@@ -22,8 +22,7 @@ export const authController = {
    * 前端访问 /api/auth/github，后端重定向到 GitHub 授权页面
    */
   githubAuthRedirect: async (req: Request, res: Response) => {
-    const { clientId, clientSecret, redirectUri } = authConfig.github;
-    if (![clientId, clientSecret, redirectUri].every(value => value?.trim())) {
+    if (!authConfig.github.enabled) {
       return res.redirect(`${authConfig.frontendUrl}/auth/login?error=oauth_unavailable`);
     }
     const returnTo = typeof req.query.returnTo === 'string' && req.query.returnTo.startsWith('/')
@@ -44,6 +43,9 @@ export const authController = {
    * GitHub 授权后会跳转到此路由，携带 code 参数
    */
   githubAuthCallback: async (req: Request, res: Response) => {
+    if (!authConfig.github.enabled) {
+      return res.redirect(`${authConfig.frontendUrl}/auth/login?error=oauth_unavailable`);
+    }
     const { code, error } = req.query;
     // 处理 GitHub 返回的错误
     if (error) {
