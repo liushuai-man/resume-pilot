@@ -9,8 +9,8 @@ if (issues.length && (env.GITHUB_CLIENT_ID || env.GITHUB_CLIENT_SECRET)) {
 
 export const authConfig = {
   jwt: {
-    secret: process.env.JWT_SECRET!,
-    expiresIn: process.env.JWT_EXPIRES_IN! as StringValue,
+    secret: env.JWT_SECRET,
+    expiresIn: env.JWT_EXPIRES_IN as StringValue,
   },
   github: {
     enabled: issues.length === 0,
